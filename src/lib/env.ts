@@ -2,6 +2,43 @@ import 'server-only';
 
 import { z } from 'zod';
 
+const optionalTrimmedString = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : undefined;
+  });
+
+const auroraMinAcuSchema = z
+  .string()
+  .optional()
+  .transform((value, ctx): number => {
+    const trimmed = value?.trim();
+    if (!trimmed) {
+      return 0;
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'AURORA_MIN_ACU must be 0 or a number between 0.5 and 128 in 0.5 increments',
+      });
+      return z.NEVER;
+    }
+    const parsed = Number(trimmed);
+    const isValid =
+      Number.isFinite(parsed) &&
+      (parsed === 0 || (parsed >= 0.5 && parsed <= 128 && Number.isInteger(parsed * 2)));
+    if (!isValid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'AURORA_MIN_ACU must be 0 or a number between 0.5 and 128 in 0.5 increments',
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATA_SOURCE: z.enum(['local', 'aws']).default('local'),
@@ -12,9 +49,47 @@ export const EnvSchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => value === 'true'),
+
+  // Optional Phase 2 AWS configuration (D-02, D-03, INFRA-02)
+  AWS_REGION: z.string().trim().min(1).default('ap-south-1'),
+  BEDROCK_REGION: optionalTrimmedString,
+  BEDROCK_VISION_MODEL_ID: z.string().trim().min(1).default('amazon.nova-lite-v1:0'),
+  BEDROCK_EMBED_MODEL_ID: z.string().trim().min(1).default('cohere.embed-multilingual-v3'),
+  AURORA_MIN_ACU: auroraMinAcuSchema,
+  AURORA_CLUSTER_ARN: optionalTrimmedString,
+  AURORA_SECRET_ARN: optionalTrimmedString,
+  AURORA_DATABASE_NAME: z.string().trim().min(1).default('civiclens'),
+  EVIDENCE_BUCKET_NAME: optionalTrimmedString,
+  ALLOWED_CORS_ORIGINS: optionalTrimmedString,
+  HEALTH_PROBE_TOKEN: z
+    .string()
+    .optional()
+    .transform((value) => {
+      if (value === undefined || value.trim().length === 0) {
+        return undefined;
+      }
+      return value;
+    }),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
+
+export function resolveBedrockRegion(
+  env: Pick<AppEnv, 'AWS_REGION' | 'BEDROCK_REGION'>,
+): string {
+  return env.BEDROCK_REGION ?? env.AWS_REGION;
+}
+
+export function parseAllowedCorsOrigins(raw?: string): string[] {
+  if (!raw) {
+    return ['http://localhost:3000'];
+  }
+  const origins = raw
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+  return origins.length > 0 ? origins : ['http://localhost:3000'];
+}
 
 export interface AdapterModes {
   dataSource: AppEnv['DATA_SOURCE'];
