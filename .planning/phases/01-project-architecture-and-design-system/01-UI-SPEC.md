@@ -196,7 +196,7 @@ Report snippets inside the Hero convergence card and Section 4 sample cards stay
 - Report 1 (EN): `"Large pothole outside Rajiv Chowk Gate 4 causing traffic slowdown."`
 - Report 2 (HI): `"राजीव चौक गेट 4 के बाहर सड़क पर बहुत बड़ा गड्ढा है।"`
 - Report 3 (Hinglish): `"Gate 4 Rajiv Chowk ke paas deep gaddha, rain me paani bhar gaya."`
-- Canonical Issue output: `"Deep road pothole near Rajiv Chowk Metro Gate 4"` · `3 linked reports → 1 canonical issue` · `Connaught Place · MCD / PWD`
+- Canonical Issue output: `"Deep road pothole near Rajiv Chowk Metro Gate 4"` · `3 linked reports → 1 canonical issue` · `Connaught Place · NDMC`
 
 ---
 
