@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Blocked stormwater drainage evidence preview">
+  <title>Drainage Evidence Preview</title>
+  <rect x="0" y="0" width="480" height="300" rx="16" fill="#F8FAFC"/>
+  <rect x="16" y="16" width="448" height="268" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="36" y="76" width="408" height="156" rx="12" fill="#EAF7F2"/>
+  <rect x="116" y="114" width="248" height="84" rx="10" fill="#0F1E3A"/>
+  <rect x="136" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <rect x="166" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <rect x="196" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <rect x="226" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <rect x="256" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <rect x="286" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <rect x="316" y="128" width="14" height="56" rx="4" fill="#64748B"/>
+  <path d="M96 186 Q152 172 204 186 T312 186 T384 186 V214 H96 Z" fill="#1D4ED8" fill-opacity="0.45"/>
+  <path d="M96 196 Q160 184 228 196 T384 196" stroke="#1D4ED8" stroke-width="3" fill="none"/>
+  <rect x="36" y="34" width="128" height="28" rx="14" fill="#EFF6FF"/>
+  <text x="52" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#1D4ED8">STORMWATER</text>
+  <rect x="348" y="34" width="96" height="28" rx="14" fill="#EAF7F2"/>
+  <text x="368" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#115E48">EVIDENCE</text>
+  <text x="36" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#0F1E3A">Blocked Drain / Waterlogging</text>
+  <text x="444" y="258" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Local Preview</text>
+</svg>

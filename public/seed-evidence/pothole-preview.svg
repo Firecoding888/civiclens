@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Pothole road surface evidence preview">
+  <title>Pothole Evidence Preview</title>
+  <rect x="0" y="0" width="480" height="300" rx="16" fill="#F8FAFC"/>
+  <rect x="16" y="16" width="448" height="268" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="36" y="76" width="408" height="156" rx="12" fill="#E2E8F0"/>
+  <path d="M36 144 H444" stroke="#F8FAFC" stroke-width="4" stroke-dasharray="18 14"/>
+  <ellipse cx="242" cy="166" rx="92" ry="42" fill="#0F1E3A" fill-opacity="0.18"/>
+  <path d="M168 164 C178 134, 224 126, 268 134 C308 142, 326 164, 304 184 C282 204, 212 206, 178 188 Z" fill="#0F1E3A"/>
+  <path d="M188 162 C204 146, 248 142, 282 152 C298 158, 298 176, 276 184 C244 196, 202 190, 188 174 Z" fill="#334155"/>
+  <path d="M214 158 L244 152 L270 162" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <rect x="36" y="34" width="136" height="28" rx="14" fill="#FFF7ED"/>
+  <text x="52" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#C2410C">ROAD SURFACE</text>
+  <rect x="348" y="34" width="96" height="28" rx="14" fill="#EAF7F2"/>
+  <text x="368" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#115E48">EVIDENCE</text>
+  <text x="36" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#0F1E3A">Pothole / Damaged Carriageway</text>
+  <text x="444" y="258" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Local Preview</text>
+</svg>

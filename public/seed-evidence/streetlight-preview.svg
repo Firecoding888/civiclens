@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Streetlight outage evidence preview">
+  <title>Streetlight Evidence Preview</title>
+  <rect x="0" y="0" width="480" height="300" rx="16" fill="#F8FAFC"/>
+  <rect x="16" y="16" width="448" height="268" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="36" y="76" width="408" height="156" rx="12" fill="#0F1E3A"/>
+  <rect x="36" y="204" width="408" height="28" rx="0" fill="#1E293B"/>
+  <path d="M180 204 V112 Q180 96 198 96 H264" stroke="#94A3B8" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <rect x="252" y="92" width="42" height="14" rx="5" fill="#E2E8F0"/>
+  <polygon points="256,106 290,106 318,204 228,204" fill="#F8FAFC" fill-opacity="0.1"/>
+  <circle cx="273" cy="116" r="6" fill="#FFF7ED" stroke="#C2410C" stroke-width="2"/>
+  <line x1="258" y1="126" x2="288" y2="156" stroke="#C2410C" stroke-width="3" stroke-linecap="round"/>
+  <line x1="288" y1="126" x2="258" y2="156" stroke="#C2410C" stroke-width="3" stroke-linecap="round"/>
+  <rect x="36" y="34" width="142" height="28" rx="14" fill="#FFF7ED"/>
+  <text x="52" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#C2410C">PUBLIC LIGHTING</text>
+  <rect x="348" y="34" width="96" height="28" rx="14" fill="#EAF7F2"/>
+  <text x="368" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#115E48">EVIDENCE</text>
+  <text x="36" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#0F1E3A">Streetlight Outage / LED Fault</text>
+  <text x="444" y="258" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Local Preview</text>
+</svg>

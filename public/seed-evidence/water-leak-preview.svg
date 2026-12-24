@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Water pipeline leakage evidence preview">
+  <title>Water Leakage Evidence Preview</title>
+  <rect x="0" y="0" width="480" height="300" rx="16" fill="#F8FAFC"/>
+  <rect x="16" y="16" width="448" height="268" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="36" y="76" width="408" height="156" rx="12" fill="#EFF6FF"/>
+  <rect x="64" y="128" width="352" height="22" rx="11" fill="#0F1E3A"/>
+  <rect x="218" y="122" width="44" height="34" rx="6" fill="#334155"/>
+  <path d="M240 156 C222 180, 218 192, 240 198 C262 192, 258 180, 240 156 Z" fill="#1D4ED8"/>
+  <path d="M206 164 C196 178, 198 186, 208 188 C218 186, 216 178, 206 164 Z" fill="#1D4ED8" fill-opacity="0.72"/>
+  <path d="M274 164 C264 178, 266 186, 276 188 C286 186, 284 178, 274 164 Z" fill="#1D4ED8" fill-opacity="0.72"/>
+  <ellipse cx="240" cy="206" rx="118" ry="14" fill="#1D4ED8" fill-opacity="0.24"/>
+  <ellipse cx="240" cy="206" rx="74" ry="8" fill="#1D4ED8" fill-opacity="0.38"/>
+  <rect x="36" y="34" width="136" height="28" rx="14" fill="#EFF6FF"/>
+  <text x="52" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#1D4ED8">WATER SUPPLY</text>
+  <rect x="348" y="34" width="96" height="28" rx="14" fill="#EAF7F2"/>
+  <text x="368" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#115E48">EVIDENCE</text>
+  <text x="36" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#0F1E3A">Water Leakage / Pipe Burst</text>
+  <text x="444" y="258" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Local Preview</text>
+</svg>
