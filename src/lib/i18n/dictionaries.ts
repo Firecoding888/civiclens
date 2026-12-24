@@ -165,6 +165,94 @@ export interface Dictionary {
       analysts: string;
     };
   };
+  dashboard: {
+    pageTitle: string;
+    welcomeHeadingTemplate: string;
+    welcomeSubtitle: string;
+    reportIssueCta: string;
+    kpis: {
+      submitted: string;
+      submittedHint: string;
+      linkedConfirmed: string;
+      linkedConfirmedHint: string;
+      inProgress: string;
+      inProgressHint: string;
+      resolved: string;
+      resolvedHint: string;
+    };
+    impact: {
+      heading: string;
+      description: string;
+      canonicalIssuesLabel: string;
+      clusterEvidenceLabel: string;
+      duplicatesConsolidatedLabel: string;
+      noiseReductionLabel: string;
+      confirmationsLabel: string;
+    };
+    tabs: {
+      myReports: string;
+      followedIssues: string;
+    };
+    filters: {
+      searchPlaceholder: string;
+      searchLabel: string;
+      categoryLabel: string;
+      allCategories: string;
+      statusLabel: string;
+      allStatuses: string;
+      jurisdictionLabel: string;
+      allJurisdictions: string;
+      sortLabel: string;
+      sortUpdatedDesc: string;
+      sortUpdatedAsc: string;
+      sortSeverityDesc: string;
+      sortEvidenceDesc: string;
+      sortStatusAsc: string;
+      resetFilters: string;
+      showingCountTemplate: string;
+    };
+    columns: {
+      issue: string;
+      category: string;
+      status: string;
+      severity: string;
+      counts: string;
+      jurisdiction: string;
+      updatedIst: string;
+      timeline: string;
+      severityTemplate: string;
+      evidenceShort: string;
+      confirmShort: string;
+      myReportsShort: string;
+      viewTimeline: string;
+    };
+    activity: {
+      heading: string;
+      subheading: string;
+      emptyHeading: string;
+      emptyBody: string;
+      inspectIssue: string;
+    };
+    empty: {
+      myReportsHeading: string;
+      myReportsBody: string;
+      followedHeading: string;
+      followedBody: string;
+      filteredHeading: string;
+      filteredBody: string;
+      reportFirstCta: string;
+      exploreMapCta: string;
+    };
+    error: {
+      heading: string;
+      body: string;
+      retryCta: string;
+      returnHomeCta: string;
+    };
+    loading: {
+      label: string;
+    };
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -372,6 +460,100 @@ export const dictionaries: Record<Locale, Dictionary> = {
         analysts: 'Analyst',
       },
     },
+    dashboard: {
+      pageTitle: 'Resident Dashboard',
+      welcomeHeadingTemplate: 'Welcome back, {name}',
+      welcomeSubtitle:
+        'Track how your submitted reports and confirmations strengthen verified canonical civic records across Delhi NCR.',
+      reportIssueCta: 'Report Issue',
+      kpis: {
+        submitted: 'Submitted',
+        submittedHint: 'Total evidence reports filed',
+        linkedConfirmed: 'Linked / Confirmed',
+        linkedConfirmedHint: 'Canonical issues you confirmed',
+        inProgress: 'In Progress',
+        inProgressHint: 'Active remediation underway',
+        resolved: 'Resolved',
+        resolvedHint: 'Verified issues closed',
+      },
+      impact: {
+        heading: 'Your Civic Impact & Noise Reduction',
+        description:
+          'Every linked submission reinforces one canonical record so civic teams resolve root issues instead of triaging duplicates.',
+        canonicalIssuesLabel: 'Canonical Issues Linked',
+        clusterEvidenceLabel: 'Cluster Evidence',
+        duplicatesConsolidatedLabel: 'Duplicates Consolidated',
+        noiseReductionLabel: 'Noise Reduction',
+        confirmationsLabel: 'Confirmations Added',
+      },
+      tabs: {
+        myReports: 'My Reports',
+        followedIssues: 'Followed / Confirmed Issues',
+      },
+      filters: {
+        searchPlaceholder: 'Search title, area, ward, or ID...',
+        searchLabel: 'Search issues',
+        categoryLabel: 'Category',
+        allCategories: 'All Categories',
+        statusLabel: 'Status',
+        allStatuses: 'All Statuses',
+        jurisdictionLabel: 'Jurisdiction',
+        allJurisdictions: 'All Jurisdictions',
+        sortLabel: 'Sort by',
+        sortUpdatedDesc: 'Updated IST (Newest)',
+        sortUpdatedAsc: 'Updated IST (Oldest)',
+        sortSeverityDesc: 'Severity (5–1)',
+        sortEvidenceDesc: 'Evidence Count',
+        sortStatusAsc: 'Status Priority',
+        resetFilters: 'Reset Filters',
+        showingCountTemplate: 'Showing {shown} of {total} issues',
+      },
+      columns: {
+        issue: 'Issue',
+        category: 'Category',
+        status: 'Status',
+        severity: 'Severity',
+        counts: 'Evidence / Confirms',
+        jurisdiction: 'Jurisdiction',
+        updatedIst: 'Updated IST',
+        timeline: 'Timeline',
+        severityTemplate: 'S{severity}/5',
+        evidenceShort: 'ev',
+        confirmShort: 'cf',
+        myReportsShort: '{count} of yours',
+        viewTimeline: 'View timeline for {title}',
+      },
+      activity: {
+        heading: 'Recent Evidence Activity',
+        subheading: 'Public accountability updates across your linked and followed issues.',
+        emptyHeading: 'No recent activity yet',
+        emptyBody:
+          'Once you submit or confirm a civic issue, status transitions and linked evidence appear here in IST.',
+        inspectIssue: 'Inspect issue',
+      },
+      empty: {
+        myReportsHeading: 'No reports submitted yet',
+        myReportsBody:
+          'Capture a photo, voice note, or description of a local infrastructure issue to start a verified Evidence-to-Accountability record.',
+        followedHeading: 'No followed or confirmed issues yet',
+        followedBody:
+          'Confirm nearby issues on the Civic Intelligence Map to follow their accountability timeline here.',
+        filteredHeading: 'No issues match your active filters',
+        filteredBody:
+          'Try broadening your search query or resetting category, status, and jurisdiction filters.',
+        reportFirstCta: 'Report Your First Issue',
+        exploreMapCta: 'Explore Intelligence Map',
+      },
+      error: {
+        heading: 'Unable to load Resident Dashboard',
+        body: 'We could not fetch your accountability records right now. Please retry or return to the home page.',
+        retryCta: 'Retry Dashboard',
+        returnHomeCta: 'Return to Home',
+      },
+      loading: {
+        label: 'Loading resident dashboard...',
+      },
+    },
   },
   hi: {
     nav: {
@@ -575,6 +757,100 @@ export const dictionaries: Record<Locale, Dictionary> = {
         residents: 'निवासी',
         moderators: 'मॉडरेटर',
         analysts: 'विश्लेषक',
+      },
+    },
+    dashboard: {
+      pageTitle: 'नागरिक डैशबोर्ड',
+      welcomeHeadingTemplate: 'वापस स्वागत है, {name}',
+      welcomeSubtitle:
+        'देखें कि आपकी दर्ज रिपोर्ट और पुष्टियाँ दिल्ली एनसीआर में सत्यापित मुख्य नागरिक रिकॉर्ड को कैसे मजबूत बनाती हैं।',
+      reportIssueCta: 'समस्या रिपोर्ट करें',
+      kpis: {
+        submitted: 'दर्ज रिपोर्ट',
+        submittedHint: 'कुल दर्ज साक्ष्य रिपोर्ट',
+        linkedConfirmed: 'जुड़ी / पुष्ट समस्याएं',
+        linkedConfirmedHint: 'आपकी पुष्ट मुख्य समस्याएं',
+        inProgress: 'प्रगति पर',
+        inProgressHint: 'सक्रिय सुधार कार्य जारी',
+        resolved: 'समाधान हो गया',
+        resolvedHint: 'सत्यापित एवं बंद समस्याएं',
+      },
+      impact: {
+        heading: 'आपका नागरिक प्रभाव और शोर में कमी',
+        description:
+          'हर जुड़ी रिपोर्ट एक ही मुख्य रिकॉर्ड को मजबूत करती है ताकि टीमें डुप्लिकेट छाँटने की बजाय असली समस्या सुलझाएं।',
+        canonicalIssuesLabel: 'जुड़ी मुख्य समस्याएं',
+        clusterEvidenceLabel: 'क्लस्टर साक्ष्य',
+        duplicatesConsolidatedLabel: 'एकीकृत डुप्लिकेट',
+        noiseReductionLabel: 'शोर में कमी',
+        confirmationsLabel: 'जोड़ी गई पुष्टियाँ',
+      },
+      tabs: {
+        myReports: 'मेरी रिपोर्ट',
+        followedIssues: 'फॉलो / पुष्ट समस्याएं',
+      },
+      filters: {
+        searchPlaceholder: 'शीर्षक, क्षेत्र, वार्ड या ID खोजें...',
+        searchLabel: 'समस्याएं खोजें',
+        categoryLabel: 'श्रेणी',
+        allCategories: 'सभी श्रेणियाँ',
+        statusLabel: 'स्थिति',
+        allStatuses: 'सभी स्थितियाँ',
+        jurisdictionLabel: 'क्षेत्राधिकार',
+        allJurisdictions: 'सभी क्षेत्राधिकार',
+        sortLabel: 'क्रमबद्ध करें',
+        sortUpdatedDesc: 'अपडेट IST (नवीनतम)',
+        sortUpdatedAsc: 'अपडेट IST (पुराना)',
+        sortSeverityDesc: 'गंभीरता (5–1)',
+        sortEvidenceDesc: 'साक्ष्य संख्या',
+        sortStatusAsc: 'स्थिति प्राथमिकता',
+        resetFilters: 'फ़िल्टर रीसेट करें',
+        showingCountTemplate: 'कुल {total} में से {shown} समस्याएं दिखाई जा रही हैं',
+      },
+      columns: {
+        issue: 'समस्या',
+        category: 'श्रेणी',
+        status: 'स्थिति',
+        severity: 'गंभीरता',
+        counts: 'साक्ष्य / पुष्टियाँ',
+        jurisdiction: 'क्षेत्राधिकार',
+        updatedIst: 'अपडेट IST',
+        timeline: 'टाइमलाइन',
+        severityTemplate: 'S{severity}/5',
+        evidenceShort: 'साक्ष्य',
+        confirmShort: 'पुष्टि',
+        myReportsShort: 'आपकी {count}',
+        viewTimeline: '{title} की टाइमलाइन देखें',
+      },
+      activity: {
+        heading: 'हाल की साक्ष्य गतिविधि',
+        subheading: 'आपकी जुड़ी और फॉलो की गई समस्याओं के सार्वजनिक जवाबदेही अपडेट।',
+        emptyHeading: 'अभी कोई हालिया गतिविधि नहीं है',
+        emptyBody:
+          'जब आप कोई समस्या दर्ज या पुष्ट करेंगे, तो स्थिति बदलाव और जुड़े साक्ष्य यहाँ IST समय में दिखेंगे।',
+        inspectIssue: 'समस्या देखें',
+      },
+      empty: {
+        myReportsHeading: 'अभी कोई रिपोर्ट दर्ज नहीं की गई है',
+        myReportsBody:
+          'सत्यापित साक्ष्य-से-जवाबदेही रिकॉर्ड शुरू करने के लिए स्थानीय बुनियादी ढांचे की समस्या की फोटो, आवाज़ या विवरण जोड़ें।',
+        followedHeading: 'अभी कोई फॉलो या पुष्ट समस्या नहीं है',
+        followedBody:
+          'उनकी जवाबदेही टाइमलाइन को यहाँ देखने के लिए सिविक इंटेलिजेंस मैप पर नजदीकी समस्याओं की पुष्टि करें।',
+        filteredHeading: 'आपके सक्रिय फ़िल्टर से कोई समस्या मेल नहीं खाती',
+        filteredBody:
+          'खोज शब्द बदलकर देखें या श्रेणी, स्थिति और क्षेत्राधिकार फ़िल्टर रीसेट करें।',
+        reportFirstCta: 'अपनी पहली समस्या रिपोर्ट करें',
+        exploreMapCta: 'इंटेलिजेंस मैप देखें',
+      },
+      error: {
+        heading: 'नागरिक डैशबोर्ड लोड नहीं हो सका',
+        body: 'अभी आपके जवाबदेही रिकॉर्ड प्राप्त नहीं किए जा सके। कृपया पुनः प्रयास करें या होम पेज पर लौटें।',
+        retryCta: 'डैशबोर्ड पुनः लोड करें',
+        returnHomeCta: 'होम पर लौटें',
+      },
+      loading: {
+        label: 'नागरिक डैशबोर्ड लोड हो रहा है...',
       },
     },
   },

@@ -33,6 +33,7 @@ export interface DashboardShellProps {
   isDemoMode: boolean;
   activePath: string;
   pageTitle?: string;
+  showHeaderCta?: boolean;
   children: React.ReactNode;
 }
 
@@ -40,6 +41,7 @@ export function DashboardShell({
   isDemoMode,
   activePath,
   pageTitle,
+  showHeaderCta = true,
   children,
 }: DashboardShellProps) {
   const { t } = useI18n();
@@ -163,7 +165,7 @@ export function DashboardShell({
               </Sheet>
 
               {pageTitle ? (
-                <h1 className="truncate font-display text-[20px] md:text-[24px] leading-[1.3] font-semibold text-foreground">
+                <h1 className="truncate font-display text-[24px] leading-[1.3] font-semibold text-foreground">
                   {pageTitle}
                 </h1>
               ) : (
@@ -188,12 +190,14 @@ export function DashboardShell({
                   <Link href="/sign-in">{t.nav.signIn}</Link>
                 </Button>
               )}
-              <Button
-                asChild
-                className="hidden sm:inline-flex min-h-10 rounded-xl bg-primary px-4 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
-              >
-                <Link href="/report">{t.nav.reportIssue}</Link>
-              </Button>
+              {showHeaderCta && (
+                <Button
+                  asChild
+                  className="hidden sm:inline-flex min-h-10 rounded-xl bg-primary px-4 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+                >
+                  <Link href="/report">{t.nav.reportIssue}</Link>
+                </Button>
+              )}
             </div>
           </div>
         </header>
