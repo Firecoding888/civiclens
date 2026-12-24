@@ -162,7 +162,7 @@ if (
 }
 
 const bedrockInvokeStatement = new iam.PolicyStatement({
-  actions: ['bedrock:InvokeModel', 'bedrock:Converse'],
+  actions: ['bedrock:InvokeModel'],
   resources: bedrockModelArns,
 });
 
@@ -196,9 +196,10 @@ aiPipelineLambda.role?.addToPrincipalPolicy(
 aiPipelineLambda.role?.addToPrincipalPolicy(bedrockInvokeStatement);
 
 // Least-privilege IAM policies for health-probe Lambda.
+// Note: S3 evaluates HeadObject under s3:GetObject (no standalone s3:HeadObject IAM action).
 healthProbeLambda.role?.addToPrincipalPolicy(
   new iam.PolicyStatement({
-    actions: ['s3:PutObject', 's3:HeadObject'],
+    actions: ['s3:PutObject', 's3:GetObject'],
     resources: [`${bucket.bucketArn}/evidence/raw/health-probe/*`],
   }),
 );

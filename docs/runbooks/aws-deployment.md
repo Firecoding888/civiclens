@@ -51,7 +51,7 @@ Confirm runtime access in the AWS Bedrock console for `ap-south-1` (or your over
 - [ ] **Vision / Multimodal Classifier:** `amazon.nova-lite-v1:0` (or configured `BEDROCK_VISION_MODEL_ID`)
 - [ ] **Primary Multilingual Embeddings (1024-dim):** `cohere.embed-multilingual-v3`
 - [ ] **Fallback Embeddings (1024-dim):** `amazon.titan-embed-text-v2:0`
-- [ ] If a target model requires a different region or cross-region inference profile, set `BEDROCK_REGION=<target-region>` (and optionally `BEDROCK_VISION_MODEL_ID` / `BEDROCK_EMBED_MODEL_ID`). `amplify/backend.ts` grants `bedrock:InvokeModel` and `bedrock:Converse` on both `arn:aws:bedrock:*::foundation-model/...` and `arn:aws:bedrock:${bedrockRegion}:${accountId}:inference-profile/*`.
+- [ ] If a target model requires a different region or cross-region inference profile, set `BEDROCK_REGION=<target-region>` (and optionally `BEDROCK_VISION_MODEL_ID` / `BEDROCK_EMBED_MODEL_ID`). `amplify/backend.ts` grants `bedrock:InvokeModel` (which authorizes both `ConverseCommand` and `InvokeModelCommand`) on both `arn:aws:bedrock:*::foundation-model/...` and `arn:aws:bedrock:${bedrockRegion}:${accountId}:inference-profile/*`.
 
 ### 2.3 Same-Region S3 + Amazon Transcribe Co-Location
 
@@ -118,10 +118,10 @@ The Amplify Hosting SSR **Compute Role** is attached out-of-band and cannot be s
 1. Open **Amplify Console → App settings → IAM roles → Compute role**.
 2. Create/attach a dedicated SSR execution role using Amplify's **Scoped permission mode** (runtime credentials are limited to the intersection of the role's policies and the linked Amplify backend resources).
 3. Grant only the minimum required actions:
-   - **S3 (`civiclensEvidence`):** `s3:GetObject`, `s3:PutObject`, `s3:HeadObject` scoped to `evidence/raw/*`, `audio/uploads/*`, `transcribe/output/*`, and `s3:GetObject` / `s3:PutObject` on `evidence/public/*` (never `s3:*` on `*`).
+   - **S3 (`civiclensEvidence`):** `s3:GetObject`, `s3:PutObject` (`s3:GetObject` also authorizes `HeadObject`) scoped to `evidence/raw/*`, `audio/uploads/*`, `transcribe/output/*`, and `s3:GetObject` / `s3:PutObject` on `evidence/public/*` (never `s3:*` on `*`).
    - **Aurora Data API & Secrets Manager:** `rds-data:ExecuteStatement`, `rds-data:BatchExecuteStatement`, `rds-data:BeginTransaction`, `rds-data:CommitTransaction`, `rds-data:RollbackTransaction` on the specific cluster ARN + `secretsmanager:GetSecretValue` on the specific generated DB secret ARN.
    - **Transcribe (Batch):** `transcribe:StartTranscriptionJob`, `transcribe:GetTranscriptionJob`, `transcribe:ListTranscriptionJobs`.
-   - **Bedrock Runtime:** `bedrock:Converse`, `bedrock:InvokeModel` scoped to `arn:aws:bedrock:*::foundation-model/{amazon.nova-lite-v1:0,cohere.embed-multilingual-v3,amazon.titan-embed-text-v2:0}` and `arn:aws:bedrock:<BEDROCK_REGION>:<ACCOUNT_ID>:inference-profile/*`.
+   - **Bedrock Runtime:** `bedrock:InvokeModel` (authorizes both `ConverseCommand` and `InvokeModelCommand`) scoped to `arn:aws:bedrock:*::foundation-model/{amazon.nova-lite-v1:0,cohere.embed-multilingual-v3,amazon.titan-embed-text-v2:0}` and `arn:aws:bedrock:<BEDROCK_REGION>:<ACCOUNT_ID>:inference-profile/*`.
 
 ### 4.2 Secret Storage Matrix
 

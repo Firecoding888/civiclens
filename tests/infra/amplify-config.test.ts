@@ -100,5 +100,13 @@ describe('Amplify Gen 2 backend configuration (INFRA-01)', () => {
     expect(backendSource).not.toContain('AdministratorAccess');
     expect(backendSource).not.toContain("'s3:*'");
     expect(backendSource).not.toContain('"s3:*"');
+    expect(backendSource).not.toContain("'s3:HeadObject'");
+    expect(backendSource).not.toContain('"s3:HeadObject"');
+    expect(backendSource).not.toContain("'bedrock:Converse'");
+    expect(backendSource).not.toContain('"bedrock:Converse"');
+    expect(backendSource).toMatch(/actions:\s*\['bedrock:InvokeModel'\]/);
+    expect(backendSource).toMatch(
+      /actions:\s*\['s3:PutObject',\s*'s3:GetObject'\],\s*resources:\s*\[`\$\{bucket\.bucketArn\}\/evidence\/raw\/health-probe\/\*`\]/,
+    );
   });
 });

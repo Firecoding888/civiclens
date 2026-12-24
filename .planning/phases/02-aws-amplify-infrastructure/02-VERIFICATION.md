@@ -2,7 +2,7 @@
 phase: 02-aws-amplify-infrastructure
 status: human_needed
 score: 4/4 local (live ap-south-1 checks gated per D-01)
-verified_at: 2026-12-24T12:28:00Z
+verified_at: 2026-12-24T12:36:00Z
 verifier: gsd-verifier
 requirements:
   INFRA-01: local_verified_live_pending
@@ -41,7 +41,7 @@ human_verification:
 
 All Phase 2 artifacts (`02-01`, `02-02`, `02-03`) were independently inspected against the codebase, requirements (`INFRA-01`–`INFRA-04`), locked decisions (`D-01`–`D-10`), and ASVS L1 security expectations. Every local static, unit, CDK `Template.fromStack`, production build, and HTTP smoke check passes with zero AWS credentials configured.
 
-Two non-blocking IAM action hygiene advisories were surfaced during verification (`s3:HeadObject` and `bedrock:Converse` are not standalone IAM action names in AWS; details below) and should be cleaned up prior to live Phase 6 / Phase 10 deployment. Neither blocks Phase 2's offline synthesis gate, though fixing `s3:HeadObject` → `s3:GetObject` before running `HeadObjectCommand` under the `healthProbe` Lambda role is recommended.
+All three non-blocking IAM & token-comparison findings surfaced during verification have since been **patched and re-verified** (see *Post-Verification Security & IAM Fixes* below). Zero open local/security advisories remain.
 
 ---
 
@@ -129,12 +129,12 @@ Two non-blocking IAM action hygiene advisories were surfaced during verification
 - `data-lenis-prevent`: Present on `popover`, `sheet`, `dialog`, `dropdown-menu`, `select`, `DashboardShell`, and bounded sample table.
 - Working tree hygiene: Clean relative to Phase 2 code (only orchestrator-managed `.planning/ROADMAP.md` & `.planning/STATE.md` modified; `.agent/` & `AGENTS.md` untracked).
 
-### Non-Blocking Findings / Pre-Deploy Advisories
+### Post-Verification Security & IAM Fixes (Resolved 2026-12-24)
 
-1. **AWS IAM action `s3:HeadObject` (`amplify/backend.ts:197`, `docs/runbooks/aws-deployment.md:121`):** AWS S3 does not have a standalone `s3:HeadObject` IAM permission — `HeadObject` requests are evaluated under **`s3:GetObject`**. `health-probe-core.ts` currently only signs `PutObjectCommand` (so the Lambda probe itself won't hit this yet), and `scripts/smoke-aws.ts --roundtrip` executes `HeadObjectCommand` with the operator's credentials, not the Lambda role. Still, update `s3:HeadObject` → `s3:GetObject` in `amplify/backend.ts` and the runbook before Phase 10 Hosting Compute Role setup to avoid a `403 AccessDenied` on `HeadObject`.
-2. **AWS IAM action `bedrock:Converse` (`amplify/backend.ts:154`, `docs/runbooks/aws-deployment.md:124`):** AWS Bedrock authorizes `ConverseCommand` under **`bedrock:InvokeModel`** (which *is* already included alongside `bedrock:Converse`, so runtime calls succeed). Removing the unrecognized `bedrock:Converse` action string keeps IAM Access Analyzer clean.
-3. **Optional hardening note (`src/app/api/health/route.ts:14`):** `verifyHealthToken` short-circuits on `providedBuf.length !== expectedBuf.length` before calling `timingSafeEqual`. This is standard Node.js practice to avoid `RangeError`; for even stricter length-hiding, SHA-256 hash both buffers to fixed 32-byte digests before `timingSafeEqual`.
-4. **Vitest config warning:** `vitest.config.ts` emits a benign Vite native-configLoader future-version warning (ESM syntax in CJS-loaded file); unrelated to Phase 2 and non-failing.
+1. **Resolved — `s3:HeadObject` → `s3:GetObject` (`amplify/backend.ts`, `docs/runbooks/aws-deployment.md`, `tests/infra/amplify-config.test.ts`):** Replaced the invalid standalone `s3:HeadObject` IAM action on `healthProbeLambda` with `s3:GetObject` while preserving exact resource scoping (`${bucket.bucketArn}/evidence/raw/health-probe/*`). Updated the runbook Compute Role guidance and added a regression test asserting `s3:HeadObject` is absent and `['s3:PutObject', 's3:GetObject']` is scoped to `evidence/raw/health-probe/*`.
+2. **Resolved — Removed `bedrock:Converse` (`amplify/backend.ts`, `docs/runbooks/aws-deployment.md`, `tests/infra/amplify-config.test.ts`):** Removed the unrecognized `bedrock:Converse` IAM action from `bedrockInvokeStatement` while retaining `bedrock:InvokeModel` (which authorizes both `ConverseCommand` and `InvokeModelCommand`) on scoped foundation-model and inference-profile ARNs. Updated the runbook and added a regression test asserting `bedrock:Converse` is absent.
+3. **Resolved — SHA-256 pre-hash before `timingSafeEqual` (`src/app/api/health/route.ts`, `src/app/api/health/route.test.ts`):** `verifyHealthToken` now computes fixed 32-byte SHA-256 digests (`createHash('sha256')`) of both supplied and configured tokens before calling `timingSafeEqual`, eliminating length short-circuiting while preserving fail-closed `503` (unset/whitespace `HEALTH_PROBE_TOKEN`) and `401` (missing, empty, wrong, or different-length `x-health-token`). Added empty-string header case to `src/app/api/health/route.test.ts`.
+4. **Remaining benign note — Vitest config warning:** `vitest.config.ts` emits a benign Vite native-configLoader future-version warning (ESM syntax in CJS-loaded file); unrelated to Phase 2 and non-failing.
 
 ---
 

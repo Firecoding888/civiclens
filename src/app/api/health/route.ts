@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getActiveAdapterModes } from '@/core/adapters';
 import { runAwsLiveProbesFromEnv } from '@/lib/aws/health-probe';
@@ -9,12 +9,9 @@ export const dynamic = 'force-dynamic';
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
 
 function verifyHealthToken(provided: string, expected: string): boolean {
-  const providedBuf = Buffer.from(provided, 'utf8');
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  if (providedBuf.length !== expectedBuf.length) {
-    return false;
-  }
-  return timingSafeEqual(providedBuf, expectedBuf);
+  const providedDigest = createHash('sha256').update(provided, 'utf8').digest();
+  const expectedDigest = createHash('sha256').update(expected, 'utf8').digest();
+  return provided.length > 0 && expected.length > 0 && timingSafeEqual(providedDigest, expectedDigest);
 }
 
 export async function GET(request: Request): Promise<NextResponse> {

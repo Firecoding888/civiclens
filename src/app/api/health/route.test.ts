@@ -106,7 +106,7 @@ describe('GET /api/health', () => {
   it('returns HTTP 401 on ?probe=live when x-health-token is missing, wrong same-length, or different-length', async () => {
     process.env.HEALTH_PROBE_TOKEN = 'expected-token-123';
 
-    for (const headerValue of [undefined, 'expected-token-124', 'short', 'much-longer-token-value-99999']) {
+    for (const headerValue of [undefined, '', 'expected-token-124', 'short', 'much-longer-token-value-99999']) {
       const headers = new Headers();
       if (headerValue !== undefined) {
         headers.set('x-health-token', headerValue);
