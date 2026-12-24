@@ -25,16 +25,16 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Authentication & Privacy
 
-- [ ] **AUTH-01**: User can sign up, sign in, stay signed in across refreshes, and sign out using AWS Cognito email/password authentication with `residents`, `moderators`, and `analysts` role groups.
-- [ ] **AUTH-02**: Public visitors can read the landing page, Civic Intelligence Map, and canonical issue timelines without signing in, while every write and moderator action enforces authoritative server-side session + group RBAC (`src/proxy.ts` performs UX redirects only) and fails closed in production unless `ALLOW_DEMO_FALLBACK=true`.
-- [ ] **AUTH-03**: Developers and local demo evaluators can sign in via clearly badged seeded persona accounts (`resident`, `moderator`, `analyst`) when `AUTH_MODE=local`.
-- [ ] **AUTH-04**: Authenticated residents can toggle `"Hide Name Publicly"` per report/profile so their private `userId` remains linked for accountability and spam control while public timelines display `"Verified Resident"`.
+- [x] **AUTH-01**: User can sign up, sign in, stay signed in across refreshes, and sign out using AWS Cognito email/password authentication with `residents`, `moderators`, and `analysts` role groups.
+- [x] **AUTH-02**: Public visitors can read the landing page, Civic Intelligence Map, and canonical issue timelines without signing in, while every write and moderator action enforces authoritative server-side session + group RBAC (`src/proxy.ts` performs UX redirects only) and fails closed in production unless `ALLOW_DEMO_FALLBACK=true`.
+- [x] **AUTH-03**: Developers and local demo evaluators can sign in via clearly badged seeded persona accounts (`resident`, `moderator`, `analyst`) when `AUTH_MODE=local`.
+- [x] **AUTH-04**: Authenticated residents can toggle `"Hide Name Publicly"` per report/profile so their private `userId` remains linked for accountability and spam control while public timelines display `"Verified Resident"`.
 
 ### Database & Seed Data
 
-- [ ] **DATA-01**: PostgreSQL schema implements the non-destructive Evidence Graph (`user_profiles`, `canonical_issues`, `reports`, `evidence_items`, `duplicate_candidates`, `issue_timeline_events`, `issue_merges`, `ai_inferences`) with `geography(Point, 4326)` + GiST index, `vector(1024)` + HNSW + `embedding_model` guard, Open311 macro status (`open`/`closed`), and `UNIQUE(user_id, canonical_issue_id)` confirmations.
-- [ ] **DATA-02**: Shared deterministic Delhi NCR seed dataset (18–25 canonical issues, 45–60+ evidence items across Connaught Place, Lajpat Nagar, Rohini, Dwarka, Sector 62 Noida, and Gurugram; EN/HI/Hinglish reports; 1 merged cluster, 1 pending borderline duplicate, 1 reopened fake-closure story) hydrates identically in both PostgreSQL and the local fallback adapter.
-- [ ] **DATA-03**: All unauthenticated endpoints return strictly PII-stripped DTOs and filter `issue_timeline_events` to `visibility='public'` records only.
+- [x] **DATA-01**: PostgreSQL schema implements the non-destructive Evidence Graph (`user_profiles`, `canonical_issues`, `reports`, `evidence_items`, `duplicate_candidates`, `issue_timeline_events`, `issue_merges`, `ai_inferences`) with `geography(Point, 4326)` + GiST index, `vector(1024)` + HNSW + `embedding_model` guard, Open311 macro status (`open`/`closed`), and `UNIQUE(user_id, canonical_issue_id)` confirmations.
+- [x] **DATA-02**: Shared deterministic Delhi NCR seed dataset (18–25 canonical issues, 45–60+ evidence items across Connaught Place, Lajpat Nagar, Rohini, Dwarka, Sector 62 Noida, and Gurugram; EN/HI/Hinglish reports; 1 merged cluster, 1 pending borderline duplicate, 1 reopened fake-closure story) hydrates identically in both PostgreSQL and the local fallback adapter.
+- [x] **DATA-03**: All unauthenticated endpoints return strictly PII-stripped DTOs and filter `issue_timeline_events` to `visibility='public'` records only.
 
 ### Resident Dashboard
 
@@ -142,13 +142,13 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | INFRA-02 | Phase 2 | Pending |
 | INFRA-03 | Phase 2 | Pending |
 | INFRA-04 | Phase 2 | Pending |
-| AUTH-01 | Phase 3 | Pending |
-| AUTH-02 | Phase 3 | Pending |
-| AUTH-03 | Phase 3 | Pending |
-| AUTH-04 | Phase 3 | Pending |
-| DATA-01 | Phase 3 | Pending |
-| DATA-02 | Phase 3 | Pending |
-| DATA-03 | Phase 3 | Pending |
+| AUTH-01 | Phase 3 | Complete |
+| AUTH-02 | Phase 3 | Complete |
+| AUTH-03 | Phase 3 | Complete |
+| AUTH-04 | Phase 3 | Complete |
+| DATA-01 | Phase 3 | Complete |
+| DATA-02 | Phase 3 | Complete |
+| DATA-03 | Phase 3 | Complete |
 | RES-01 | Phase 4 | Pending |
 | RES-02 | Phase 4 | Pending |
 | RES-03 | Phase 4 | Pending |
