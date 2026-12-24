@@ -1,0 +1,149 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+:root {
+  --background: oklch(98.4% 0.003 247.9);
+  --foreground: oklch(23.9% 0.058 261.8);
+  --card: oklch(100.0% 0.000 89.9);
+  --card-foreground: oklch(23.9% 0.058 261.8);
+  --popover: oklch(100.0% 0.000 89.9);
+  --popover-foreground: oklch(23.9% 0.058 261.8);
+  --primary: oklch(48.8% 0.217 264.4);
+  --primary-foreground: oklch(100.0% 0.000 89.9);
+  --primary-hover: oklch(42.4% 0.181 265.6);
+  --secondary: oklch(96.5% 0.015 171.1);
+  --secondary-foreground: oklch(43.1% 0.080 168.5);
+  --muted: oklch(96.8% 0.007 247.9);
+  --muted-foreground: oklch(44.6% 0.037 257.3);
+  --accent: oklch(96.5% 0.015 171.1);
+  --accent-foreground: oklch(23.9% 0.058 261.8);
+  --destructive: oklch(50.5% 0.190 27.5);
+  --destructive-foreground: oklch(100.0% 0.000 89.9);
+  --border: oklch(92.9% 0.013 255.5);
+  --input: oklch(92.9% 0.013 255.5);
+  --ring: oklch(48.8% 0.217 264.4);
+  --radius: 0.75rem;
+
+  /* Extended CivicLens tokens */
+  --mint: oklch(96.5% 0.015 171.1);
+  --mint-border: oklch(90.9% 0.035 171.4);
+  --mint-ink: oklch(43.1% 0.080 168.5);
+  --civic-orange: oklch(55.3% 0.174 38.4);
+  --civic-orange-surface: oklch(98.0% 0.016 73.7);
+  --civic-orange-border: oklch(90.1% 0.073 70.7);
+  --status-progress-bg: oklch(97.0% 0.014 254.6);
+  --status-progress-ink: oklch(42.4% 0.181 265.6);
+  --status-review-bg: oklch(98.7% 0.026 102.2);
+  --status-review-ink: oklch(55.4% 0.121 66.4);
+  --status-error-bg: oklch(97.1% 0.013 17.4);
+  --status-neutral-bg: oklch(96.8% 0.007 247.9);
+  --status-neutral-ink: oklch(37.2% 0.039 257.3);
+
+  /* Elevation & ambient shadows */
+  --shadow-card: 0 1px 2px rgba(15, 30, 58, 0.04), 0 8px 24px -12px rgba(15, 30, 58, 0.08);
+  --shadow-card-hover: 0 2px 6px rgba(15, 30, 58, 0.06), 0 16px 32px -12px rgba(15, 30, 58, 0.12);
+}
+
+@theme inline {
+  --font-display: var(--font-fraunces), var(--font-noto-devanagari), Georgia, serif;
+  --font-heading: var(--font-fraunces), var(--font-noto-devanagari), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta-sans), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-devanagari: var(--font-noto-devanagari), sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-mint: var(--mint);
+  --color-mint-border: var(--mint-border);
+  --color-mint-ink: var(--mint-ink);
+  --color-civic-orange: var(--civic-orange);
+  --color-civic-orange-surface: var(--civic-orange-surface);
+  --color-civic-orange-border: var(--civic-orange-border);
+  --color-status-progress-bg: var(--status-progress-bg);
+  --color-status-progress-ink: var(--status-progress-ink);
+  --color-status-review-bg: var(--status-review-bg);
+  --color-status-review-ink: var(--status-review-ink);
+  --color-status-error-bg: var(--status-error-bg);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-ink: var(--status-neutral-ink);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-card: 1rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 1.5rem;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[lang="hi"] h1,
+  html[lang="hi"] h2,
+  html[lang="hi"] h3,
+  html[lang="hi"] .font-display {
+    line-height: 1.5;
+  }
+
+  [lang="hi"]:not(html) {
+    font-family: var(--font-devanagari), var(--font-sans);
+    line-height: 1.5;
+  }
+}
+
+.civic-card {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--border);
+  border-radius: 1rem;
+  background-color: var(--card);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 200ms ease, transform 200ms ease;
+}
+
+.civic-card:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .civic-card {
+    transition: none;
+  }
+}
