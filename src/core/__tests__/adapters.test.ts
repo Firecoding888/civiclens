@@ -174,10 +174,10 @@ describe('getPorts() adapter factory', () => {
     expect(await portsA.issues.getIssueById('../bad')).toBeNull();
 
     const stats = await portsA.issues.getImpactStats();
-    expect(stats.canonicalIssues).toBe(6);
-    expect(stats.totalEvidenceReports).toBe(21);
-    expect(stats.duplicatesConsolidated).toBe(15);
-    expect(stats.noiseReductionPercent).toBe(71);
+    expect(stats.canonicalIssues).toBe(21);
+    expect(stats.totalEvidenceReports).toBe(54);
+    expect(stats.duplicatesConsolidated).toBe(33);
+    expect(stats.noiseReductionPercent).toBe(61);
     expect(stats.activeWards).toBe(6);
 
     const sampleDefault = await portsA.issues.listSampleIssues();
@@ -198,14 +198,24 @@ describe('getPorts() adapter factory', () => {
     }
   });
 
-  it('throws explicitly without falling back when live AWS flags are requested', () => {
+  it('binds DATA_SOURCE=aws cleanly while still throwing explicitly for unbound AWS AI/storage/auth flags', () => {
+    vi.stubEnv('DATA_SOURCE', 'aws');
+    vi.stubEnv('AI_MODE', 'mock');
+    vi.stubEnv('STORAGE_MODE', 'local');
+    vi.stubEnv('AUTH_MODE', 'local');
+    vi.stubEnv('ALLOW_DEMO_FALLBACK', 'true');
+
+    const awsDataPorts = getPorts();
+    expect(awsDataPorts.modes.dataSource).toBe('aws');
+
+    resetAdapterCache();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('DATA_SOURCE', 'aws');
     vi.stubEnv('AI_MODE', 'bedrock');
     vi.stubEnv('STORAGE_MODE', 's3');
     vi.stubEnv('AUTH_MODE', 'cognito');
 
-    expect(() => getPorts()).toThrow(/Phases 2–3/);
+    expect(() => getPorts()).toThrow(/AI_MODE=bedrock.*STORAGE_MODE=s3.*AUTH_MODE=cognito/);
   });
 
   it('rebinds cleanly when adapter env modes change across calls', () => {
@@ -214,7 +224,9 @@ describe('getPorts() adapter factory', () => {
 
     vi.stubEnv('DATA_SOURCE', 'aws');
     vi.stubEnv('ALLOW_DEMO_FALLBACK', 'true');
+    expect(getPorts().modes.dataSource).toBe('aws');
 
-    expect(() => getPorts()).toThrow(/DATA_SOURCE=aws/);
+    vi.stubEnv('AUTH_MODE', 'cognito');
+    expect(() => getPorts()).toThrow(/AUTH_MODE=cognito/);
   });
 });
