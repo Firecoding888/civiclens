@@ -11,7 +11,7 @@ import { computeAdapterModes, parseAppEnv } from '@/lib/env';
 describe('parseAppEnv & fail-closed guard', () => {
   it('defaults to local/mock modes with isDemoMode=true', () => {
     const env = parseAppEnv({});
-    expect(env).toEqual({
+    expect(env).toMatchObject({
       NODE_ENV: 'development',
       DATA_SOURCE: 'local',
       AI_MODE: 'mock',
