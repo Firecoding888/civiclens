@@ -7,6 +7,15 @@ import {
   type PublicIssueDTO,
 } from '@/core/domain/public-dto';
 import {
+  computeResidentImpact,
+  computeResidentKpis,
+  createEmptyResidentDashboardDTO,
+  ResidentDashboardDTOSchema,
+  type ResidentActivityItem,
+  type ResidentDashboardDTO,
+  type ResidentIssueRow,
+} from '@/core/domain/resident-dashboard';
+import {
   SafeIdSchema,
   SampleIssueSchema,
   type ImpactStats,
@@ -288,6 +297,163 @@ export function createLocalIssueRepository(): IssueRepository {
       }
       const locale = options?.locale === 'hi' ? 'hi' : 'en';
       return buildPublicIssueFromSeed(store, match, locale);
+    },
+
+    async getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO> {
+      const store = getLocalStore();
+      const profile = store.userProfiles.find(
+        (row) => row.cognitoSub === userId || row.id === userId,
+      );
+      if (!profile) {
+        return createEmptyResidentDashboardDTO(null);
+      }
+
+      const issueById = new Map(
+        store.canonicalIssues.map((row) => [row.id, row]),
+      );
+      const userById = new Map(store.userProfiles.map((row) => [row.id, row]));
+
+      const resolveActiveIssue = (
+        canonicalIssueId: string | null | undefined,
+      ): SeedCanonicalIssue | null => {
+        if (!canonicalIssueId) {
+          return null;
+        }
+        const initial = issueById.get(canonicalIssueId);
+        if (!initial) {
+          return null;
+        }
+        if (initial.mergedIntoIssueId && initial.mergedIntoIssueId !== initial.id) {
+          return issueById.get(initial.mergedIntoIssueId) ?? initial;
+        }
+        return initial;
+      };
+
+      const residentReports = store.reports.filter(
+        (report) => report.reporterId === profile.id,
+      );
+      const totalSubmittedReports = residentReports.length;
+
+      const myReportCountByIssue = new Map<string, number>();
+      const myActiveIssueById = new Map<string, SeedCanonicalIssue>();
+
+      for (const report of residentReports) {
+        if (!report.canonicalIssueId) {
+          continue;
+        }
+        const activeIssue = resolveActiveIssue(report.canonicalIssueId);
+        if (!activeIssue) {
+          continue;
+        }
+        myReportCountByIssue.set(
+          activeIssue.id,
+          (myReportCountByIssue.get(activeIssue.id) ?? 0) + 1,
+        );
+        myActiveIssueById.set(activeIssue.id, activeIssue);
+      }
+
+      const toIssueRow = (
+        issue: SeedCanonicalIssue,
+        relation: 'reported' | 'confirmed',
+      ): ResidentIssueRow => ({
+        id: issue.publicKey,
+        title: issue.title,
+        language: issue.language,
+        category: issue.category,
+        status: mapWorkflowToSampleStatus(issue.workflowStatus),
+        severity: issue.severity,
+        wardZone: issue.wardZone,
+        areaLabel: issue.areaLabel,
+        jurisdiction: issue.jurisdiction,
+        evidenceCount: issue.evidenceCount,
+        confirmCount: issue.confirmCount,
+        myReportCount: myReportCountByIssue.get(issue.id) ?? 0,
+        relation,
+        updatedAtIso: issue.updatedAtIso,
+      });
+
+      const myReports: ResidentIssueRow[] = [...myActiveIssueById.values()]
+        .sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso))
+        .map((issue) => toIssueRow(issue, 'reported'));
+
+      const followedActiveIssueById = new Map<string, SeedCanonicalIssue>();
+      for (const confirmation of store.issueConfirmations) {
+        if (confirmation.userId !== profile.id) {
+          continue;
+        }
+        const activeIssue = resolveActiveIssue(confirmation.canonicalIssueId);
+        if (!activeIssue) {
+          continue;
+        }
+        followedActiveIssueById.set(activeIssue.id, activeIssue);
+      }
+
+      const followedIssues: ResidentIssueRow[] = [
+        ...followedActiveIssueById.values(),
+      ]
+        .sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso))
+        .map((issue) => toIssueRow(issue, 'confirmed'));
+
+      const trackedIssueIds = new Set<string>([
+        ...myActiveIssueById.keys(),
+        ...followedActiveIssueById.keys(),
+      ]);
+
+      const recentActivity: ResidentActivityItem[] =
+        trackedIssueIds.size === 0
+          ? []
+          : store.issueTimelineEvents
+              .filter(
+                (event) =>
+                  event.visibility === 'public' &&
+                  trackedIssueIds.has(event.canonicalIssueId),
+              )
+              .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso))
+              .slice(0, 20)
+              .flatMap((event) => {
+                const issue = issueById.get(event.canonicalIssueId);
+                if (!issue) {
+                  return [];
+                }
+                const actor = event.actorUserId
+                  ? userById.get(event.actorUserId)
+                  : undefined;
+                return [
+                  {
+                    id: event.id,
+                    issueId: issue.publicKey,
+                    issueTitle: issue.title,
+                    issueLanguage: issue.language,
+                    eventType: event.eventType,
+                    actorLabel: maskAuthorName({
+                      displayName: actor?.displayName ?? event.actorLabel,
+                      profileHideNamePublicly: actor?.hideNamePublicly ?? false,
+                      reportHideNamePublicly: event.hideActorName,
+                      locale: 'en',
+                    }),
+                    summary: event.summary,
+                    statusTo: event.statusTo,
+                    createdAtIso: event.createdAtIso,
+                  },
+                ];
+              });
+
+      const kpis = computeResidentKpis({
+        totalSubmittedReports,
+        myReports,
+        followedIssues,
+      });
+      const impact = computeResidentImpact({ myReports, followedIssues });
+
+      return ResidentDashboardDTOSchema.parse({
+        userDisplayName: profile.displayName,
+        kpis,
+        impact,
+        myReports,
+        followedIssues,
+        recentActivity,
+        generatedAtIso: new Date().toISOString(),
+      });
     },
   };
 }

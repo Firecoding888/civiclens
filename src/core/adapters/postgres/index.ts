@@ -11,6 +11,15 @@ import {
   type PublicIssueDTO,
 } from '@/core/domain/public-dto';
 import {
+  computeResidentImpact,
+  computeResidentKpis,
+  createEmptyResidentDashboardDTO,
+  ResidentDashboardDTOSchema,
+  type ResidentActivityItem,
+  type ResidentDashboardDTO,
+  type ResidentIssueRow,
+} from '@/core/domain/resident-dashboard';
+import {
   SafeIdSchema,
   SampleIssueSchema,
   type ImpactStats,
@@ -23,7 +32,9 @@ import * as schema from '@/db/schema';
 import {
   canonicalIssues,
   evidenceItems,
+  issueConfirmations,
   issueTimelineEvents,
+  reports,
   userProfiles,
 } from '@/db/schema';
 
@@ -501,6 +512,256 @@ export function createPostgresIssueRepository(): IssueRepository {
       const locale = options?.locale === 'hi' ? 'hi' : 'en';
       const [dto] = await loadPublicHydratedIssues(rows, locale);
       return dto ?? null;
+    },
+
+    async getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO> {
+      const db = createDb();
+      const profileCondition = UUID_RE.test(userId)
+        ? or(eq(userProfiles.id, userId), eq(userProfiles.cognitoSub, userId))
+        : eq(userProfiles.cognitoSub, userId);
+
+      const [profile] = await db
+        .select({
+          id: userProfiles.id,
+          displayName: userProfiles.displayName,
+        })
+        .from(userProfiles)
+        .where(profileCondition)
+        .limit(1);
+
+      if (!profile) {
+        return createEmptyResidentDashboardDTO(null);
+      }
+
+      const [reportRows, confirmationRows] = await Promise.all([
+        db
+          .select({
+            id: reports.id,
+            canonicalIssueId: reports.canonicalIssueId,
+          })
+          .from(reports)
+          .where(eq(reports.reporterId, profile.id)),
+        db
+          .select({
+            canonicalIssueId: issueConfirmations.canonicalIssueId,
+          })
+          .from(issueConfirmations)
+          .where(eq(issueConfirmations.userId, profile.id)),
+      ]);
+
+      const totalSubmittedReports = reportRows.length;
+      const referencedIssueIds = Array.from(
+        new Set([
+          ...reportRows
+            .map((row) => row.canonicalIssueId)
+            .filter((id): id is string => id !== null),
+          ...confirmationRows.map((row) => row.canonicalIssueId),
+        ]),
+      );
+
+      if (referencedIssueIds.length === 0) {
+        if (totalSubmittedReports === 0) {
+          return createEmptyResidentDashboardDTO(profile.displayName);
+        }
+        return ResidentDashboardDTOSchema.parse({
+          userDisplayName: profile.displayName,
+          kpis: computeResidentKpis({
+            totalSubmittedReports,
+            myReports: [],
+            followedIssues: [],
+          }),
+          impact: computeResidentImpact({
+            myReports: [],
+            followedIssues: [],
+          }),
+          myReports: [],
+          followedIssues: [],
+          recentActivity: [],
+          generatedAtIso: new Date().toISOString(),
+        });
+      }
+
+      const issueRows = await db
+        .select(publicIssueColumns)
+        .from(canonicalIssues)
+        .where(inArray(canonicalIssues.id, referencedIssueIds));
+
+      type PublicIssueRow = (typeof issueRows)[number];
+      const issueById = new Map<string, PublicIssueRow>(
+        issueRows.map((row) => [row.id, row]),
+      );
+
+      const missingMergeTargetIds = Array.from(
+        new Set(
+          issueRows
+            .map((row) => row.mergedIntoIssueId)
+            .filter(
+              (id): id is string => id !== null && !issueById.has(id),
+            ),
+        ),
+      );
+
+      if (missingMergeTargetIds.length > 0) {
+        const mergeTargetRows = await db
+          .select(publicIssueColumns)
+          .from(canonicalIssues)
+          .where(inArray(canonicalIssues.id, missingMergeTargetIds));
+        for (const target of mergeTargetRows) {
+          issueById.set(target.id, target);
+        }
+      }
+
+      const resolveActiveIssue = (
+        canonicalIssueId: string | null | undefined,
+      ): PublicIssueRow | null => {
+        if (!canonicalIssueId) {
+          return null;
+        }
+        const initial = issueById.get(canonicalIssueId);
+        if (!initial) {
+          return null;
+        }
+        if (initial.mergedIntoIssueId && initial.mergedIntoIssueId !== initial.id) {
+          return issueById.get(initial.mergedIntoIssueId) ?? initial;
+        }
+        return initial;
+      };
+
+      const myReportCountByIssue = new Map<string, number>();
+      const myActiveIssueById = new Map<string, PublicIssueRow>();
+
+      for (const report of reportRows) {
+        if (report.canonicalIssueId === null) {
+          continue;
+        }
+        const activeIssue = resolveActiveIssue(report.canonicalIssueId);
+        if (!activeIssue) {
+          continue;
+        }
+        myReportCountByIssue.set(
+          activeIssue.id,
+          (myReportCountByIssue.get(activeIssue.id) ?? 0) + 1,
+        );
+        myActiveIssueById.set(activeIssue.id, activeIssue);
+      }
+
+      const toIssueRow = (
+        issue: PublicIssueRow,
+        relation: 'reported' | 'confirmed',
+      ): ResidentIssueRow => ({
+        id: issue.publicKey,
+        title: issue.title,
+        language: issue.language,
+        category: issue.category,
+        status: mapWorkflowToSampleStatus(issue.workflowStatus),
+        severity: issue.severity,
+        wardZone: issue.wardZone,
+        areaLabel: issue.areaLabel,
+        jurisdiction: issue.jurisdiction,
+        evidenceCount: issue.evidenceCount,
+        confirmCount: issue.confirmCount,
+        myReportCount: myReportCountByIssue.get(issue.id) ?? 0,
+        relation,
+        updatedAtIso: issue.updatedAt.toISOString(),
+      });
+
+      const myReports: ResidentIssueRow[] = [...myActiveIssueById.values()]
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .map((issue) => toIssueRow(issue, 'reported'));
+
+      const followedActiveIssueById = new Map<string, PublicIssueRow>();
+      for (const confirmation of confirmationRows) {
+        const activeIssue = resolveActiveIssue(confirmation.canonicalIssueId);
+        if (!activeIssue) {
+          continue;
+        }
+        followedActiveIssueById.set(activeIssue.id, activeIssue);
+      }
+
+      const followedIssues: ResidentIssueRow[] = [
+        ...followedActiveIssueById.values(),
+      ]
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .map((issue) => toIssueRow(issue, 'confirmed'));
+
+      const activeIssueIds = Array.from(
+        new Set([
+          ...myActiveIssueById.keys(),
+          ...followedActiveIssueById.keys(),
+        ]),
+      );
+
+      let recentActivity: ResidentActivityItem[] = [];
+      if (activeIssueIds.length > 0) {
+        const timelineRows = await db
+          .select({
+            id: issueTimelineEvents.id,
+            canonicalIssueId: issueTimelineEvents.canonicalIssueId,
+            eventType: issueTimelineEvents.eventType,
+            actorLabel: issueTimelineEvents.actorLabel,
+            hideActorName: issueTimelineEvents.hideActorName,
+            summary: issueTimelineEvents.summary,
+            statusTo: issueTimelineEvents.statusTo,
+            createdAt: issueTimelineEvents.createdAt,
+            actorDisplayName: userProfiles.displayName,
+            actorHideName: userProfiles.hideNamePublicly,
+          })
+          .from(issueTimelineEvents)
+          .leftJoin(
+            userProfiles,
+            eq(issueTimelineEvents.actorUserId, userProfiles.id),
+          )
+          .where(
+            and(
+              inArray(issueTimelineEvents.canonicalIssueId, activeIssueIds),
+              eq(issueTimelineEvents.visibility, 'public'),
+            ),
+          )
+          .orderBy(desc(issueTimelineEvents.createdAt))
+          .limit(20);
+
+        recentActivity = timelineRows.flatMap((event) => {
+          const issue = issueById.get(event.canonicalIssueId);
+          if (!issue) {
+            return [];
+          }
+          return [
+            {
+              id: event.id,
+              issueId: issue.publicKey,
+              issueTitle: issue.title,
+              issueLanguage: issue.language,
+              eventType: event.eventType,
+              actorLabel: maskAuthorName({
+                displayName: event.actorDisplayName ?? event.actorLabel,
+                profileHideNamePublicly: event.actorHideName ?? false,
+                reportHideNamePublicly: event.hideActorName,
+                locale: 'en',
+              }),
+              summary: event.summary,
+              statusTo: event.statusTo,
+              createdAtIso: event.createdAt.toISOString(),
+            },
+          ];
+        });
+      }
+
+      const kpis = computeResidentKpis({
+        totalSubmittedReports,
+        myReports,
+        followedIssues,
+      });
+      const impact = computeResidentImpact({ myReports, followedIssues });
+
+      return ResidentDashboardDTOSchema.parse({
+        userDisplayName: profile.displayName,
+        kpis,
+        impact,
+        myReports,
+        followedIssues,
+        recentActivity,
+        generatedAtIso: new Date().toISOString(),
+      });
     },
   };
 }

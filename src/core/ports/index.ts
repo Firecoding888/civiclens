@@ -1,4 +1,5 @@
 import type { PublicIssueDTO } from '@/core/domain/public-dto';
+import type { ResidentDashboardDTO } from '@/core/domain/resident-dashboard';
 import type {
   ImpactStats,
   IssueCategory,
@@ -23,6 +24,7 @@ export interface IssueRepository {
     id: string,
     options?: { locale?: 'en' | 'hi' },
   ): Promise<PublicIssueDTO | null>;
+  getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO>;
 }
 
 export interface ReportRepository {
