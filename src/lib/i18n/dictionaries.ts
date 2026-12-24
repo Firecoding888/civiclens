@@ -120,6 +120,51 @@ export interface Dictionary {
     scrollableTableHeading: string;
     scrollableTableLabel: string;
   };
+  auth: {
+    signInTitle: string;
+    signInSubtitle: string;
+    tabSignIn: string;
+    tabSignUp: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    fullNameLabel: string;
+    fullNamePlaceholder: string;
+    confirmCodeLabel: string;
+    confirmCodePlaceholder: string;
+    signInButton: string;
+    signUpButton: string;
+    confirmButton: string;
+    backToSignIn: string;
+    confirmHeading: string;
+    confirmSubheading: string;
+    localAuthNotice: string;
+    cognitoUnavailableNotice: string;
+    personasHeading: string;
+    personasBadge: string;
+    personasSubheading: string;
+    demoPersonaTag: string;
+    accountMenuLabel: string;
+    goToWorkspace: string;
+    signOut: string;
+    signingOut: string;
+    hideNamePublicly: string;
+    hideNameDescription: string;
+    publicLabelPreview: string;
+    verifiedResident: string;
+    privacySaved: string;
+    privacyError: string;
+    genericError: string;
+    redirectingNotice: string;
+    signedInNotice: string;
+    signUpSuccessNotice: string;
+    roles: {
+      residents: string;
+      moderators: string;
+      analysts: string;
+    };
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -276,6 +321,57 @@ export const dictionaries: Record<Locale, Dictionary> = {
       scrollableTableHeading: 'Bounded Native-Scroll Table',
       scrollableTableLabel: 'Scrollable sample issue records (data-lenis-prevent)',
     },
+    auth: {
+      signInTitle: 'Sign in to CivicLens',
+      signInSubtitle:
+        'Access your Delhi NCR civic accountability workspace, submit evidence, and control public attribution.',
+      tabSignIn: 'Sign In',
+      tabSignUp: 'Sign Up',
+      emailLabel: 'Email address',
+      emailPlaceholder: 'resident@example.com',
+      passwordLabel: 'Password',
+      passwordPlaceholder: 'Enter your password',
+      fullNameLabel: 'Full name',
+      fullNamePlaceholder: 'e.g. Aarav Mehta',
+      confirmCodeLabel: 'Verification code',
+      confirmCodePlaceholder: 'Enter 6-digit code',
+      signInButton: 'Sign In',
+      signUpButton: 'Create Resident Account',
+      confirmButton: 'Verify Email',
+      backToSignIn: 'Back to Sign In',
+      confirmHeading: 'Confirm your email',
+      confirmSubheading:
+        'Enter the 6-digit verification code sent to your email address to activate your resident account.',
+      localAuthNotice:
+        'Email and password authentication runs via AWS Cognito when AUTH_MODE=cognito. In Local Demo Mode, use a one-click demo persona card on the right.',
+      cognitoUnavailableNotice:
+        'Cognito configuration is currently unavailable on this server. Generate amplify_outputs.json or check deployment environment variables.',
+      personasHeading: 'One-Click Demo Personas',
+      personasBadge: 'Local Demo Only',
+      personasSubheading:
+        'Explore each CivicLens role immediately with seeded Delhi NCR records. Completely disabled when Cognito auth is active.',
+      demoPersonaTag: 'Demo Persona',
+      accountMenuLabel: 'Account and privacy menu',
+      goToWorkspace: 'Open Workspace',
+      signOut: 'Sign Out',
+      signingOut: 'Signing out...',
+      hideNamePublicly: 'Hide Name Publicly',
+      hideNameDescription:
+        'Masks your name on public issue pages and timelines while keeping accountability records verified.',
+      publicLabelPreview: 'Public attribution',
+      verifiedResident: 'Verified Resident',
+      privacySaved: 'Public name visibility preference updated.',
+      privacyError: 'Unable to update privacy preference. Please try again.',
+      genericError: 'Unable to complete sign-in. Please verify your details and try again.',
+      redirectingNotice: 'Redirecting to your workspace...',
+      signedInNotice: 'Signed in successfully.',
+      signUpSuccessNotice: 'Email verified. You can now sign in with your credentials.',
+      roles: {
+        residents: 'Resident',
+        moderators: 'Moderator',
+        analysts: 'Analyst',
+      },
+    },
   },
   hi: {
     nav: {
@@ -429,6 +525,57 @@ export const dictionaries: Record<Locale, Dictionary> = {
         'यह डायलॉग खोलने से रेफ़-काउंटेड लॉक बढ़ता है और भीतर की नेटिव स्क्रॉलिंग सुरक्षित रखते हुए बैकग्राउंड Lenis स्क्रॉल रुकता है।',
       scrollableTableHeading: 'सीमित नेटिव-स्क्रॉल तालिका',
       scrollableTableLabel: 'स्क्रॉल करने योग्य नमूना समस्या रिकॉर्ड (data-lenis-prevent)',
+    },
+    auth: {
+      signInTitle: 'CivicLens में साइन इन करें',
+      signInSubtitle:
+        'अपने दिल्ली एनसीआर नागरिक कार्यस्थान तक पहुँचें, साक्ष्य जमा करें और सार्वजनिक नाम प्रदर्शन नियंत्रित करें।',
+      tabSignIn: 'साइन इन',
+      tabSignUp: 'साइन अप',
+      emailLabel: 'ईमेल पता',
+      emailPlaceholder: 'resident@example.com',
+      passwordLabel: 'पासवर्ड',
+      passwordPlaceholder: 'अपना पासवर्ड दर्ज करें',
+      fullNameLabel: 'पूरा नाम',
+      fullNamePlaceholder: 'जैसे आरव मेहता',
+      confirmCodeLabel: 'सत्यापन कोड',
+      confirmCodePlaceholder: '6 अंकों का कोड दर्ज करें',
+      signInButton: 'साइन इन करें',
+      signUpButton: 'नागरिक खाता बनाएं',
+      confirmButton: 'ईमेल सत्यापित करें',
+      backToSignIn: 'साइन इन पर लौटें',
+      confirmHeading: 'अपना ईमेल सत्यापित करें',
+      confirmSubheading:
+        'अपना नागरिक खाता सक्रिय करने के लिए ईमेल पर भेजा गया 6 अंकों का सत्यापन कोड दर्ज करें।',
+      localAuthNotice:
+        'AUTH_MODE=cognito सक्रिय होने पर ईमेल और पासवर्ड प्रमाणीकरण AWS Cognito से चलता है। लोकल डेमो मोड में दाईं ओर दिए गए डेमो कार्ड का उपयोग करें।',
+      cognitoUnavailableNotice:
+        'इस सर्वर पर Cognito कॉन्फ़िगरेशन अभी उपलब्ध नहीं है। कृपया amplify_outputs.json जनरेट करें या एनवायरनमेंट वेरिएबल्स जांचें।',
+      personasHeading: 'वन-क्लिक डेमो भूमिकाएं',
+      personasBadge: 'केवल लोकल डेमो',
+      personasSubheading:
+        'दिल्ली एनसीआर सैंपल डेटा के साथ हर CivicLens भूमिका को तुरंत देखें। Cognito सक्रिय होने पर यह विकल्प पूरी तरह बंद रहता है।',
+      demoPersonaTag: 'डेमो प्रोफ़ाइल',
+      accountMenuLabel: 'खाता और गोपनीयता मेनू',
+      goToWorkspace: 'कार्यस्थान खोलें',
+      signOut: 'साइन आउट',
+      signingOut: 'साइन आउट हो रहा है...',
+      hideNamePublicly: 'नाम सार्वजनिक न करें',
+      hideNameDescription:
+        'सार्वजनिक समस्या पृष्ठों और टाइमलाइन पर आपका नाम छिपा रहता है जबकि जवाबदेही रिकॉर्ड सत्यापित रहता है।',
+      publicLabelPreview: 'सार्वजनिक प्रदर्शन',
+      verifiedResident: 'सत्यापित निवासी',
+      privacySaved: 'नाम गोपनीयता प्राथमिकता अपडेट की गई।',
+      privacyError: 'गोपनीयता प्राथमिकता सहेजी नहीं जा सकी। कृपया पुनः प्रयास करें।',
+      genericError: 'साइन इन पूरा नहीं हो सका। कृपया विवरण जांचकर पुनः प्रयास करें।',
+      redirectingNotice: 'आपके कार्यस्थान पर जा रहे हैं...',
+      signedInNotice: 'सफलतापूर्वक साइन इन हो गया।',
+      signUpSuccessNotice: 'ईमेल सत्यापित हो गया। अब आप अपने विवरण से साइन इन कर सकते हैं।',
+      roles: {
+        residents: 'निवासी',
+        moderators: 'मॉडरेटर',
+        analysts: 'विश्लेषक',
+      },
     },
   },
 };

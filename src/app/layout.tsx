@@ -4,6 +4,7 @@ import 'lenis/dist/lenis.css';
 import './globals.css';
 import { Providers } from '@/components/providers/Providers';
 import { Toaster } from '@/components/ui/sonner';
+import { getServerSessionSummary } from '@/lib/auth/session';
 import { getServerLocale } from '@/lib/i18n/server';
 
 const fraunces = Fraunces({
@@ -38,7 +39,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getServerLocale();
+  const [locale, { user, authMode }] = await Promise.all([
+    getServerLocale(),
+    getServerSessionSummary(),
+  ]);
 
   return (
     <html
@@ -46,7 +50,11 @@ export default async function RootLayout({
       className={`${fraunces.variable} ${plusJakartaSans.variable} ${notoSansDevanagari.variable}`}
     >
       <body className="min-h-screen bg-background font-sans text-foreground antialiased overflow-x-clip">
-        <Providers initialLocale={locale}>
+        <Providers
+          initialLocale={locale}
+          initialSession={user}
+          authMode={authMode}
+        >
           {children}
           <Toaster position="bottom-right" />
         </Providers>
