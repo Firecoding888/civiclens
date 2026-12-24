@@ -12,7 +12,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - Decimal phases (e.g., 2.1): Urgent insertions if needed (marked with INSERTED)
 
 - [x] **Phase 1: Project Architecture and Design System** - Scaffold Next.js 16, CivicLens OKLCH design tokens, `Noto Sans Devanagari`, single-RAF Lenis/GSAP smooth scrolling, native nested scroll guards, EN/हिं UI toggle, public showcase landing page, and Ports & Adapters seam. (completed 2026-12-24)
-- [ ] **Phase 2: AWS Amplify Infrastructure** - Provision Amplify Gen 2 Auth/Storage/Functions, Hosting SSR config, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`) with RDS Data API, and live `/api/health` smoke checks in `ap-south-1`.
+- [x] **Phase 2: AWS Amplify Infrastructure** - Provision Amplify Gen 2 Auth/Storage/Functions, Hosting SSR config, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`) with RDS Data API, and live `/api/health` smoke checks in `ap-south-1`. (completed 2026-12-24)
 - [ ] **Phase 3: Authentication and Database** - Implement Cognito RBAC + local demo personas, `"Hide Name Publicly"` privacy masking, non-destructive Evidence Graph PostgreSQL schema, deterministic Delhi NCR seed dataset, and PII-stripped public DTOs.
 - [ ] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation.
 - [ ] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer.
@@ -54,7 +54,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   3. Aurora PostgreSQL Serverless v2 with RDS Data API is reachable in `ap-south-1` with verified `postgis` and `pgvector` extensions and demo-safe minimum capacity (`0.5 ACU` during live demos) preventing auto-pause hangs.
   4. Calling `/api/health` confirms active adapter modes and passes live smoke checks for S3 presigned PUT uploads, same-region Amazon Transcribe access, and active Bedrock `ConverseCommand` + embedding model/inference profile IDs.
 
-**Plans:** TBD
+**Plans:** 3/3 plans complete
 
 *Research flag:* Live spike required during `/gsd-plan-phase 2` — verify `ap-south-1` Aurora PG minor version shipping `pgvector 0.8+`, exact `cohere.embed-multilingual-v3` (vs `amazon.titan-embed-text-v2:0`) and `amazon.nova-lite-v1:0` inference profile access, `backend.storage.resources.bucket` IAM escape hatch for Transcribe output, and Hosting Compute Role Scoped-mode policy.
 
@@ -203,7 +203,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Project Architecture and Design System | 4/4 | Complete    | 2026-12-24 |
-| 2. AWS Amplify Infrastructure | 0/TBD | Not started | - |
+| 2. AWS Amplify Infrastructure | 3/3 | Complete   | 2026-12-24 |
 | 3. Authentication and Database | 0/TBD | Not started | - |
 | 4. Resident Dashboard | 0/TBD | Not started | - |
 | 5. Civic Intelligence Map | 0/TBD | Not started | - |
