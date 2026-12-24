@@ -4,7 +4,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -36,16 +35,23 @@ export function AuthSessionProvider({
   authMode: initialAuthMode,
   children,
 }: AuthSessionProviderProps) {
+  const initialUserKey = initialUser ? JSON.stringify(initialUser) : 'null';
+
   const [user, setUserState] = useState<PublicSessionUser | null>(initialUser);
+  const [prevUserKey, setPrevUserKey] = useState<string>(initialUserKey);
+
   const [authMode, setAuthMode] = useState<AuthMode>(initialAuthMode);
+  const [prevAuthMode, setPrevAuthMode] = useState<AuthMode>(initialAuthMode);
 
-  useEffect(() => {
+  if (prevUserKey !== initialUserKey) {
+    setPrevUserKey(initialUserKey);
     setUserState(initialUser);
-  }, [initialUser]);
+  }
 
-  useEffect(() => {
+  if (prevAuthMode !== initialAuthMode) {
+    setPrevAuthMode(initialAuthMode);
     setAuthMode(initialAuthMode);
-  }, [initialAuthMode]);
+  }
 
   const setUser = useCallback((next: PublicSessionUser | null) => {
     setUserState(next);
