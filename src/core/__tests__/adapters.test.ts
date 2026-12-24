@@ -50,7 +50,7 @@ describe('parseAppEnv & fail-closed guard', () => {
     ).toThrow(/AI_MODE=mock/);
   });
 
-  it('allows NODE_ENV=production fallback when ALLOW_DEMO_FALLBACK=true', () => {
+  it('allows NODE_ENV=production fallback when ALLOW_DEMO_FALLBACK=true with SESSION_SECRET', () => {
     const env = parseAppEnv({
       NODE_ENV: 'production',
       DATA_SOURCE: 'local',
@@ -58,6 +58,7 @@ describe('parseAppEnv & fail-closed guard', () => {
       STORAGE_MODE: 'local',
       AUTH_MODE: 'local',
       ALLOW_DEMO_FALLBACK: 'true',
+      SESSION_SECRET: 'test-only-production-session-secret-32chars',
     });
     expect(env.ALLOW_DEMO_FALLBACK).toBe(true);
     expect(computeAdapterModes(env).isDemoMode).toBe(true);
@@ -198,15 +199,16 @@ describe('getPorts() adapter factory', () => {
     }
   });
 
-  it('binds DATA_SOURCE=aws cleanly while still throwing explicitly for unbound AWS AI/storage/auth flags', () => {
+  it('binds DATA_SOURCE=aws and AUTH_MODE=cognito cleanly while still throwing explicitly for unbound AWS AI/storage flags', () => {
     vi.stubEnv('DATA_SOURCE', 'aws');
     vi.stubEnv('AI_MODE', 'mock');
     vi.stubEnv('STORAGE_MODE', 'local');
-    vi.stubEnv('AUTH_MODE', 'local');
+    vi.stubEnv('AUTH_MODE', 'cognito');
     vi.stubEnv('ALLOW_DEMO_FALLBACK', 'true');
 
     const awsDataPorts = getPorts();
     expect(awsDataPorts.modes.dataSource).toBe('aws');
+    expect(awsDataPorts.modes.authMode).toBe('cognito');
 
     resetAdapterCache();
     vi.stubEnv('NODE_ENV', 'production');
@@ -215,7 +217,7 @@ describe('getPorts() adapter factory', () => {
     vi.stubEnv('STORAGE_MODE', 's3');
     vi.stubEnv('AUTH_MODE', 'cognito');
 
-    expect(() => getPorts()).toThrow(/AI_MODE=bedrock.*STORAGE_MODE=s3.*AUTH_MODE=cognito/);
+    expect(() => getPorts()).toThrow(/AI_MODE=bedrock.*STORAGE_MODE=s3/);
   });
 
   it('rebinds cleanly when adapter env modes change across calls', () => {
@@ -223,10 +225,13 @@ describe('getPorts() adapter factory', () => {
     expect(localModes.isDemoMode).toBe(true);
 
     vi.stubEnv('DATA_SOURCE', 'aws');
-    vi.stubEnv('ALLOW_DEMO_FALLBACK', 'true');
-    expect(getPorts().modes.dataSource).toBe('aws');
-
     vi.stubEnv('AUTH_MODE', 'cognito');
-    expect(() => getPorts()).toThrow(/AUTH_MODE=cognito/);
+    vi.stubEnv('ALLOW_DEMO_FALLBACK', 'true');
+    const rebound = getPorts();
+    expect(rebound.modes.dataSource).toBe('aws');
+    expect(rebound.modes.authMode).toBe('cognito');
+
+    vi.stubEnv('AI_MODE', 'bedrock');
+    expect(() => getPorts()).toThrow(/AI_MODE=bedrock/);
   });
 });
