@@ -1,3 +1,4 @@
+import type { PublicIssueDTO } from '@/core/domain/public-dto';
 import type {
   ImpactStats,
   IssueCategory,
@@ -13,6 +14,15 @@ export interface IssueRepository {
   listSampleIssues(limit?: number): Promise<SampleIssue[]>;
   getIssueById(id: string): Promise<SampleIssue | null>;
   getConvergencePreview(): Promise<SampleIssue>;
+  listPublicIssues(options?: {
+    limit?: number;
+    includeMerged?: boolean;
+    locale?: 'en' | 'hi';
+  }): Promise<PublicIssueDTO[]>;
+  getPublicIssueById(
+    id: string,
+    options?: { locale?: 'en' | 'hi' },
+  ): Promise<PublicIssueDTO | null>;
 }
 
 export interface ReportRepository {
@@ -88,6 +98,22 @@ export interface AuthPort {
       mode: 'local' | 'cognito';
     } | null>
   >;
+  getUserProfile(userId: string): Promise<
+    PortResult<{
+      userId: string;
+      displayName: string;
+      role: 'residents' | 'moderators' | 'analysts';
+      hideNamePublicly: boolean;
+    } | null>
+  >;
+  updateHideNamePublicly(
+    userId: string,
+    hideNamePublicly: boolean,
+    defaults?: {
+      displayName?: string;
+      role?: 'residents' | 'moderators' | 'analysts';
+    },
+  ): Promise<PortResult<{ userId: string; hideNamePublicly: boolean }>>;
 }
 
 export interface CivicPorts {

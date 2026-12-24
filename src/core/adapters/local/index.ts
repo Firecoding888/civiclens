@@ -49,6 +49,14 @@ export function createLocalIssueRepository(): IssueRepository {
         issues[0];
       return SampleIssueSchema.parse(highlight);
     },
+
+    async listPublicIssues() {
+      return [];
+    },
+
+    async getPublicIssueById() {
+      return null;
+    },
   };
 }
 
@@ -176,6 +184,22 @@ export function createLocalAuthPort(): AuthPort {
       return {
         ok: true,
         data: null,
+      };
+    },
+    async getUserProfile() {
+      return {
+        ok: true,
+        data: null,
+      };
+    },
+    async updateHideNamePublicly() {
+      return {
+        ok: false,
+        error: {
+          code: 'NOT_IMPLEMENTED',
+          ownerPhase: 3,
+          message: 'Local profile privacy persistence is wired in Task 3.',
+        },
       };
     },
   };
