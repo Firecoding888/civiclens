@@ -13,6 +13,7 @@ import {
   createPostgresProfileOps,
 } from '@/core/adapters/postgres';
 import type { AuthPort, CivicPorts } from '@/core/ports';
+import { createCognitoAuthPort } from '@/lib/auth/cognito-server';
 import {
   computeAdapterModes,
   parseAppEnv,
@@ -35,8 +36,8 @@ export function getActiveAdapterModes(): AdapterModes {
 /**
  * Returns the memoized hexagonal port bundle governed by runtime env flags.
  * DATA_SOURCE=aws binds directly to the Drizzle PostgreSQL repository;
- * AI_MODE=bedrock, STORAGE_MODE=s3, and AUTH_MODE=cognito throw explicitly
- * until their respective binding plans (03-03 / Phase 6) land.
+ * AUTH_MODE=cognito binds directly to the dynamic Amplify Gen 2 server runner.
+ * AI_MODE=bedrock and STORAGE_MODE=s3 throw explicitly until Phase 6 lands.
  * Never silently falls back to local mocks when live AWS adapters are requested.
  */
 export function getPorts(): CivicPorts {
@@ -46,11 +47,10 @@ export function getPorts(): CivicPorts {
   const unboundAwsPorts: string[] = [];
   if (modes.aiMode === 'bedrock') unboundAwsPorts.push('AI_MODE=bedrock');
   if (modes.storageMode === 's3') unboundAwsPorts.push('STORAGE_MODE=s3');
-  if (modes.authMode === 'cognito') unboundAwsPorts.push('AUTH_MODE=cognito');
 
   if (unboundAwsPorts.length > 0) {
     throw new Error(
-      `Live AWS adapters requested (${unboundAwsPorts.join(', ')}) are not yet bound. They ship in Plan 03-03 (AUTH_MODE=cognito) and Phase 6 (AI_MODE=bedrock, STORAGE_MODE=s3). Refusing to silently fall back to local mock adapters.`,
+      `Live AWS adapters requested (${unboundAwsPorts.join(', ')}) are not yet bound. They ship in Phase 6 (AI_MODE=bedrock, STORAGE_MODE=s3). Refusing to silently fall back to local mock adapters.`,
     );
   }
 
@@ -65,13 +65,21 @@ export function getPorts(): CivicPorts {
       : createLocalIssueRepository();
 
   const localAuth = createLocalAuthPort();
-  const auth: AuthPort =
+  const profileOps =
     modes.dataSource === 'aws'
-      ? {
+      ? createPostgresProfileOps()
+      : {
+          getUserProfile: localAuth.getUserProfile,
+          updateHideNamePublicly: localAuth.updateHideNamePublicly,
+        };
+
+  const auth: AuthPort =
+    modes.authMode === 'cognito'
+      ? createCognitoAuthPort(profileOps)
+      : {
           getCurrentSession: localAuth.getCurrentSession,
-          ...createPostgresProfileOps(),
-        }
-      : localAuth;
+          ...profileOps,
+        };
 
   cachedPorts = {
     modes,
