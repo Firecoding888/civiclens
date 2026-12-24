@@ -9,12 +9,12 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Foundation & Design System
 
-- [ ] **FND-01**: Project is scaffolded on Next.js 16 (`16.5.3` App Router), React 19, TypeScript (`^5.9.3`), Tailwind CSS v4, and `shadcn/ui` (`--base radix`), implementing CivicLens design tokens (clean white surfaces, deep navy typography, blue primary actions, mint-green secondary surfaces, orange accent actions, rounded cards, editorial heading font + `Noto Sans Devanagari` for Hindi legibility).
-- [ ] **FND-02**: Global `SmoothScrollProvider` wraps the app using `lenis/react` and `lenis/dist/lenis.css` (`duration: ~1.1`, `wheelMultiplier: ~0.9`, single RAF via `gsap.ticker` with `autoRaf: false` and `ScrollTrigger.update`), handles React Strict Mode cleanly, and respects `prefers-reduced-motion`.
-- [ ] **FND-03**: Native scrolling is preserved inside nested scrollable areas (tables, dropdowns, modals, drawers, dashboard panels, and MapLibre canvas) via explicit `data-lenis-prevent`, ref-counted modal scroll locking, and `overflow: clip` for sticky headers.
-- [ ] **FND-04**: User can browse a public showcase landing page featuring subtle GSAP animations, live computed duplicate noise-reduction impact stats, and direct navigation to the read-only Civic Intelligence Map and issue timelines.
-- [ ] **FND-05**: User can toggle core UI microcopy between English (`EN`) and Hindi (`हिन्दी`) across navigation, landing hero, report submission labels, categories, and status badges.
-- [ ] **FND-06**: Codebase isolates all data, storage, auth, and AI operations behind typed Ports & Adapters (`IssueRepository`, `ReportRepository`, `ModerationRepository`, `AiPipelinePort`, `StoragePort`, `AuthPort`) with Zod contracts controlled by `DATA_SOURCE`, `AI_MODE`, `STORAGE_MODE`, and `AUTH_MODE` env flags.
+- [x] **FND-01**: Project is scaffolded on Next.js 16 (`16.5.3` App Router), React 19, TypeScript (`^5.9.3`), Tailwind CSS v4, and `shadcn/ui` (`--base radix`), implementing CivicLens design tokens (clean white surfaces, deep navy typography, blue primary actions, mint-green secondary surfaces, orange accent actions, rounded cards, editorial heading font + `Noto Sans Devanagari` for Hindi legibility).
+- [x] **FND-02**: Global `SmoothScrollProvider` wraps the app using `lenis/react` and `lenis/dist/lenis.css` (`duration: ~1.1`, `wheelMultiplier: ~0.9`, single RAF via `gsap.ticker` with `autoRaf: false` and `ScrollTrigger.update`), handles React Strict Mode cleanly, and respects `prefers-reduced-motion`.
+- [x] **FND-03**: Native scrolling is preserved inside nested scrollable areas (tables, dropdowns, modals, drawers, dashboard panels, and MapLibre canvas) via explicit `data-lenis-prevent`, ref-counted modal scroll locking, and `overflow: clip` for sticky headers.
+- [x] **FND-04**: User can browse a public showcase landing page featuring subtle GSAP animations, live computed duplicate noise-reduction impact stats, and direct navigation to the read-only Civic Intelligence Map and issue timelines.
+- [x] **FND-05**: User can toggle core UI microcopy between English (`EN`) and Hindi (`हिन्दी`) across navigation, landing hero, report submission labels, categories, and status badges.
+- [x] **FND-06**: Codebase isolates all data, storage, auth, and AI operations behind typed Ports & Adapters (`IssueRepository`, `ReportRepository`, `ModerationRepository`, `AiPipelinePort`, `StoragePort`, `AuthPort`) with Zod contracts controlled by `DATA_SOURCE`, `AI_MODE`, `STORAGE_MODE`, and `AUTH_MODE` env flags.
 
 ### AWS Amplify Infrastructure
 
@@ -132,12 +132,12 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FND-01 | Phase 1 | Pending |
-| FND-02 | Phase 1 | Pending |
-| FND-03 | Phase 1 | Pending |
-| FND-04 | Phase 1 | Pending |
-| FND-05 | Phase 1 | Pending |
-| FND-06 | Phase 1 | Pending |
+| FND-01 | Phase 1 | Complete |
+| FND-02 | Phase 1 | Complete |
+| FND-03 | Phase 1 | Complete |
+| FND-04 | Phase 1 | Complete |
+| FND-05 | Phase 1 | Complete |
+| FND-06 | Phase 1 | Complete |
 | INFRA-01 | Phase 2 | Pending |
 | INFRA-02 | Phase 2 | Pending |
 | INFRA-03 | Phase 2 | Pending |
@@ -181,6 +181,7 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | DEP-02 | Phase 10 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 47 total
 - Mapped to phases: 47
 - Unmapped: 0 ✓
