@@ -3,6 +3,7 @@
 import { MenuIcon, XIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useAuthSession } from '@/components/providers/AuthSessionProvider';
 import { useModalScrollLock } from '@/components/providers/ModalScrollLockProvider';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,9 +17,11 @@ import {
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { BrandMark } from './BrandMark';
 import { LanguageToggle } from './LanguageToggle';
+import { UserSessionPill } from './UserSessionPill';
 
 export function PublicHeader() {
   const { t } = useI18n();
+  const { user } = useAuthSession();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useModalScrollLock(menuOpen);
@@ -54,13 +57,19 @@ export function PublicHeader() {
         <div className="flex items-center gap-2 md:gap-3">
           <LanguageToggle />
 
-          <Button
-            asChild
-            variant="outline"
-            className="hidden md:inline-flex min-h-10 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold"
-          >
-            <Link href="/sign-in">{t.nav.signIn}</Link>
-          </Button>
+          {user ? (
+            <div className="hidden md:inline-flex">
+              <UserSessionPill />
+            </div>
+          ) : (
+            <Button
+              asChild
+              variant="outline"
+              className="hidden md:inline-flex min-h-10 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold"
+            >
+              <Link href="/sign-in">{t.nav.signIn}</Link>
+            </Button>
+          )}
 
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
@@ -103,15 +112,25 @@ export function PublicHeader() {
                   </Link>
                 ))}
                 <div className="my-2 border-t border-border" />
-                <Button
-                  asChild
-                  variant="outline"
-                  className="min-h-12 w-full justify-center rounded-xl text-[14px] leading-[1.5] font-semibold"
-                >
-                  <Link href="/sign-in" onClick={() => setMenuOpen(false)}>
-                    {t.nav.signIn}
-                  </Link>
-                </Button>
+                {user ? (
+                  <div className="flex justify-start px-1 py-1">
+                    <UserSessionPill
+                      align="start"
+                      className="w-full justify-between"
+                      onActionComplete={() => setMenuOpen(false)}
+                    />
+                  </div>
+                ) : (
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="min-h-12 w-full justify-center rounded-xl text-[14px] leading-[1.5] font-semibold"
+                  >
+                    <Link href="/sign-in" onClick={() => setMenuOpen(false)}>
+                      {t.nav.signIn}
+                    </Link>
+                  </Button>
+                )}
               </nav>
             </SheetContent>
           </Sheet>

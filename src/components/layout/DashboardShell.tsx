@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useAuthSession } from '@/components/providers/AuthSessionProvider';
 import { useModalScrollLock } from '@/components/providers/ModalScrollLockProvider';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { BrandMark } from './BrandMark';
 import { LanguageToggle } from './LanguageToggle';
 import { LocalDemoPill } from './LocalDemoPill';
+import { UserSessionPill } from './UserSessionPill';
 
 export interface DashboardShellProps {
   isDemoMode: boolean;
@@ -41,6 +43,7 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const { t } = useI18n();
+  const { user } = useAuthSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useModalScrollLock(sidebarOpen);
@@ -140,9 +143,19 @@ export function DashboardShell({
                       </Button>
                     </SheetClose>
                   </SheetHeader>
-                  <div className="flex flex-1 flex-col justify-between overflow-y-auto">
+                  <div
+                    className="flex flex-1 flex-col justify-between overflow-y-auto"
+                    data-lenis-prevent
+                  >
                     {renderNavLinks(() => setSidebarOpen(false))}
-                    <div className="border-t border-border p-4">
+                    <div className="space-y-3 border-t border-border p-4">
+                      {user && (
+                        <UserSessionPill
+                          align="start"
+                          className="w-full justify-between"
+                          onActionComplete={() => setSidebarOpen(false)}
+                        />
+                      )}
                       <LocalDemoPill isDemoMode={isDemoMode} />
                     </div>
                   </div>
@@ -162,6 +175,19 @@ export function DashboardShell({
 
             <div className="flex shrink-0 items-center gap-2 md:gap-3">
               <LanguageToggle />
+              {user ? (
+                <div className="hidden sm:inline-flex">
+                  <UserSessionPill />
+                </div>
+              ) : (
+                <Button
+                  asChild
+                  variant="outline"
+                  className="hidden sm:inline-flex min-h-10 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold"
+                >
+                  <Link href="/sign-in">{t.nav.signIn}</Link>
+                </Button>
+              )}
               <Button
                 asChild
                 className="hidden sm:inline-flex min-h-10 rounded-xl bg-primary px-4 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
