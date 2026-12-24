@@ -1,0 +1,152 @@
+'use client';
+
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { AlertCircleIcon, RefreshCwIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import type { ImpactStats } from '@/core/domain/types';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+
+gsap.registerPlugin(ScrollTrigger);
+
+export interface ImpactKpiBandProps {
+  stats: ImpactStats | null;
+  errorMessage?: string;
+}
+
+export function ImpactKpiBand({ stats, errorMessage }: ImpactKpiBandProps) {
+  const { t, formatNumber } = useI18n();
+  const router = useRouter();
+  const containerRef = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      if (!stats || errorMessage || typeof window === 'undefined') return;
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReducedMotion) return;
+
+      const nodes = containerRef.current?.querySelectorAll<HTMLElement>('[data-kpi-target]');
+      if (!nodes || nodes.length === 0) return;
+
+      nodes.forEach((node) => {
+        const target = Number(node.dataset.kpiTarget ?? '0');
+        const suffix = node.dataset.kpiSuffix ?? '';
+        const counter = { value: 0 };
+
+        gsap.to(counter, {
+          value: target,
+          duration: 1.0,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: containerRef.current,
+            start: 'top 85%',
+            once: true,
+          },
+          onUpdate: () => {
+            node.textContent = `${formatNumber(Math.round(counter.value))}${suffix}`;
+          },
+          onComplete: () => {
+            node.textContent = `${formatNumber(target)}${suffix}`;
+          },
+        });
+      });
+    },
+    { scope: containerRef, dependencies: [stats, errorMessage, formatNumber] },
+  );
+
+  const items = stats
+    ? [
+        {
+          key: 'canonicalIssues',
+          value: stats.canonicalIssues,
+          suffix: '',
+          label: t.impact.canonicalIssues,
+        },
+        {
+          key: 'totalEvidenceReports',
+          value: stats.totalEvidenceReports,
+          suffix: '',
+          label: t.impact.totalEvidenceReports,
+        },
+        {
+          key: 'noiseReductionPercent',
+          value: stats.noiseReductionPercent,
+          suffix: '%',
+          label: t.impact.noiseReduction,
+        },
+        {
+          key: 'activeWards',
+          value: stats.activeWards,
+          suffix: '',
+          label: t.impact.activeWards,
+        },
+      ]
+    : [];
+
+  return (
+    <section
+      ref={containerRef}
+      aria-labelledby="impact-kpi-heading"
+      className="border-y border-[var(--mint-border)] bg-[var(--mint)]"
+    >
+      <div className="mx-auto max-w-7xl px-4 py-12 md:px-6 lg:px-8 lg:py-16">
+        <div className="mb-8 max-w-2xl space-y-2">
+          <h2
+            id="impact-kpi-heading"
+            className="font-display text-[24px] leading-[1.3] font-semibold text-foreground"
+          >
+            {t.impact.heading}
+          </h2>
+          <p className="text-[16px] leading-[1.6] text-muted-foreground">{t.impact.subheading}</p>
+        </div>
+
+        {errorMessage || !stats ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-4 rounded-2xl border border-destructive/25 bg-[var(--status-error-bg)] p-6 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircleIcon
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-destructive"
+              />
+              <p className="text-[16px] leading-[1.6] text-destructive">{t.impact.errorMessage}</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => router.refresh()}
+              className="min-h-12 shrink-0 gap-2 rounded-xl border-destructive/30 bg-card px-5 text-[14px] leading-[1.5] font-semibold text-destructive hover:bg-card/80"
+            >
+              <RefreshCwIcon aria-hidden="true" className="size-4" />
+              <span>{t.impact.retryCta}</span>
+            </Button>
+          </div>
+        ) : (
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {items.map((item) => (
+              <div
+                key={item.key}
+                className="rounded-2xl border border-[var(--mint-border)] bg-card p-6"
+              >
+                <dd
+                  data-kpi-target={item.value}
+                  data-kpi-suffix={item.suffix}
+                  className="font-display text-[36px] leading-[1.2] font-semibold tabular-nums text-[var(--mint-ink)]"
+                >
+                  {`${formatNumber(item.value)}${item.suffix}`}
+                </dd>
+                <dt className="mt-2 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
+                  {item.label}
+                </dt>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </section>
+  );
+}
