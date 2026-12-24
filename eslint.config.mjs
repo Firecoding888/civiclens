@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     '.local-data/**',
     '.planning/**',
     '.agent/**',
+    '.amplify/**',
+    'amplify/**',
   ]),
 ]);
 
