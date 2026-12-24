@@ -13,7 +13,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 
 - [x] **Phase 1: Project Architecture and Design System** - Scaffold Next.js 16, CivicLens OKLCH design tokens, `Noto Sans Devanagari`, single-RAF Lenis/GSAP smooth scrolling, native nested scroll guards, EN/हिं UI toggle, public showcase landing page, and Ports & Adapters seam. (completed 2026-12-24)
 - [x] **Phase 2: AWS Amplify Infrastructure** - Provision Amplify Gen 2 Auth/Storage/Functions, Hosting SSR config, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`) with RDS Data API, and live `/api/health` smoke checks in `ap-south-1`. (completed 2026-12-24)
-- [ ] **Phase 3: Authentication and Database** - Implement Cognito RBAC + local demo personas, `"Hide Name Publicly"` privacy masking, non-destructive Evidence Graph PostgreSQL schema, deterministic Delhi NCR seed dataset, and PII-stripped public DTOs.
+- [x] **Phase 3: Authentication and Database** - Implement Cognito RBAC + local demo personas, `"Hide Name Publicly"` privacy masking, non-destructive Evidence Graph PostgreSQL schema, deterministic Delhi NCR seed dataset, and PII-stripped public DTOs. (completed 2026-12-24)
 - [ ] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation.
 - [ ] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer.
 - [ ] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance.
@@ -72,7 +72,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   4. PostgreSQL migrations create the non-destructive Evidence Graph (`user_profiles`, `canonical_issues`, `reports`, `evidence_items`, `duplicate_candidates`, `issue_timeline_events`, `issue_merges`, `ai_inferences`) with `geography(Point, 4326)` + GiST index (meter-accurate), `vector(1024)` + HNSW + `embedding_model` guard, Open311 macro status (`open`/`closed`), and `UNIQUE(user_id, canonical_issue_id)` confirmations.
   5. Both PostgreSQL and local fallback adapters hydrate identically from the deterministic Delhi NCR seed dataset (18–25 canonical issues, 45–60+ evidence items across Connaught Place, Lajpat Nagar, Rohini, Dwarka, Sector 62 Noida, and Gurugram; EN/HI/Hinglish reports; 1 merged cluster, 1 pending borderline duplicate, and 1 reopened fake-closure story).
 
-**Plans:** TBD
+**Plans:** 4/4 plans complete
 **UI hint**: yes
 
 ### Phase 4: Resident Dashboard
@@ -204,7 +204,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 |-------|----------------|--------|-----------|
 | 1. Project Architecture and Design System | 4/4 | Complete    | 2026-12-24 |
 | 2. AWS Amplify Infrastructure | 3/3 | Complete   | 2026-12-24 |
-| 3. Authentication and Database | 0/TBD | Not started | - |
+| 3. Authentication and Database | 4/4 | Complete   | 2026-12-24 |
 | 4. Resident Dashboard | 0/TBD | Not started | - |
 | 5. Civic Intelligence Map | 0/TBD | Not started | - |
 | 6. AI Reporting Assistant | 0/TBD | Not started | - |
