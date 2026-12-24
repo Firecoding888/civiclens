@@ -1,0 +1,71 @@
+import { timingSafeEqual } from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { getActiveAdapterModes } from '@/core/adapters';
+import { runAwsLiveProbesFromEnv } from '@/lib/aws/health-probe';
+import { computeAdapterModes, parseAppEnv } from '@/lib/env';
+
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
+
+function verifyHealthToken(provided: string, expected: string): boolean {
+  const providedBuf = Buffer.from(provided, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return timingSafeEqual(providedBuf, expectedBuf);
+}
+
+export async function GET(request: Request): Promise<NextResponse> {
+  const url = new URL(request.url);
+
+  if (url.searchParams.get('probe') !== 'live') {
+    const modes = getActiveAdapterModes();
+    return NextResponse.json(
+      {
+        status: 'ok',
+        dataSource: modes.dataSource,
+        aiMode: modes.aiMode,
+        storageMode: modes.storageMode,
+        authMode: modes.authMode,
+        isDemoMode: modes.isDemoMode,
+      },
+      { status: 200, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const env = parseAppEnv();
+  const expectedToken = env.HEALTH_PROBE_TOKEN;
+
+  if (!expectedToken) {
+    return NextResponse.json(
+      { status: 'error', errorCode: 'ProbeTokenUnconfigured' },
+      { status: 503, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const providedToken = request.headers.get('x-health-token') ?? '';
+  if (!verifyHealthToken(providedToken, expectedToken)) {
+    return NextResponse.json(
+      { status: 'error', errorCode: 'Unauthorized' },
+      { status: 401, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const modes = computeAdapterModes(env);
+  const report = await runAwsLiveProbesFromEnv();
+
+  return NextResponse.json(
+    {
+      status: report.ok ? 'ok' : 'degraded',
+      dataSource: modes.dataSource,
+      aiMode: modes.aiMode,
+      storageMode: modes.storageMode,
+      authMode: modes.authMode,
+      isDemoMode: modes.isDemoMode,
+      probe: report,
+    },
+    { status: report.ok ? 200 : 503, headers: NO_STORE_HEADERS },
+  );
+}
