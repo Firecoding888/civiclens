@@ -1,0 +1,33 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 24 && nvm use 24
+        - npm ci --cache .npm --prefer-offline
+    build:
+      commands:
+        - rm -f .env.production
+        # Write only explicitly allowlisted non-secret runtime configuration values.
+        # Keep credentials and sensitive values in AWS Secrets Manager / runtime stores.
+        - |
+          for key in \
+            DATA_SOURCE AI_MODE STORAGE_MODE AUTH_MODE ALLOW_DEMO_FALLBACK \
+            AWS_REGION BEDROCK_REGION \
+            BEDROCK_VISION_MODEL_ID BEDROCK_EMBED_MODEL_ID \
+            AURORA_DATABASE_NAME AURORA_MIN_ACU \
+            EVIDENCE_BUCKET_NAME ALLOWED_CORS_ORIGINS; do
+            val="${!key-}"
+            if [ -n "$val" ]; then
+              printf '%s=%s\n' "$key" "$val" >> .env.production
+            fi
+          done
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - .npm/**/*
