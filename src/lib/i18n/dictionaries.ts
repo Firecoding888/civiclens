@@ -1,0 +1,434 @@
+import type { Locale } from './config';
+
+export interface PreviewRouteCopy {
+  badge: string;
+  title: string;
+  summary: string;
+}
+
+export interface Dictionary {
+  nav: {
+    map: string;
+    dashboard: string;
+    reportIssue: string;
+    moderator: string;
+    designSystem: string;
+    signIn: string;
+    returnHome: string;
+    openMenu: string;
+    closeMenu: string;
+    languageGroupLabel: string;
+    brandWordmark: string;
+  };
+  hero: {
+    h1: string;
+    subtitle: string;
+    primaryCta: string;
+    secondaryCta: string;
+    convergenceBadge: string;
+    convergenceTitle: string;
+    convergenceLocation: string;
+    incomingLabel: string;
+    canonicalLabel: string;
+    inspectTimeline: string;
+  };
+  impact: {
+    heading: string;
+    subheading: string;
+    canonicalIssues: string;
+    totalEvidenceReports: string;
+    noiseReduction: string;
+    activeWards: string;
+    errorMessage: string;
+    retryCta: string;
+  };
+  steps: {
+    heading: string;
+    subheading: string;
+    step1Title: string;
+    step1Description: string;
+    step2Title: string;
+    step2Description: string;
+    step3Title: string;
+    step3Description: string;
+  };
+  samples: {
+    heading: string;
+    subheading: string;
+    viewTimeline: string;
+    emptyHeading: string;
+    emptyBody: string;
+    evidenceLabel: string;
+    confirmLabel: string;
+  };
+  categories: {
+    pothole: string;
+    garbage: string;
+    water_leakage: string;
+    streetlight: string;
+    drainage: string;
+  };
+  statuses: {
+    reported: string;
+    in_progress: string;
+    needs_review: string;
+    reopened: string;
+    resolved: string;
+  };
+  reportLabels: {
+    photo: string;
+    voiceNote: string;
+    description: string;
+    locationPin: string;
+    hideNamePublicly: string;
+    submitReport: string;
+    category: string;
+    severity: string;
+  };
+  footer: {
+    tagline: string;
+    primaryCta: string;
+    secondaryCta: string;
+    localDemoMode: string;
+    navigationHeading: string;
+    copyright: string;
+  };
+  previews: {
+    upcomingBadgeTemplate: string;
+    openDesignSystem: string;
+    map: PreviewRouteCopy;
+    dashboard: PreviewRouteCopy;
+    report: PreviewRouteCopy;
+    issueDetail: PreviewRouteCopy;
+    moderator: PreviewRouteCopy;
+    signIn: PreviewRouteCopy;
+  };
+  designSystem: {
+    heading: string;
+    subheading: string;
+    colorsHeading: string;
+    typographyHeading: string;
+    matraCheckLabel: string;
+    matraCheckNote: string;
+    primitivesHeading: string;
+    badgesHeading: string;
+    modalSectionHeading: string;
+    modalOpenButton: string;
+    modalCloseButton: string;
+    modalTitle: string;
+    modalDescription: string;
+    scrollableTableHeading: string;
+    scrollableTableLabel: string;
+  };
+}
+
+export const dictionaries: Record<Locale, Dictionary> = {
+  en: {
+    nav: {
+      map: 'Map',
+      dashboard: 'Dashboard',
+      reportIssue: 'Report Issue',
+      moderator: 'Moderator',
+      designSystem: 'Design System',
+      signIn: 'Sign In',
+      returnHome: 'Return to Home',
+      openMenu: 'Open navigation menu',
+      closeMenu: 'Close navigation menu',
+      languageGroupLabel: 'Interface language',
+      brandWordmark: 'CivicLens',
+    },
+    hero: {
+      h1: 'Every report strengthens one verified civic record.',
+      subtitle:
+        'Report Delhi NCR infrastructure issues by photo, voice, or text. CivicLens connects duplicate submissions into a single, trackable Evidence-to-Accountability timeline.',
+      primaryCta: 'Explore Intelligence Map',
+      secondaryCta: 'Sign In / Report Issue',
+      convergenceBadge: '3 linked reports → 1 canonical issue',
+      convergenceTitle: 'Deep road pothole near Rajiv Chowk Metro Gate 4',
+      convergenceLocation: 'Connaught Place · NDMC',
+      incomingLabel: 'Incoming Resident Evidence',
+      canonicalLabel: 'Canonical Issue Record',
+      inspectTimeline: 'Inspect Issue Timeline',
+    },
+    impact: {
+      heading: 'Live Evidence Convergence Impact',
+      subheading: 'Computed directly from the repository adapter layer using Delhi NCR sample fixtures.',
+      canonicalIssues: 'Canonical Issues',
+      totalEvidenceReports: 'Total Evidence Reports',
+      noiseReduction: 'Duplicate Noise Reduced',
+      activeWards: 'Active Delhi NCR Wards',
+      errorMessage:
+        'Unable to load live impact stats from the repository adapter. Retry Impact Stats or verify DATA_SOURCE configuration in your environment.',
+      retryCta: 'Retry Impact Stats',
+    },
+    steps: {
+      heading: 'How Evidence-to-Accountability Works',
+      subheading: 'Three structured steps turn scattered resident reports into auditable civic action.',
+      step1Title: '1. Capture Evidence',
+      step1Description:
+        'Residents submit photo, voice, or text reports in English, Hindi, or Hinglish with a pinned Delhi NCR location.',
+      step2Title: '2. AI Deduplicates & Links',
+      step2Description:
+        'Geospatial proximity and multilingual semantic similarity connect repeat reports to one canonical civic issue.',
+      step3Title: '3. Public Accountability Timeline',
+      step3Description:
+        'Every linked report, confirmation, and status transition appears on a transparent timeline visible to residents and moderators.',
+    },
+    samples: {
+      heading: 'Sample Delhi NCR Canonical Issues',
+      subheading: 'Authentic resident report records preserved in their original language with transparent counts.',
+      viewTimeline: 'View Evidence Timeline',
+      emptyHeading: 'No sample issues available yet',
+      emptyBody:
+        'Local demo fixtures have not loaded for this filter. Reset the active filter or inspect seeded states on /design-system.',
+      evidenceLabel: 'Evidence reports',
+      confirmLabel: 'Confirmations',
+    },
+    categories: {
+      pothole: 'Pothole',
+      garbage: 'Garbage',
+      water_leakage: 'Water Leakage',
+      streetlight: 'Streetlight',
+      drainage: 'Drainage',
+    },
+    statuses: {
+      reported: 'Reported',
+      in_progress: 'In Progress',
+      needs_review: 'Needs Review',
+      reopened: 'Reopened',
+      resolved: 'Resolved',
+    },
+    reportLabels: {
+      photo: 'Photo',
+      voiceNote: 'Voice Note',
+      description: 'Description',
+      locationPin: 'Location Pin',
+      hideNamePublicly: 'Hide Name Publicly',
+      submitReport: 'Submit Report',
+      category: 'Category',
+      severity: 'Severity',
+    },
+    footer: {
+      tagline: 'Evidence-to-Accountability civic intelligence for Delhi NCR.',
+      primaryCta: 'Open Civic Map',
+      secondaryCta: 'Preview Design System',
+      localDemoMode: 'Local Demo Mode',
+      navigationHeading: 'Explore CivicLens',
+      copyright: 'CivicLens · AWS Amplify Your Ideas Hackathon Prototype',
+    },
+    previews: {
+      upcomingBadgeTemplate: 'Phase {phase} Preview',
+      openDesignSystem: 'Open Design System',
+      map: {
+        badge: 'Phase 5 Preview',
+        title: 'Civic Intelligence Map',
+        summary:
+          'Interactive MapLibre geospatial explorer with clustered Delhi NCR issues, category filters, and an integrated civic analyst drawer.',
+      },
+      dashboard: {
+        badge: 'Phase 4 Preview',
+        title: 'Resident Dashboard',
+        summary:
+          'Personal civic accountability workspace showing submitted evidence, linked canonical issues, status updates, and resolution timelines.',
+      },
+      report: {
+        badge: 'Phase 6 Preview',
+        title: 'AI Reporting Assistant',
+        summary:
+          'Guided photo, Hindi/English voice note, and text submission flow with automated classification, duplicate detection, and privacy controls.',
+      },
+      issueDetail: {
+        badge: 'Phase 8 Preview',
+        title: 'Canonical Issue Timeline',
+        summary:
+          'Complete Evidence-to-Accountability record listing linked resident reports, +1 confirmations, jurisdiction context, and audit history.',
+      },
+      moderator: {
+        badge: 'Phase 9 Preview',
+        title: 'Moderator Triage Queue',
+        summary:
+          'Review borderline duplicate clusters, merge or split canonical issues, verify evidence, and record auditable status transitions.',
+      },
+      signIn: {
+        badge: 'Phase 3 Preview',
+        title: 'Sign In & Access Roles',
+        summary:
+          'Cognito-backed authentication and role-based access for residents, moderators, and civic analysts across Delhi NCR.',
+      },
+    },
+    designSystem: {
+      heading: 'CivicLens Design System Sandbox',
+      subheading:
+        'Live visual verification of OKLCH palette tokens, typography scale, Devanagari matra protection, Radix primitives, and nested scroll locks.',
+      colorsHeading: 'OKLCH Color Palette & Semantic Tokens',
+      typographyHeading: '4-Size / 2-Weight Typography Scale',
+      matraCheckLabel: 'Devanagari Matra Clipping Check',
+      matraCheckNote:
+        'Verify upper and lower vowel marks never clip inside buttons, badges, inputs, or wrapped display headlines (line-height >= 1.5).',
+      primitivesHeading: 'Radix-Based shadcn/ui Primitives',
+      badgesHeading: 'Semantic Status & Fallback Pills',
+      modalSectionHeading: 'Ref-Counted Modal Scroll Lock Test',
+      modalOpenButton: 'Open Preview Modal',
+      modalCloseButton: 'Close Preview Modal',
+      modalTitle: 'Nested Scroll & Modal Lock Check',
+      modalDescription:
+        'Opening this dialog increments the ref-counted lock and pauses background Lenis scrolling while preserving native inner scrolling.',
+      scrollableTableHeading: 'Bounded Native-Scroll Table',
+      scrollableTableLabel: 'Scrollable sample issue records (data-lenis-prevent)',
+    },
+  },
+  hi: {
+    nav: {
+      map: 'मैप',
+      dashboard: 'डैशबोर्ड',
+      reportIssue: 'समस्या रिपोर्ट करें',
+      moderator: 'मॉडरेटर',
+      designSystem: 'डिज़ाइन सिस्टम',
+      signIn: 'साइन इन',
+      returnHome: 'होम पर लौटें',
+      openMenu: 'नेविगेशन मेनू खोलें',
+      closeMenu: 'नेविगेशन मेनू बंद करें',
+      languageGroupLabel: 'इंटरफ़ेस भाषा',
+      brandWordmark: 'CivicLens',
+    },
+    hero: {
+      h1: 'हर रिपोर्ट एक सत्यापित नागरिक रिकॉर्ड को मजबूत बनाती है।',
+      subtitle:
+        'दिल्ली एनसीआर की बुनियादी ढांचे की समस्याएं फोटो, आवाज़ या टेक्स्ट से दर्ज करें। CivicLens डुप्लिकेट रिपोर्ट को एक ट्रैक करने योग्य साक्ष्य-से-जवाबदेही टाइमलाइन में जोड़ता है।',
+      primaryCta: 'इंटेलिजेंस मैप देखें',
+      secondaryCta: 'साइन इन / समस्या रिपोर्ट करें',
+      convergenceBadge: '3 जुड़ी रिपोर्ट → 1 मुख्य समस्या',
+      convergenceTitle: 'राजीव चौक मेट्रो गेट 4 के पास गहरा गड्ढा',
+      convergenceLocation: 'कनॉट प्लेस · NDMC',
+      incomingLabel: 'आने वाले नागरिक साक्ष्य',
+      canonicalLabel: 'मुख्य समस्या रिकॉर्ड',
+      inspectTimeline: 'इशू टाइमलाइन देखें',
+    },
+    impact: {
+      heading: 'लाइव साक्ष्य एकत्रीकरण प्रभाव',
+      subheading: 'दिल्ली एनसीआर सैंपल डेटा से रिपॉज़िटरी एडाप्टर द्वारा सीधे गणना किए गए आँकड़े।',
+      canonicalIssues: 'मुख्य समस्याएं',
+      totalEvidenceReports: 'कुल साक्ष्य रिपोर्ट',
+      noiseReduction: 'डुप्लिकेट शोर में कमी',
+      activeWards: 'सक्रिय दिल्ली एनसीआर वार्ड',
+      errorMessage:
+        'रिपॉज़िटरी एडाप्टर से लाइव प्रभाव आँकड़े लोड नहीं हो सके। आँकड़े पुनः लोड करें या अपने एनवायरनमेंट में DATA_SOURCE कॉन्फ़िगरेशन जांचें।',
+      retryCta: 'आँकड़े पुनः लोड करें',
+    },
+    steps: {
+      heading: 'साक्ष्य-से-जवाबदेही कैसे काम करती है',
+      subheading: 'तीन व्यवस्थित चरण बिखरी हुई शिकायतों को पारदर्शी नागरिक कार्रवाई में बदलते हैं।',
+      step1Title: '1. साक्ष्य दर्ज करें',
+      step1Description:
+        'नागरिक दिल्ली एनसीआर लोकेशन पिन के साथ अंग्रेज़ी, हिंदी या हिंग्लिश में फोटो, आवाज़ या टेक्स्ट रिपोर्ट भेजते हैं।',
+      step2Title: '2. AI डुप्लिकेट जोड़ता है',
+      step2Description:
+        'भौगोलिक निकटता और बहुभाषी समानता दोहराई गई रिपोर्ट को एक मुख्य नागरिक समस्या से जोड़ती है।',
+      step3Title: '3. सार्वजनिक जवाबदेही टाइमलाइन',
+      step3Description:
+        'हर जुड़ी रिपोर्ट, पुष्टि और स्थिति बदलाव नागरिकों और मॉडरेटरों के लिए पारदर्शी टाइमलाइन पर दिखता है।',
+    },
+    samples: {
+      heading: 'दिल्ली एनसीआर की मुख्य समस्याएं (नमूना)',
+      subheading: 'पारदर्शी संख्याओं के साथ मूल भाषा में सुरक्षित वास्तविक रिपोर्ट रिकॉर्ड।',
+      viewTimeline: 'साक्ष्य टाइमलाइन देखें',
+      emptyHeading: 'अभी कोई नमूना समस्या उपलब्ध नहीं है',
+      emptyBody:
+        'इस फ़िल्टर के लिए लोकल डेमो डेटा लोड नहीं हुआ है। फ़िल्टर रीसेट करें या /design-system पर सैंपल स्थिति देखें।',
+      evidenceLabel: 'साक्ष्य रिपोर्ट',
+      confirmLabel: 'पुष्टियाँ',
+    },
+    categories: {
+      pothole: 'गड्ढा',
+      garbage: 'कचरा',
+      water_leakage: 'पानी का रिसाव',
+      streetlight: 'स्ट्रीटलाइट',
+      drainage: 'जल निकासी',
+    },
+    statuses: {
+      reported: 'दर्ज की गई',
+      in_progress: 'प्रगति पर',
+      needs_review: 'समीक्षा आवश्यक',
+      reopened: 'पुनः खोली गई',
+      resolved: 'समाधान हो गया',
+    },
+    reportLabels: {
+      photo: 'फोटो',
+      voiceNote: 'वॉयस नोट',
+      description: 'विवरण',
+      locationPin: 'लोकेशन पिन',
+      hideNamePublicly: 'नाम सार्वजनिक न करें',
+      submitReport: 'रिपोर्ट जमा करें',
+      category: 'श्रेणी',
+      severity: 'गंभीरता',
+    },
+    footer: {
+      tagline: 'दिल्ली एनसीआर के लिए साक्ष्य-से-जवाबदेही नागरिक इंटेलिजेंस।',
+      primaryCta: 'सिविक मैप खोलें',
+      secondaryCta: 'डिज़ाइन सिस्टम देखें',
+      localDemoMode: 'लोकल डेमो मोड',
+      navigationHeading: 'CivicLens एक्सप्लोर करें',
+      copyright: 'CivicLens · AWS Amplify Your Ideas हैकाथॉन प्रोटोटाइप',
+    },
+    previews: {
+      upcomingBadgeTemplate: 'फ़ेज़ {phase} प्रीव्यू',
+      openDesignSystem: 'डिज़ाइन सिस्टम देखें',
+      map: {
+        badge: 'फ़ेज़ 5 प्रीव्यू',
+        title: 'सिविक इंटेलिजेंस मैप',
+        summary:
+          'दिल्ली एनसीआर की क्लस्टर समस्याओं, श्रेणी फ़िल्टर और विश्लेषक ड्रॉअर के साथ इंटरैक्टिव MapLibre मानचित्र।',
+      },
+      dashboard: {
+        badge: 'फ़ेज़ 4 प्रीव्यू',
+        title: 'नागरिक डैशबोर्ड',
+        summary:
+          'दर्ज किए गए साक्ष्य, जुड़ी मुख्य समस्याएं, स्थिति अपडेट और समाधान टाइमलाइन के लिए व्यक्तिगत कार्यस्थान।',
+      },
+      report: {
+        badge: 'फ़ेज़ 6 प्रीव्यू',
+        title: 'AI रिपोर्टिंग सहायक',
+        summary:
+          'स्वचालित वर्गीकरण, डुप्लिकेट पहचान और गोपनीयता विकल्पों के साथ फोटो, हिंदी/अंग्रेज़ी आवाज़ और टेक्स्ट रिपोर्टिंग।',
+      },
+      issueDetail: {
+        badge: 'फ़ेज़ 8 प्रीव्यू',
+        title: 'मुख्य समस्या टाइमलाइन',
+        summary:
+          'जुड़ी नागरिक रिपोर्ट, +1 पुष्टियाँ, क्षेत्राधिकार विवरण और ऑडिट इतिहास दिखाने वाला पूर्ण जवाबदेही रिकॉर्ड।',
+      },
+      moderator: {
+        badge: 'फ़ेज़ 9 प्रीव्यू',
+        title: 'मॉडरेटर ट्राइएज कतार',
+        summary:
+          'सीमावर्ती डुप्लिकेट समूहों की समीक्षा करें, मुख्य समस्याओं को मर्ज या अलग करें और सत्यापित स्थिति बदलाव दर्ज करें।',
+      },
+      signIn: {
+        badge: 'फ़ेज़ 3 प्रीव्यू',
+        title: 'साइन इन और भूमिकाएं',
+        summary:
+          'दिल्ली एनसीआर के नागरिकों, मॉडरेटरों और नागरिक विश्लेषकों के लिए Cognito आधारित प्रमाणीकरण।',
+      },
+    },
+    designSystem: {
+      heading: 'CivicLens डिज़ाइन सिस्टम सैंडबॉक्स',
+      subheading:
+        'OKLCH रंग टोकन, टाइपोग्राफी स्केल, देवनागरी मात्रा सुरक्षा, Radix प्रिमिटिव्स और नेस्टेड स्क्रॉल लॉक का लाइव सत्यापन।',
+      colorsHeading: 'OKLCH रंग पैलेट और सेमैंटिक टोकन',
+      typographyHeading: '4-साइज़ / 2-वेट टाइपोग्राफी स्केल',
+      matraCheckLabel: 'देवनागरी मात्रा क्लिपिंग जांच',
+      matraCheckNote:
+        'सत्यापित करें कि ऊपर और नीचे की मात्राएं बटन, बैज, इनपुट या हेडलाइन में कभी कटती नहीं हैं (line-height >= 1.5)।',
+      primitivesHeading: 'Radix आधारित shadcn/ui प्रिमिटिव्स',
+      badgesHeading: 'सेमैंटिक स्थिति और फ़ॉलबैक पिल्स',
+      modalSectionHeading: 'रेफ़-काउंटेड मॉडल स्क्रॉल लॉक टेस्ट',
+      modalOpenButton: 'प्रीव्यू मॉडल खोलें',
+      modalCloseButton: 'प्रीव्यू मॉडल बंद करें',
+      modalTitle: 'नेस्टेड स्क्रॉल और मॉडल लॉक जांच',
+      modalDescription:
+        'यह डायलॉग खोलने से रेफ़-काउंटेड लॉक बढ़ता है और भीतर की नेटिव स्क्रॉलिंग सुरक्षित रखते हुए बैकग्राउंड Lenis स्क्रॉल रुकता है।',
+      scrollableTableHeading: 'सीमित नेटिव-स्क्रॉल तालिका',
+      scrollableTableLabel: 'स्क्रॉल करने योग्य नमूना समस्या रिकॉर्ड (data-lenis-prevent)',
+    },
+  },
+};
