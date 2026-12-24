@@ -14,7 +14,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - [x] **Phase 1: Project Architecture and Design System** - Scaffold Next.js 16, CivicLens OKLCH design tokens, `Noto Sans Devanagari`, single-RAF Lenis/GSAP smooth scrolling, native nested scroll guards, EN/हिं UI toggle, public showcase landing page, and Ports & Adapters seam. (completed 2026-12-24)
 - [x] **Phase 2: AWS Amplify Infrastructure** - Provision Amplify Gen 2 Auth/Storage/Functions, Hosting SSR config, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`) with RDS Data API, and live `/api/health` smoke checks in `ap-south-1`. (completed 2026-12-24)
 - [x] **Phase 3: Authentication and Database** - Implement Cognito RBAC + local demo personas, `"Hide Name Publicly"` privacy masking, non-destructive Evidence Graph PostgreSQL schema, deterministic Delhi NCR seed dataset, and PII-stripped public DTOs. (completed 2026-12-24)
-- [ ] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation.
+- [x] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation. (completed 2026-12-24)
 - [ ] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer.
 - [ ] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance.
 - [ ] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups.
@@ -88,7 +88,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   3. Resident can search, filter, and sort `My Reports` and `Followed / Confirmed Issues` tables inside bounded native-scroll containers with intentional loading, empty, and error states.
   4. Resident can inspect a recent evidence activity feed, launch the `"Report Issue"` flow via a quick CTA, and navigate directly to any canonical Evidence Timeline.
 
-**Plans:** TBD
+**Plans:** 2/2 plans complete
 **UI hint**: yes
 
 ### Phase 5: Civic Intelligence Map
@@ -205,7 +205,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 1. Project Architecture and Design System | 4/4 | Complete    | 2026-12-24 |
 | 2. AWS Amplify Infrastructure | 3/3 | Complete   | 2026-12-24 |
 | 3. Authentication and Database | 4/4 | Complete    | 2026-12-24 |
-| 4. Resident Dashboard | 0/TBD | Not started | - |
+| 4. Resident Dashboard | 2/2 | Complete   | 2026-12-24 |
 | 5. Civic Intelligence Map | 0/TBD | Not started | - |
 | 6. AI Reporting Assistant | 0/TBD | Not started | - |
 | 7. Duplicate Detection | 0/TBD | Not started | - |
