@@ -8,7 +8,11 @@ import {
   createLocalReportRepository,
   createLocalStoragePort,
 } from '@/core/adapters/local';
-import type { CivicPorts } from '@/core/ports';
+import {
+  createPostgresIssueRepository,
+  createPostgresProfileOps,
+} from '@/core/adapters/postgres';
+import type { AuthPort, CivicPorts } from '@/core/ports';
 import {
   computeAdapterModes,
   parseAppEnv,
@@ -30,22 +34,23 @@ export function getActiveAdapterModes(): AdapterModes {
 
 /**
  * Returns the memoized hexagonal port bundle governed by runtime env flags.
- * Evaluates env lazily so local builds stay ergonomic while production fails closed.
+ * DATA_SOURCE=aws binds directly to the Drizzle PostgreSQL repository;
+ * AI_MODE=bedrock, STORAGE_MODE=s3, and AUTH_MODE=cognito throw explicitly
+ * until their respective binding plans (03-03 / Phase 6) land.
  * Never silently falls back to local mocks when live AWS adapters are requested.
  */
 export function getPorts(): CivicPorts {
   const env = parseAppEnv();
   const modes = computeAdapterModes(env);
 
-  const requestedAwsPorts: string[] = [];
-  if (modes.dataSource === 'aws') requestedAwsPorts.push('DATA_SOURCE=aws');
-  if (modes.aiMode === 'bedrock') requestedAwsPorts.push('AI_MODE=bedrock');
-  if (modes.storageMode === 's3') requestedAwsPorts.push('STORAGE_MODE=s3');
-  if (modes.authMode === 'cognito') requestedAwsPorts.push('AUTH_MODE=cognito');
+  const unboundAwsPorts: string[] = [];
+  if (modes.aiMode === 'bedrock') unboundAwsPorts.push('AI_MODE=bedrock');
+  if (modes.storageMode === 's3') unboundAwsPorts.push('STORAGE_MODE=s3');
+  if (modes.authMode === 'cognito') unboundAwsPorts.push('AUTH_MODE=cognito');
 
-  if (requestedAwsPorts.length > 0) {
+  if (unboundAwsPorts.length > 0) {
     throw new Error(
-      `Live AWS adapters requested (${requestedAwsPorts.join(', ')}) are not yet bound in Phase 1. They ship in Phases 2–3 (INFRA-01..04, AUTH-01, DATA-01). Refusing to silently fall back to local mock adapters.`,
+      `Live AWS adapters requested (${unboundAwsPorts.join(', ')}) are not yet bound. They ship in Plan 03-03 (AUTH_MODE=cognito) and Phase 6 (AI_MODE=bedrock, STORAGE_MODE=s3). Refusing to silently fall back to local mock adapters.`,
     );
   }
 
@@ -54,14 +59,28 @@ export function getPorts(): CivicPorts {
     return cachedPorts;
   }
 
+  const issues =
+    modes.dataSource === 'aws'
+      ? createPostgresIssueRepository()
+      : createLocalIssueRepository();
+
+  const localAuth = createLocalAuthPort();
+  const auth: AuthPort =
+    modes.dataSource === 'aws'
+      ? {
+          getCurrentSession: localAuth.getCurrentSession,
+          ...createPostgresProfileOps(),
+        }
+      : localAuth;
+
   cachedPorts = {
     modes,
-    issues: createLocalIssueRepository(),
+    issues,
     reports: createLocalReportRepository(),
     moderation: createLocalModerationRepository(),
     ai: createLocalAiPipelinePort(),
     storage: createLocalStoragePort(),
-    auth: createLocalAuthPort(),
+    auth,
   };
   cachedKey = nextKey;
 
