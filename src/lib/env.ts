@@ -70,6 +70,7 @@ export const EnvSchema = z.object({
       }
       return value;
     }),
+  SESSION_SECRET: optionalTrimmedString,
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
@@ -129,6 +130,16 @@ export function parseAppEnv(
   if (env.NODE_ENV === 'production' && modes.isDemoMode && !env.ALLOW_DEMO_FALLBACK) {
     throw new Error(
       `Fail-closed guard: local/mock adapter modes are forbidden in production (DATA_SOURCE=${env.DATA_SOURCE}, AI_MODE=${env.AI_MODE}, STORAGE_MODE=${env.STORAGE_MODE}, AUTH_MODE=${env.AUTH_MODE}) unless ALLOW_DEMO_FALLBACK=true.`,
+    );
+  }
+
+  if (
+    env.NODE_ENV === 'production' &&
+    env.AUTH_MODE === 'local' &&
+    (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32)
+  ) {
+    throw new Error(
+      'Fail-closed guard: AUTH_MODE=local in production requires SESSION_SECRET (>= 32 characters), even when ALLOW_DEMO_FALLBACK=true.',
     );
   }
 

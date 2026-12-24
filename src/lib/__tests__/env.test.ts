@@ -52,12 +52,30 @@ describe('src/lib/env.ts', () => {
     ).toThrow(/Fail-closed guard/);
   });
 
-  it('allows production when ALLOW_DEMO_FALLBACK=true or when all adapter modes are live AWS', () => {
+  it('allows production when ALLOW_DEMO_FALLBACK=true (with SESSION_SECRET for local auth) or when all adapter modes are live AWS', () => {
     const fallbackEnv = parseAppEnv({
       NODE_ENV: 'production',
       ALLOW_DEMO_FALLBACK: 'true',
+      SESSION_SECRET: 'test-only-production-session-secret-32chars',
     });
     expect(fallbackEnv.ALLOW_DEMO_FALLBACK).toBe(true);
+
+    expect(() =>
+      parseAppEnv({
+        NODE_ENV: 'production',
+        AUTH_MODE: 'local',
+        ALLOW_DEMO_FALLBACK: 'true',
+      }),
+    ).toThrow(/SESSION_SECRET/);
+
+    expect(() =>
+      parseAppEnv({
+        NODE_ENV: 'production',
+        AUTH_MODE: 'local',
+        ALLOW_DEMO_FALLBACK: 'true',
+        SESSION_SECRET: 'too-short-secret',
+      }),
+    ).toThrow(/SESSION_SECRET/);
 
     const liveEnv = parseAppEnv({
       NODE_ENV: 'production',
