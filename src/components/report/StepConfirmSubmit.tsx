@@ -10,7 +10,7 @@ import {
   SendIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,19 +62,19 @@ export function StepConfirmSubmit({
   onReset,
 }: StepConfirmSubmitProps) {
   const { t } = useI18n();
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const photoPreviewUrl = useMemo(
+    () => (photo ? URL.createObjectURL(photo.file) : null),
+    [photo],
+  );
 
   useEffect(() => {
-    if (!photo) {
-      setPhotoPreviewUrl(null);
+    if (!photoPreviewUrl) {
       return;
     }
-    const url = URL.createObjectURL(photo.file);
-    setPhotoPreviewUrl(url);
     return () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(photoPreviewUrl);
     };
-  }, [photo]);
+  }, [photoPreviewUrl]);
 
   const routingHint = inferWardAndJurisdiction(
     lat,

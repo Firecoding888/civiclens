@@ -1,0 +1,401 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { ReportLocationPicker } from '@/components/report/ReportLocationPicker';
+import { ReportWizardClient } from '@/components/report/ReportWizardClient';
+import type {
+  AiExtraction,
+  AiProvenance,
+  ReportJobRecord,
+  SubmitReportResult,
+} from '@/core/domain/report-intake';
+import { I18nProvider } from '@/lib/i18n/I18nProvider';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    refresh: vi.fn(),
+    push: vi.fn(),
+  }),
+}));
+
+vi.mock('next/dynamic', () => ({
+  default: () =>
+    function MockDynamicLocationPicker({
+      lat,
+      lng,
+    }: {
+      lat: number;
+      lng: number;
+      onChange: (coords: { lat: number; lng: number }) => void;
+    }) {
+      return (
+        <div data-testid="mock-location-picker">
+          <span>
+            {lat.toFixed(4)}, {lng.toFixed(4)}
+          </span>
+        </div>
+      );
+    },
+}));
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+const SAMPLE_EXTRACTION: AiExtraction = {
+  normalizedTitleEn: 'Deep pothole near Rajiv Chowk Gate 4',
+  normalizedSummaryEn:
+    'A deep road pothole near Rajiv Chowk Metro Gate 4 is slowing traffic and posing a hazard.',
+  category: 'pothole',
+  severity: 4,
+  suggestedAgency: 'NDMC',
+  originalLanguage: 'hinglish',
+  subcategory: 'arterial_road_damage',
+  urgencyRationale: 'High pedestrian and metro commuter volume increases injury risk.',
+  landmarkHints: ['Rajiv Chowk Gate 4', 'Inner Circle'],
+  actionability: 'actionable',
+  visionTextConsistency: 'mismatch',
+  visionTextConsistencyHint:
+    'Attached photo resembles garbage accumulation while text describes a pothole.',
+  confidence: 0.87,
+  factors: ['Matched Hindi/Hinglish pothole keywords', 'Located inside NDMC Central Zone'],
+};
+
+const SAMPLE_PROVENANCE: AiProvenance = {
+  modelId: 'local-seeded-classifier-v1',
+  promptVersion: 'v1.0.0',
+  mode: 'demo_fallback',
+  confidence: 0.87,
+  factors: SAMPLE_EXTRACTION.factors,
+  humanEditedFields: [],
+};
+
+const SAMPLE_SUBMIT_RESULT: SubmitReportResult = {
+  reportId: 'rep-test-001',
+  canonicalIssueId: 'iss-test-001',
+  canonicalPublicKey: 'CL-2026-0042',
+  evidenceItemId: 'ev-test-001',
+  aiInferenceId: 'ai-test-001',
+  normalizedTitleEn: 'Edited pothole title near Gate 4',
+  normalizedSummaryEn: SAMPLE_EXTRACTION.normalizedSummaryEn,
+  category: 'pothole',
+  severity: 4,
+  jurisdiction: 'NDMC',
+  wardZone: 'NDMC Central Zone',
+  lat: 28.6328,
+  lng: 77.2195,
+  status: 'reported',
+  createdAtIso: '2026-12-25T07:00:00.000Z',
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('ReportWizardClient and ReportLocationPicker', () => {
+  beforeAll(() => {
+    if (!globalThis.ResizeObserver) {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    }
+  });
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis.URL, 'createObjectURL').mockReturnValue('blob:mock-preview');
+    vi.spyOn(globalThis.URL, 'revokeObjectURL').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('defaults voice language selector to Auto with Hindi and English pills (>= 48px)', () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    const autoBtn = screen.getByRole('button', { name: 'Auto (hi-IN + en-IN)' });
+    const hindiBtn = screen.getByRole('button', { name: 'Hindi (hi-IN)' });
+    const englishBtn = screen.getByRole('button', { name: 'English (en-IN)' });
+
+    expect(autoBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(hindiBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(englishBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(autoBtn.className).toContain('min-h-12');
+    expect(hindiBtn.className).toContain('min-h-12');
+    expect(englishBtn.className).toContain('min-h-12');
+
+    fireEvent.click(hindiBtn);
+    expect(hindiBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(autoBtn).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('renders Hindi copy cleanly when locale is hi', () => {
+    render(
+      <I18nProvider initialLocale="hi">
+        <ReportWizardClient
+          initialHideNamePublicly={true}
+          userDisplayName="आरव मेहता"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText('AI रिपोर्टिंग सहायक')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ऑटो (hi-IN + en-IN)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'हिंदी (hi-IN)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'अंग्रेज़ी (en-IN)' })).toBeInTheDocument();
+  });
+
+  it('runs transcript gate, mismatch banner, read-only insights, Why? popover, and privacy-seeded submit flow', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/reports/uploads/presign') {
+        return jsonResponse({
+          uploadUrl: '/api/reports/uploads/local/audio/uploads/u1/v1.webm',
+          storageKey: 'audio/uploads/u1/v1.webm',
+          contentType: 'audio/webm',
+          mode: 'local',
+          expiresIn: 300,
+        });
+      }
+      if (url.startsWith('/api/reports/uploads/local/')) {
+        return new Response(null, { status: 204 });
+      }
+      if (url === '/api/reports/transcribe') {
+        return jsonResponse(
+          { jobId: 'job-transcribe-1', status: 'transcript_ready', mode: 'demo_fallback' },
+          202,
+        );
+      }
+      if (url === '/api/reports/jobs/job-transcribe-1') {
+        const record: ReportJobRecord = {
+          jobId: 'job-transcribe-1',
+          ownerUserId: 'u1',
+          stage: 'transcribe',
+          status: 'transcript_ready',
+          audioKey: 'audio/uploads/u1/v1.webm',
+          transcribeResult: {
+            transcript: 'Rajev Chawk Gate 4 ke paas bada gaddha hai',
+            detectedLanguage: 'hi-IN / en-IN',
+            confidence: 0.91,
+            mode: 'demo_fallback',
+            modelId: 'local-mock-transcribe-v1',
+          },
+          createdAtIso: '2026-12-25T07:00:00.000Z',
+          updatedAtIso: '2026-12-25T07:00:01.000Z',
+        };
+        return jsonResponse(record);
+      }
+      if (url === '/api/reports/analyze') {
+        return jsonResponse(
+          { jobId: 'job-analyze-1', status: 'ready', mode: 'demo_fallback' },
+          202,
+        );
+      }
+      if (url === '/api/reports/jobs/job-analyze-1') {
+        const record: ReportJobRecord = {
+          jobId: 'job-analyze-1',
+          ownerUserId: 'u1',
+          stage: 'analyze',
+          status: 'ready',
+          extraction: SAMPLE_EXTRACTION,
+          provenance: SAMPLE_PROVENANCE,
+          createdAtIso: '2026-12-25T07:00:02.000Z',
+          updatedAtIso: '2026-12-25T07:00:03.000Z',
+        };
+        return jsonResponse(record);
+      }
+      if (url === '/api/reports/submit') {
+        return jsonResponse(SAMPLE_SUBMIT_RESULT, 201);
+      }
+      throw new Error(`Unexpected fetch: ${url} ${init?.method ?? 'GET'}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={true}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    // Attach audio file fallback on Step 1
+    const audioInput = screen.getByLabelText('Upload Audio File');
+    const audioFile = new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x01])], 'note.webm', {
+      type: 'audio/webm',
+    });
+    fireEvent.change(audioInput, { target: { files: [audioFile] } });
+
+    // Primary button switches to Transcribe Voice First
+    const transcribeBtn = screen.getByRole('button', {
+      name: 'Transcribe Voice First',
+    });
+    fireEvent.click(transcribeBtn);
+
+    // Wait for editable transcript gate on Step 2
+    const transcriptBox = await screen.findByLabelText('Review Voice Transcript');
+    expect(transcriptBox).toHaveValue('Rajev Chawk Gate 4 ke paas bada gaddha hai');
+
+    // Resident fixes misheard Delhi NCR street name before calling Analyze with AI
+    const correctedTranscript = 'Rajiv Chowk Gate 4 ke paas bada gaddha hai';
+    fireEvent.change(transcriptBox, { target: { value: correctedTranscript } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze with AI' }));
+
+    // Amber mismatch banner renders non-blockingly
+    expect(
+      await screen.findByText('Photo and text may describe different issues'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(SAMPLE_EXTRACTION.visionTextConsistencyHint).length,
+    ).toBeGreaterThanOrEqual(2);
+
+    // Advisory insights render as plain read-only text (no input/textarea bound to urgencyRationale)
+    expect(
+      screen.getByText(SAMPLE_EXTRACTION.urgencyRationale),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByDisplayValue(SAMPLE_EXTRACTION.urgencyRationale),
+    ).not.toBeInTheDocument();
+
+    // Confirm POST /api/reports/analyze received editedTranscript
+    const analyzeCall = fetchMock.mock.calls.find(
+      (call) => call[0] === '/api/reports/analyze',
+    );
+    expect(analyzeCall).toBeDefined();
+    const analyzeBody = JSON.parse(String(analyzeCall?.[1]?.body)) as {
+      editedTranscript?: string;
+    };
+    expect(analyzeBody.editedTranscript).toBe(correctedTranscript);
+
+    // Edit normalizedTitleEn and inspect Why? provenance popover
+    const titleInput = screen.getByLabelText('Normalized Title (English)');
+    fireEvent.change(titleInput, {
+      target: { value: 'Edited pothole title near Gate 4' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Why?' }));
+    expect(await screen.findByText('local-seeded-classifier-v1')).toBeInTheDocument();
+    expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+    expect(screen.getAllByText(/Demo Fallback/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/87% confidence/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Normalized Title (English)', { selector: '[data-slot="badge"]' }),
+    ).toBeInTheDocument();
+
+    // Advance to Step 3 and verify privacy toggle seeded true + >= 48px wrapper
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const privacySwitch = await screen.findByRole('switch', {
+      name: /Hide Name Publicly/i,
+    });
+    expect(privacySwitch).toHaveAttribute('data-state', 'checked');
+    expect(privacySwitch.closest('label')?.className).toContain('min-h-12');
+    expect(screen.getByText('Verified Resident')).toBeInTheDocument();
+
+    // Toggle off per report
+    fireEvent.click(privacySwitch);
+    expect(privacySwitch).toHaveAttribute('data-state', 'unchecked');
+    expect(screen.getByText('Aarav Mehta')).toBeInTheDocument();
+
+    // Submit report and confirm canonical links
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Civic Report' }));
+    expect(
+      await screen.findByText('Report submitted successfully'),
+    ).toBeInTheDocument();
+
+    const submitCall = fetchMock.mock.calls.find(
+      (call) => call[0] === '/api/reports/submit',
+    );
+    const submitBody = JSON.parse(String(submitCall?.[1]?.body)) as {
+      hideNamePublicly: boolean;
+      humanEditedFields: string[];
+    };
+    expect(submitBody.hideNamePublicly).toBe(false);
+    expect(submitBody.humanEditedFields).toContain('normalizedTitleEn');
+
+    expect(
+      screen.getByRole('link', { name: 'View Issue Timeline' }),
+    ).toHaveAttribute('href', '/issues/CL-2026-0042');
+    expect(
+      screen.getByRole('link', { name: 'Go to Dashboard' }),
+    ).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('renders accessible non-WebGL fallback locality selector and bounded coordinates in ReportLocationPicker', () => {
+    const onChange = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportLocationPicker lat={28.6328} lng={77.2195} onChange={onChange} />
+      </I18nProvider>,
+    );
+
+    expect(
+      screen.getByText(
+        'Interactive map unavailable. Pick a locality or enter Delhi NCR coordinates below.',
+      ),
+    ).toBeInTheDocument();
+
+    const latInput = screen.getByLabelText('Latitude (28.40–28.90)');
+    const lngInput = screen.getByLabelText('Longitude (76.80–77.60)');
+    expect(latInput).toHaveAttribute('min', '28.4');
+    expect(latInput).toHaveAttribute('max', '28.9');
+    expect(lngInput).toHaveAttribute('min', '76.8');
+    expect(lngInput).toHaveAttribute('max', '77.6');
+
+    fireEvent.change(latInput, { target: { value: '28.5677' } });
+    expect(onChange).toHaveBeenCalledWith({ lat: 28.5677, lng: 77.2195 });
+  });
+
+  it('keeps src/components/report free of dangerouslySetInnerHTML, @aws-sdk/*, and src/lib/env.ts imports', () => {
+    const reportDir = join(process.cwd(), 'src/components/report');
+    const files = readdirSync(reportDir).filter(
+      (name) => name.endsWith('.ts') || name.endsWith('.tsx'),
+    );
+
+    for (const file of files) {
+      const content = readFileSync(join(reportDir, file), 'utf8');
+      expect(content).not.toContain('dangerouslySetInnerHTML');
+      expect(content).not.toContain('@aws-sdk/');
+      expect(content).not.toContain("from '@/lib/env'");
+      expect(content).not.toContain('public/vendor/maplibre-gl-worker.mjs');
+    }
+  });
+});
