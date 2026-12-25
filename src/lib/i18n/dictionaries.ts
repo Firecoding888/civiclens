@@ -253,6 +253,75 @@ export interface Dictionary {
       label: string;
     };
   };
+  map: {
+    title: string;
+    subtitle: string;
+    loadingCanvas: string;
+    tileErrorBanner: string;
+    fallbackNotice: string;
+    openAnalytics: string;
+    closeAnalytics: string;
+    analyticsTitle: string;
+    analyticsSubtitle: string;
+    heatmapLabel: string;
+    heatmapDescription: string;
+    heatmapOn: string;
+    heatmapOff: string;
+    filtersButton: string;
+    filtersTitle: string;
+    applyFilters: string;
+    localityPlaceholder: string;
+    localityLabel: string;
+    clearLocalitySearch: string;
+    noLocalitiesMatch: string;
+    categoryLabel: string;
+    allCategories: string;
+    severityLabel: string;
+    severityAll: string;
+    severity3Plus: string;
+    severity4Plus: string;
+    severity5: string;
+    statusLabel: string;
+    allStatuses: string;
+    jurisdictionLabel: string;
+    allJurisdictions: string;
+    resetFilters: string;
+    showingCountTemplate: string;
+    activeFiltersTemplate: string;
+    closePreview: string;
+    advisoryRoutingLabel: string;
+    advisoryRoutingNote: string;
+    targetSlaTemplate: string;
+    evidenceCountLabel: string;
+    confirmCountLabel: string;
+    updatedIstLabel: string;
+    viewTimelineCta: string;
+    severityBadgeTemplate: string;
+    noPreviewAsset: string;
+    noiseReductionHeading: string;
+    noiseReductionSubtitle: string;
+    duplicatesConsolidatedLabel: string;
+    mergedExcludedTemplate: string;
+    openIssuesLabel: string;
+    closedIssuesLabel: string;
+    slaAgingHeading: string;
+    slaAgingSubheading: string;
+    categoryBreakdownHeading: string;
+    agencyBreakdownHeading: string;
+    hotspotsHeading: string;
+    hotspotsSubheading: string;
+    flyToHotspotAria: string;
+    emptyHotspots: string;
+    emptyFilteredHeading: string;
+    emptyFilteredBody: string;
+    hotspotMetricsTemplate: string;
+    slaBuckets: {
+      lt24h: string;
+      d1_3: string;
+      d3_7: string;
+      gt7d: string;
+    };
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -554,6 +623,79 @@ export const dictionaries: Record<Locale, Dictionary> = {
         label: 'Loading resident dashboard...',
       },
     },
+    map: {
+      title: 'Civic Intelligence Map',
+      subtitle: 'Clustered Delhi NCR civic issues with advisory jurisdiction routing.',
+      loadingCanvas: 'Loading Delhi NCR map canvas...',
+      tileErrorBanner:
+        'Basemap tiles are temporarily unavailable. Active issue pins and filters remain available below.',
+      fallbackNotice:
+        'WebGL2 is unavailable in this browser. Showing the accessible issue list view with full filters and routing hints.',
+      openAnalytics: 'Analytics',
+      closeAnalytics: 'Close analytics drawer',
+      analyticsTitle: 'Civic Analyst Drawer',
+      analyticsSubtitle: 'Live SLA aging, category and agency breakdowns, and hotspot clusters.',
+      heatmapLabel: 'Severity Heatmap',
+      heatmapDescription: 'Toggle severity-weighted density overlay on the map.',
+      heatmapOn: 'Heatmap On',
+      heatmapOff: 'Heatmap Off',
+      filtersButton: 'Filters',
+      filtersTitle: 'Filter Civic Issues',
+      applyFilters: 'Apply',
+      localityPlaceholder: 'Search Delhi NCR locality...',
+      localityLabel: 'Jump to locality',
+      clearLocalitySearch: 'Clear locality search',
+      noLocalitiesMatch: 'No matching Delhi NCR localities found.',
+      categoryLabel: 'Category',
+      allCategories: 'All Categories',
+      severityLabel: 'Severity',
+      severityAll: 'All Severities',
+      severity3Plus: '3+ Moderate+',
+      severity4Plus: '4+ High+',
+      severity5: '5 Critical',
+      statusLabel: 'Status',
+      allStatuses: 'All Statuses',
+      jurisdictionLabel: 'Jurisdiction',
+      allJurisdictions: 'All Jurisdictions',
+      resetFilters: 'Reset Filters',
+      showingCountTemplate: '{shown} of {total} issues',
+      activeFiltersTemplate: '{count} active',
+      closePreview: 'Close issue preview',
+      advisoryRoutingLabel: 'Advisory Routing Hint',
+      advisoryRoutingNote:
+        'Advisory estimate only — no live municipal ERP integration or write-back.',
+      targetSlaTemplate: 'Target SLA: {window}',
+      evidenceCountLabel: 'Evidence',
+      confirmCountLabel: 'Confirmations',
+      updatedIstLabel: 'Updated',
+      viewTimelineCta: 'View Evidence Timeline',
+      severityBadgeTemplate: 'Severity {severity}/5',
+      noPreviewAsset: 'No photo preview attached',
+      noiseReductionHeading: 'Duplicate Noise Reduction',
+      noiseReductionSubtitle: 'Consolidated resident evidence strengthening canonical records.',
+      duplicatesConsolidatedLabel: 'Duplicates consolidated',
+      mergedExcludedTemplate: '{count} merged shadow cluster(s) excluded from active pins',
+      openIssuesLabel: 'Open issues',
+      closedIssuesLabel: 'Closed issues',
+      slaAgingHeading: 'SLA Aging Buckets',
+      slaAgingSubheading: 'Open issues grouped by age since creation.',
+      categoryBreakdownHeading: 'Category Breakdown',
+      agencyBreakdownHeading: 'Agency Breakdown',
+      hotspotsHeading: 'Top Hotspot Clusters',
+      hotspotsSubheading: 'Click a ward zone to focus the map.',
+      flyToHotspotAria: 'Fly map to {wardZone}',
+      emptyHotspots: 'No hotspot clusters match the active filters.',
+      emptyFilteredHeading: 'No issues match your filters',
+      emptyFilteredBody:
+        'Reset category, severity, status, or jurisdiction filters to view all active Delhi NCR pins.',
+      hotspotMetricsTemplate: '{issues} issues · {evidence} evidence · Max S{severity}',
+      slaBuckets: {
+        lt24h: '<24h',
+        d1_3: '1–3d',
+        d3_7: '3–7d',
+        gt7d: '>7d',
+      },
+    },
   },
   hi: {
     nav: {
@@ -851,6 +993,79 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       loading: {
         label: 'नागरिक डैशबोर्ड लोड हो रहा है...',
+      },
+    },
+    map: {
+      title: 'सिविक इंटेलिजेंस मैप',
+      subtitle: 'सलाहकार क्षेत्राधिकार रूटिंग के साथ दिल्ली एनसीआर की क्लस्टर समस्याएं।',
+      loadingCanvas: 'दिल्ली एनसीआर मैप लोड हो रहा है...',
+      tileErrorBanner:
+        'बेसमैप टाइलें अभी अस्थायी रूप से उपलब्ध नहीं हैं। नीचे सक्रिय समस्या सूची और फ़िल्टर उपलब्ध हैं।',
+      fallbackNotice:
+        'इस ब्राउज़र में WebGL2 उपलब्ध नहीं है। पूर्ण फ़िल्टर और रूटिंग संकेतों के साथ सुलभ सूची दृश्य दिखाया जा रहा है।',
+      openAnalytics: 'विश्लेषण',
+      closeAnalytics: 'विश्लेषण ड्रॉअर बंद करें',
+      analyticsTitle: 'सिविक विश्लेषक ड्रॉअर',
+      analyticsSubtitle: 'लाइव SLA आयु, श्रेणी व एजेंसी विवरण और हॉटस्पॉट क्लस्टर।',
+      heatmapLabel: 'गंभीरता हीटमैप',
+      heatmapDescription: 'मैप पर गंभीरता-आधारित घनत्व परत चालू या बंद करें।',
+      heatmapOn: 'हीटमैप चालू',
+      heatmapOff: 'हीटमैप बंद',
+      filtersButton: 'फ़िल्टर',
+      filtersTitle: 'समस्याएं फ़िल्टर करें',
+      applyFilters: 'लागू करें',
+      localityPlaceholder: 'दिल्ली एनसीआर क्षेत्र खोजें...',
+      localityLabel: 'क्षेत्र पर जाएं',
+      clearLocalitySearch: 'खोज साफ़ करें',
+      noLocalitiesMatch: 'कोई मिलता-जुलता दिल्ली एनसीआर क्षेत्र नहीं मिला।',
+      categoryLabel: 'श्रेणी',
+      allCategories: 'सभी श्रेणियाँ',
+      severityLabel: 'गंभीरता',
+      severityAll: 'सभी गंभीरताएं',
+      severity3Plus: '3+ मध्यम+',
+      severity4Plus: '4+ उच्च+',
+      severity5: '5 गंभीरतम',
+      statusLabel: 'स्थिति',
+      allStatuses: 'सभी स्थितियाँ',
+      jurisdictionLabel: 'क्षेत्राधिकार',
+      allJurisdictions: 'सभी क्षेत्राधिकार',
+      resetFilters: 'फ़िल्टर रीसेट करें',
+      showingCountTemplate: 'कुल {total} में से {shown} समस्याएं',
+      activeFiltersTemplate: '{count} सक्रिय',
+      closePreview: 'समस्या प्रीव्यू बंद करें',
+      advisoryRoutingLabel: 'सलाहकार रूटिंग संकेत',
+      advisoryRoutingNote:
+        'केवल सलाहकार अनुमान — कोई लाइव नगर निगम ERP एकीकरण या डेटा लेखन नहीं।',
+      targetSlaTemplate: 'लक्षित SLA: {window}',
+      evidenceCountLabel: 'साक्ष्य',
+      confirmCountLabel: 'पुष्टियाँ',
+      updatedIstLabel: 'अपडेट',
+      viewTimelineCta: 'साक्ष्य टाइमलाइन देखें',
+      severityBadgeTemplate: 'गंभीरता {severity}/5',
+      noPreviewAsset: 'कोई फोटो प्रीव्यू संलग्न नहीं है',
+      noiseReductionHeading: 'डुप्लिकेट शोर में कमी',
+      noiseReductionSubtitle: 'मुख्य रिकॉर्ड को मजबूत करने वाले एकीकृत नागरिक साक्ष्य।',
+      duplicatesConsolidatedLabel: 'एकीकृत डुप्लिकेट',
+      mergedExcludedTemplate: '{count} मर्ज किए गए शैडो क्लस्टर सक्रिय पिन से बाहर रखे गए',
+      openIssuesLabel: 'खुली समस्याएं',
+      closedIssuesLabel: 'बंद समस्याएं',
+      slaAgingHeading: 'SLA आयु वर्ग',
+      slaAgingSubheading: 'दर्ज होने के समय के अनुसार खुली समस्याएं।',
+      categoryBreakdownHeading: 'श्रेणी विवरण',
+      agencyBreakdownHeading: 'एजेंसी विवरण',
+      hotspotsHeading: 'प्रमुख हॉटस्पॉट क्लस्टर',
+      hotspotsSubheading: 'मैप को केंद्रित करने के लिए वार्ड चुनें।',
+      flyToHotspotAria: '{wardZone} पर मैप केंद्रित करें',
+      emptyHotspots: 'सक्रिय फ़िल्टर से कोई हॉटस्पॉट क्लस्टर मेल नहीं खाता।',
+      emptyFilteredHeading: 'आपके फ़िल्टर से कोई समस्या मेल नहीं खाती',
+      emptyFilteredBody:
+        'सभी सक्रिय दिल्ली एनसीआर पिन देखने के लिए श्रेणी, गंभीरता, स्थिति या क्षेत्राधिकार फ़िल्टर रीसेट करें।',
+      hotspotMetricsTemplate: '{issues} समस्याएं · {evidence} साक्ष्य · अधिकतम S{severity}',
+      slaBuckets: {
+        lt24h: '<24h',
+        d1_3: '1–3d',
+        d3_7: '3–7d',
+        gt7d: '>7d',
       },
     },
   },
