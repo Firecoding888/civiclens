@@ -1,5 +1,13 @@
 import type { PublicMapPayload } from '@/core/domain/map-analytics';
 import type { PublicIssueDTO } from '@/core/domain/public-dto';
+import type {
+  AiExtraction,
+  AiProvenance,
+  ReportJobRecord,
+  SubmitReportRequest,
+  SubmitReportResult,
+  VoiceLanguageHint,
+} from '@/core/domain/report-intake';
 import type { ResidentDashboardDTO } from '@/core/domain/resident-dashboard';
 import type {
   ImpactStats,
@@ -37,6 +45,13 @@ export interface ReportRepository {
     hideNamePublicly: boolean;
   }): Promise<PortResult<{ reportId: string }>>;
   listMyReports(): Promise<PortResult<SampleIssue[]>>;
+  submitReport?(
+    input: SubmitReportRequest & {
+      reporterUserId: string;
+      reporterDisplayName: string;
+      reporterRole: 'residents' | 'moderators' | 'analysts';
+    },
+  ): Promise<PortResult<SubmitReportResult>>;
 }
 
 export interface ModerationRepository {
@@ -77,6 +92,38 @@ export interface AiPipelinePort {
       modelId: string;
     }>
   >;
+  extractStructuredReport?(input: {
+    descriptionText: string;
+    editedTranscript?: string;
+    photoBytes?: Uint8Array;
+    photoMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+    photoFileName?: string;
+    lat: number;
+    lng: number;
+  }): Promise<
+    PortResult<{
+      extraction: AiExtraction;
+      provenance: AiProvenance;
+    }>
+  >;
+  dispatchTranscribeJob?(input: {
+    jobId: string;
+    ownerUserId: string;
+    audioKey: string;
+    languageHint: VoiceLanguageHint;
+  }): Promise<PortResult<ReportJobRecord>>;
+  dispatchAnalyzeJob?(input: {
+    jobId: string;
+    ownerUserId: string;
+    descriptionText: string;
+    editedTranscript?: string;
+    photoKey?: string;
+    audioKey?: string;
+    photoFileName?: string;
+    languageHint?: VoiceLanguageHint;
+    lat: number;
+    lng: number;
+  }): Promise<PortResult<ReportJobRecord>>;
 }
 
 export interface StoragePort {
@@ -84,13 +131,26 @@ export interface StoragePort {
     fileName: string;
     contentType: string;
     entityId: string;
+    sizeBytes?: number;
+    kind?: 'photo' | 'audio';
   }): Promise<
     PortResult<{
       uploadUrl: string;
       storageKey: string;
+      mode?: 's3' | 'local';
+      expiresIn?: number;
     }>
   >;
   getPublicReadUrl(storageKey: string): Promise<PortResult<{ url: string }>>;
+  getObjectBytes?(
+    storageKey: string,
+    maxBytes: number,
+  ): Promise<PortResult<{ bytes: Uint8Array; contentType: string | null }>>;
+  putJobRecord?(job: ReportJobRecord): Promise<PortResult<{ jobId: string }>>;
+  getJobRecord?(
+    jobId: string,
+    ownerUserIdHint?: string,
+  ): Promise<PortResult<ReportJobRecord | null>>;
 }
 
 export interface AuthPort {
