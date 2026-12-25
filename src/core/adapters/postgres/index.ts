@@ -34,6 +34,27 @@ import {
   recomputeMetricsFromRows,
 } from '@/core/domain/metrics';
 import {
+  canTransitionWorkflowStatus,
+  DismissDuplicateResponseSchema,
+  MergeIssuesResponseSchema,
+  MODERATION_NOTE_MIN_LENGTH,
+  MODERATION_OVERRIDE_NOTE_MIN_LENGTH,
+  MODERATION_REASON_MIN_LENGTH,
+  ModeratorActionResponseSchema,
+  ModeratorQueueDTOSchema,
+  normalizeMergeSnapshot,
+  OverrideIssueAiResponseSchema,
+  selectOverrideTargetInference,
+  SplitIssueResponseSchema,
+  syncOpen311Status,
+  UnmergeIssuesResponseSchema,
+  type ModeratorAiProvenanceSummary,
+  type ModeratorDuplicatePair,
+  type ModeratorIssueItem,
+  type ModeratorMergeRecord,
+  type WorkflowStatus,
+} from '@/core/domain/moderation';
+import {
   mapWorkflowToSampleStatus,
   maskAuthorName,
   toPublicIssueDTO,
@@ -77,7 +98,12 @@ import {
   type PublicAiProvenance,
   type ReopenIssueResponse,
 } from '@/core/domain/issue-timeline';
-import type { AuthPort, IssueRepository, ReportRepository } from '@/core/ports';
+import type {
+  AuthPort,
+  IssueRepository,
+  ModerationRepository,
+  ReportRepository,
+} from '@/core/ports';
 import { createDb } from '@/db';
 import * as schema from '@/db/schema';
 import {
@@ -86,6 +112,7 @@ import {
   duplicateCandidates,
   evidenceItems,
   issueConfirmations,
+  issueMerges,
   issueTimelineEvents,
   reports,
   userProfiles,
@@ -409,7 +436,10 @@ export function createPostgresIssueRepository(): IssueRepository {
       });
 
       for (const inf of issueInferences) {
-        if (linkedInferenceIds.has(inf.id)) {
+        if (
+          linkedInferenceIds.has(inf.id) ||
+          inf.taskType === 'closing_photo_check'
+        ) {
           continue;
         }
         const isDuplicateMatch = inf.taskType === 'duplicate_match';
@@ -3404,6 +3434,2010 @@ export function createPostgresReportRepository(): ReportRepository {
           }),
         };
       });
+    },
+  };
+}
+
+class ModerationConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ModerationConflictError';
+  }
+}
+
+async function upsertPgActorProfile(
+  tx: Parameters<Parameters<AnyCivicPgDb['transaction']>[0]>[0],
+  actor: {
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  },
+  now: Date,
+): Promise<{ id: string; displayName: string; hideNamePublicly: boolean }> {
+  const existingCond = UUID_RE.test(actor.actorUserId)
+    ? or(
+        eq(userProfiles.id, actor.actorUserId),
+        eq(userProfiles.cognitoSub, actor.actorUserId),
+      )
+    : eq(userProfiles.cognitoSub, actor.actorUserId);
+
+  const [existing] = await tx
+    .select({
+      id: userProfiles.id,
+      displayName: userProfiles.displayName,
+      hideNamePublicly: userProfiles.hideNamePublicly,
+    })
+    .from(userProfiles)
+    .where(existingCond)
+    .limit(1);
+
+  if (existing) {
+    return existing;
+  }
+
+  const [upserted] = await tx
+    .insert(userProfiles)
+    .values({
+      cognitoSub: actor.actorUserId,
+      displayName: actor.actorDisplayName.trim() || 'Moderator',
+      email: `${actor.actorUserId}@cognito.civiclens.invalid`,
+      role: actor.actorRole,
+      hideNamePublicly: false,
+      isSeedPersona: false,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: userProfiles.cognitoSub,
+      set: { updatedAt: now },
+    })
+    .returning({
+      id: userProfiles.id,
+      displayName: userProfiles.displayName,
+      hideNamePublicly: userProfiles.hideNamePublicly,
+    });
+
+  return upserted;
+}
+
+function toPgModeratorProvenanceSummary(
+  inf:
+    | {
+        taskType: string;
+        modelId: string;
+        promptVersion: string;
+        mode: 'live_aws' | 'demo_fallback';
+        confidence: number;
+        factorsJson: Record<string, unknown>;
+        overrideByUserId: string | null;
+        overrideNote: string | null;
+      }
+    | null,
+): ModeratorAiProvenanceSummary | null {
+  if (!inf) return null;
+  const prov = toPublicAiProvenance({
+    taskType: inf.taskType,
+    modelId: inf.modelId,
+    promptVersion: inf.promptVersion,
+    mode: inf.mode,
+    confidence: parseDbNumber(inf.confidence, 0),
+    factorsJson: inf.factorsJson,
+    overrideByUserId: inf.overrideByUserId,
+    overrideNote: inf.overrideNote,
+  });
+  return {
+    ...(prov.taskType ? { taskType: prov.taskType } : {}),
+    modelId: prov.modelId,
+    promptVersion: prov.promptVersion,
+    mode: prov.mode,
+    confidence: prov.confidence,
+    factors: prov.factors,
+    isHumanOverridden: prov.isHumanOverridden,
+    overrideNote: prov.overrideNote,
+  };
+}
+
+function safePgPreviewAssetPath(value: string | null): string | null {
+  if (!value) return null;
+  if (
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    value.includes('..') ||
+    /^https?:\/\//i.test(value)
+  ) {
+    return null;
+  }
+  return value;
+}
+
+export function createPostgresModerationRepository(): ModerationRepository {
+  return {
+    async listTriageQueue() {
+      const db = getPgDb();
+
+      const [
+        allIssueRows,
+        allEvidenceRows,
+        allInferenceRows,
+        pendingDupRows,
+        allMergeRows,
+        allUsers,
+      ] = await Promise.all([
+        db
+          .select({
+            id: canonicalIssues.id,
+            publicKey: canonicalIssues.publicKey,
+            title: canonicalIssues.title,
+            summaryEn: canonicalIssues.summaryEn,
+            language: canonicalIssues.language,
+            category: canonicalIssues.category,
+            open311Status: canonicalIssues.open311Status,
+            workflowStatus: canonicalIssues.workflowStatus,
+            severity: canonicalIssues.severity,
+            wardZone: canonicalIssues.wardZone,
+            areaLabel: canonicalIssues.areaLabel,
+            jurisdiction: canonicalIssues.jurisdiction,
+            evidenceCount: canonicalIssues.evidenceCount,
+            confirmCount: canonicalIssues.confirmCount,
+            uniqueReporters: canonicalIssues.uniqueReporters,
+            corroborationScore: canonicalIssues.corroborationScore,
+            priorityIndex: canonicalIssues.priorityIndex,
+            mergedIntoIssueId: canonicalIssues.mergedIntoIssueId,
+            resolutionNote: canonicalIssues.resolutionNote,
+            version: canonicalIssues.version,
+            updatedAt: canonicalIssues.updatedAt,
+          })
+          .from(canonicalIssues),
+        db
+          .select({
+            id: evidenceItems.id,
+            publicKey: evidenceItems.publicKey,
+            canonicalIssueId: evidenceItems.canonicalIssueId,
+            reporterId: evidenceItems.reporterId,
+            mediaType: evidenceItems.mediaType,
+            language: evidenceItems.language,
+            originalText: evidenceItems.originalText,
+            normalizedTextEn: evidenceItems.normalizedTextEn,
+            s3Key: evidenceItems.s3Key,
+            publicAssetPath: evidenceItems.publicAssetPath,
+            hideNamePublicly: evidenceItems.hideNamePublicly,
+            createdAt: evidenceItems.createdAt,
+          })
+          .from(evidenceItems)
+          .orderBy(asc(evidenceItems.createdAt)),
+        db
+          .select({
+            id: aiInferences.id,
+            canonicalIssueId: aiInferences.canonicalIssueId,
+            taskType: aiInferences.taskType,
+            modelId: aiInferences.modelId,
+            promptVersion: aiInferences.promptVersion,
+            mode: aiInferences.mode,
+            confidence: aiInferences.confidence,
+            factorsJson: aiInferences.factorsJson,
+            overrideByUserId: aiInferences.overrideByUserId,
+            overrideNote: aiInferences.overrideNote,
+            createdAt: aiInferences.createdAt,
+          })
+          .from(aiInferences),
+        db
+          .select()
+          .from(duplicateCandidates)
+          .where(eq(duplicateCandidates.moderatorDecision, 'pending'))
+          .orderBy(desc(duplicateCandidates.createdAt)),
+        db.select().from(issueMerges).orderBy(desc(issueMerges.createdAt)),
+        db
+          .select({
+            id: userProfiles.id,
+            displayName: userProfiles.displayName,
+            hideNamePublicly: userProfiles.hideNamePublicly,
+          })
+          .from(userProfiles),
+      ]);
+
+      const userById = new Map(allUsers.map((u) => [u.id, u]));
+      const issueKeyById = new Map(allIssueRows.map((i) => [i.id, i.publicKey]));
+      const issueById = new Map(allIssueRows.map((i) => [i.id, i]));
+
+      const evidenceByIssue = new Map<string, typeof allEvidenceRows>();
+      for (const ev of allEvidenceRows) {
+        const list = evidenceByIssue.get(ev.canonicalIssueId) ?? [];
+        list.push(ev);
+        evidenceByIssue.set(ev.canonicalIssueId, list);
+      }
+
+      const inferencesByIssue = new Map<
+        string,
+        Array<(typeof allInferenceRows)[number] & { createdAtIso: string }>
+      >();
+      for (const inf of allInferenceRows) {
+        if (!inf.canonicalIssueId) continue;
+        const list = inferencesByIssue.get(inf.canonicalIssueId) ?? [];
+        list.push({ ...inf, createdAtIso: inf.createdAt.toISOString() });
+        inferencesByIssue.set(inf.canonicalIssueId, list);
+      }
+
+      const mapItem = (
+        row: (typeof allIssueRows)[number],
+      ): ModeratorIssueItem => {
+        const evRows = evidenceByIssue.get(row.id) ?? [];
+        const infRows = inferencesByIssue.get(row.id) ?? [];
+        const targetInf = selectOverrideTargetInference(infRows);
+
+        return {
+          id: row.publicKey,
+          title: row.title,
+          summaryEn: row.summaryEn,
+          language: row.language,
+          category: row.category,
+          severity: parseDbNumber(row.severity, 3),
+          workflowStatus: row.workflowStatus,
+          open311Status: row.open311Status,
+          wardZone: row.wardZone,
+          areaLabel: row.areaLabel,
+          jurisdiction: row.jurisdiction,
+          evidenceCount: parseDbNumber(row.evidenceCount, 0),
+          confirmCount: parseDbNumber(row.confirmCount, 0),
+          uniqueReporters: parseDbNumber(row.uniqueReporters, 0),
+          corroborationScore: parseDbNumber(row.corroborationScore, 0),
+          priorityIndex: parseDbNumber(row.priorityIndex, 0),
+          version: parseDbNumber(row.version, 1),
+          resolutionNote: row.resolutionNote,
+          mergedIntoIssueId: row.mergedIntoIssueId
+            ? (issueKeyById.get(row.mergedIntoIssueId) ?? null)
+            : null,
+          latestClassification: toPgModeratorProvenanceSummary(targetInf),
+          evidenceItems: evRows.map((ev) => {
+            const author = ev.reporterId ? userById.get(ev.reporterId) : undefined;
+            return {
+              id: ev.publicKey,
+              mediaType: ev.mediaType,
+              language: ev.language,
+              originalText: ev.originalText,
+              normalizedTextEn: ev.normalizedTextEn,
+              publicAssetPath: safePgPreviewAssetPath(ev.publicAssetPath),
+              hasPrivatePhoto: Boolean(ev.s3Key && !ev.publicAssetPath),
+              authorLabel: maskAuthorName({
+                displayName: author?.displayName ?? 'Verified Resident',
+                profileHideNamePublicly: author?.hideNamePublicly ?? false,
+                reportHideNamePublicly: ev.hideNamePublicly,
+                locale: 'en',
+              }),
+              createdAtIso: ev.createdAt.toISOString(),
+            };
+          }),
+          updatedAtIso: row.updatedAt.toISOString(),
+        };
+      };
+
+      const sortByPriorityDesc = (a: ModeratorIssueItem, b: ModeratorIssueItem) =>
+        b.priorityIndex - a.priorityIndex ||
+        b.updatedAtIso.localeCompare(a.updatedAtIso);
+
+      const needsVerification = allIssueRows
+        .filter(
+          (i) =>
+            i.workflowStatus === 'reported' ||
+            i.workflowStatus === 'needs_review',
+        )
+        .map(mapItem)
+        .sort(sortByPriorityDesc);
+
+      const reopened = allIssueRows
+        .filter((i) => i.workflowStatus === 'reopened')
+        .map(mapItem)
+        .sort(sortByPriorityDesc);
+
+      const highSeverity = allIssueRows
+        .filter(
+          (i) =>
+            parseDbNumber(i.severity, 0) >= 4 &&
+            i.workflowStatus !== 'resolved' &&
+            i.workflowStatus !== 'rejected' &&
+            i.workflowStatus !== 'merged',
+        )
+        .map(mapItem)
+        .sort(sortByPriorityDesc);
+
+      const duplicateReview: ModeratorDuplicatePair[] = [];
+      for (const cand of pendingDupRows) {
+        const sourceRow = cand.sourceIssueId
+          ? issueById.get(cand.sourceIssueId)
+          : undefined;
+        const candidateRow = issueById.get(cand.candidateIssueId);
+        if (!sourceRow || !candidateRow) continue;
+        const summary =
+          typeof cand.rationaleJson?.summary === 'string'
+            ? cand.rationaleJson.summary.slice(0, 400)
+            : '';
+        duplicateReview.push({
+          id: cand.id,
+          sourceIssue: mapItem(sourceRow),
+          candidateIssue: mapItem(candidateRow),
+          geoDistanceMeters: parseDbNumber(cand.geoDistanceMeters, 0),
+          vectorSimilarity: Math.min(
+            1,
+            Math.max(0, parseDbNumber(cand.vectorSimilarity, 0)),
+          ),
+          combinedScore: Math.min(
+            1,
+            Math.max(0, parseDbNumber(cand.combinedScore, 0)),
+          ),
+          categoryMatch: cand.categoryMatch,
+          confidenceTier: cand.confidenceTier,
+          summary,
+          residentDecision: cand.residentDecision,
+          moderatorDecision: cand.moderatorDecision,
+          createdAtIso: cand.createdAt.toISOString(),
+        });
+      }
+
+      const mergedHistory: ModeratorMergeRecord[] = [];
+      for (const merge of allMergeRows) {
+        const source = issueById.get(merge.sourceIssueId);
+        const target = issueById.get(merge.targetIssueId);
+        if (!source || !target) continue;
+        const snapshot = normalizeMergeSnapshot(merge.snapshotJson);
+        const mergedBy = merge.mergedByUserId
+          ? userById.get(merge.mergedByUserId)
+          : undefined;
+        const reversedBy = merge.reversedByUserId
+          ? userById.get(merge.reversedByUserId)
+          : undefined;
+        mergedHistory.push({
+          id: merge.id,
+          sourceIssueId: source.publicKey,
+          sourceTitle: source.title,
+          targetIssueId: target.publicKey,
+          targetTitle: target.title,
+          targetVersion: parseDbNumber(target.version, 1),
+          reason: merge.reason,
+          mergedByLabel: mergedBy?.displayName ?? 'Moderator',
+          isReversed: merge.isReversed,
+          reversedByLabel: merge.isReversed
+            ? (reversedBy?.displayName ?? 'Moderator')
+            : null,
+          reversedAtIso: merge.reversedAt
+            ? merge.reversedAt.toISOString()
+            : null,
+          createdAtIso: merge.createdAt.toISOString(),
+          snapshotPreview: {
+            movedEvidenceCount: snapshot.movedEvidenceKeys.length,
+            movedEvidenceKeys: snapshot.movedEvidenceKeys,
+            previousSourceStatus: snapshot.previousSourceStatus,
+            confirmCountDelta: snapshot.confirmCountDelta,
+          },
+        });
+      }
+
+      const dto = ModeratorQueueDTOSchema.parse({
+        kpis: {
+          needsVerification: needsVerification.length,
+          duplicateReview: duplicateReview.length,
+          reopened: reopened.length,
+          highSeverity: highSeverity.length,
+          mergedActive: mergedHistory.filter((m) => !m.isReversed).length,
+        },
+        needsVerification,
+        duplicateReview,
+        reopened,
+        highSeverity,
+        mergedHistory,
+        generatedAtIso: new Date().toISOString(),
+      });
+
+      return { ok: true, data: dto };
+    },
+
+    async mergeIssues(input) {
+      const reason = input.reason.trim();
+      if (reason.length < MODERATION_REASON_MIN_LENGTH) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Merge reason must be at least ${MODERATION_REASON_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+      if (input.sourceIssueId === input.targetIssueId) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Cannot merge an issue into itself.',
+          },
+        };
+      }
+
+      const db = getPgDb();
+      const now = new Date();
+
+      try {
+        return await db.transaction(async (tx) => {
+          const sourceCond = UUID_RE.test(input.sourceIssueId)
+            ? or(
+                eq(canonicalIssues.id, input.sourceIssueId),
+                eq(canonicalIssues.publicKey, input.sourceIssueId),
+              )
+            : eq(canonicalIssues.publicKey, input.sourceIssueId);
+          const targetCond = UUID_RE.test(input.targetIssueId)
+            ? or(
+                eq(canonicalIssues.id, input.targetIssueId),
+                eq(canonicalIssues.publicKey, input.targetIssueId),
+              )
+            : eq(canonicalIssues.publicKey, input.targetIssueId);
+
+          const [source] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(sourceCond)
+            .limit(1);
+          const [target] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(targetCond)
+            .limit(1);
+
+          if (!source || !target) {
+            return {
+              ok: false as const,
+              error: { code: 'NOT_FOUND' as const, message: 'Issue not found.' },
+            };
+          }
+          if (source.id === target.id) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'VALIDATION_ERROR' as const,
+                message: 'Cannot merge an issue into itself.',
+              },
+            };
+          }
+          if (source.workflowStatus === 'merged') {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: 'Source issue is already merged.',
+              },
+            };
+          }
+          if (
+            target.workflowStatus === 'merged' ||
+            target.workflowStatus === 'rejected'
+          ) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: 'Cannot merge into a merged or rejected target issue.',
+              },
+            };
+          }
+
+          // Lock both issues in deterministic UUID sort order via atomic CAS
+          const lockOrder = [
+            {
+              id: source.id,
+              expectedVersion: input.sourceExpectedVersion,
+              label: 'Source',
+            },
+            {
+              id: target.id,
+              expectedVersion: input.targetExpectedVersion,
+              label: 'Target',
+            },
+          ].sort((a, b) => a.id.localeCompare(b.id));
+
+          for (const lock of lockOrder) {
+            const locked = await tx
+              .update(canonicalIssues)
+              .set({
+                version: sql`${canonicalIssues.version} + 1`,
+                updatedAt: now,
+              })
+              .where(
+                and(
+                  eq(canonicalIssues.id, lock.id),
+                  eq(canonicalIssues.version, lock.expectedVersion),
+                ),
+              )
+              .returning({ id: canonicalIssues.id });
+
+            if (locked.length === 0) {
+              throw new ModerationConflictError(
+                `${lock.label} issue was updated concurrently. Refresh and try again.`,
+              );
+            }
+          }
+
+          const actor = await upsertPgActorProfile(tx, input, now);
+
+          const sourceEvidenceRows = await tx
+            .select({
+              id: evidenceItems.id,
+              publicKey: evidenceItems.publicKey,
+              reporterId: evidenceItems.reporterId,
+            })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, source.id));
+
+          const movedEvidenceIds = sourceEvidenceRows.map((ev) => ev.id);
+          const movedEvidenceKeys = sourceEvidenceRows.map((ev) => ev.publicKey);
+
+          const sourceReportRows = await tx
+            .select({ id: reports.id })
+            .from(reports)
+            .where(eq(reports.canonicalIssueId, source.id));
+          const movedReportIds = sourceReportRows.map((rep) => rep.id);
+
+          const targetEvidenceBeforeRows = await tx
+            .select({ id: evidenceItems.id })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, target.id));
+          const targetEvidenceCountBefore = targetEvidenceBeforeRows.length;
+
+          // Idempotent confirmation transfer
+          const [sourceConfirmRows, targetConfirmRows] = await Promise.all([
+            tx
+              .select({ userId: issueConfirmations.userId })
+              .from(issueConfirmations)
+              .where(eq(issueConfirmations.canonicalIssueId, source.id)),
+            tx
+              .select({ userId: issueConfirmations.userId })
+              .from(issueConfirmations)
+              .where(eq(issueConfirmations.canonicalIssueId, target.id)),
+          ]);
+          const targetConfirmerSet = new Set(
+            targetConfirmRows.map((c) => c.userId),
+          );
+          const transferredConfirmUserIds: string[] = [];
+          for (const conf of sourceConfirmRows) {
+            if (!targetConfirmerSet.has(conf.userId)) {
+              targetConfirmerSet.add(conf.userId);
+              transferredConfirmUserIds.push(conf.userId);
+              await tx
+                .insert(issueConfirmations)
+                .values({
+                  id: crypto.randomUUID(),
+                  userId: conf.userId,
+                  canonicalIssueId: target.id,
+                  createdAt: now,
+                })
+                .onConflictDoNothing();
+            }
+          }
+          const confirmCountDelta = transferredConfirmUserIds.length;
+
+          // Duplicate candidate match
+          const [matchedCandidate] = input.duplicateCandidateId
+            ? await tx
+                .select()
+                .from(duplicateCandidates)
+                .where(eq(duplicateCandidates.id, input.duplicateCandidateId))
+                .limit(1)
+            : await tx
+                .select()
+                .from(duplicateCandidates)
+                .where(
+                  and(
+                    eq(duplicateCandidates.moderatorDecision, 'pending'),
+                    or(
+                      and(
+                        eq(duplicateCandidates.sourceIssueId, source.id),
+                        eq(duplicateCandidates.candidateIssueId, target.id),
+                      ),
+                      and(
+                        eq(duplicateCandidates.sourceIssueId, target.id),
+                        eq(duplicateCandidates.candidateIssueId, source.id),
+                      ),
+                    ),
+                  ),
+                )
+                .limit(1);
+
+          const previousCandidateModeratorDecision =
+            matchedCandidate?.moderatorDecision ?? null;
+
+          const snapshotJson: Record<string, unknown> = {
+            sourcePublicKey: source.publicKey,
+            targetPublicKey: target.publicKey,
+            previousSourceStatus: source.workflowStatus,
+            movedEvidenceKeys,
+            targetEvidenceCountBefore,
+            movedEvidenceIds,
+            movedReportIds,
+            previousSourceOpen311Status: source.open311Status,
+            previousSourceResolutionNote: source.resolutionNote,
+            confirmCountDelta,
+            transferredConfirmUserIds,
+            duplicateCandidateId: matchedCandidate?.id ?? null,
+            previousCandidateModeratorDecision,
+            sourceSeverityBefore: parseDbNumber(source.severity, 3),
+            sourceConfirmCountBefore: parseDbNumber(source.confirmCount, 0),
+            targetConfirmCountBefore: parseDbNumber(target.confirmCount, 0),
+          };
+
+          // Non-destructive move (W-01: guard inArray!)
+          if (movedEvidenceIds.length > 0) {
+            await tx
+              .update(evidenceItems)
+              .set({ canonicalIssueId: target.id })
+              .where(inArray(evidenceItems.id, movedEvidenceIds));
+          }
+          if (movedReportIds.length > 0) {
+            await tx
+              .update(reports)
+              .set({ canonicalIssueId: target.id })
+              .where(inArray(reports.id, movedReportIds));
+          }
+
+          if (matchedCandidate) {
+            await tx
+              .update(duplicateCandidates)
+              .set({ moderatorDecision: 'merged', resolvedAt: now })
+              .where(eq(duplicateCandidates.id, matchedCandidate.id));
+          }
+
+          const sourceMetrics = recomputeMetricsFromRows({
+            severity: parseDbNumber(source.severity, 3),
+            evidenceRows: [],
+            confirmCount: parseDbNumber(source.confirmCount, 0),
+          });
+          await tx
+            .update(canonicalIssues)
+            .set({
+              workflowStatus: 'merged',
+              open311Status: 'closed',
+              mergedIntoIssueId: target.id,
+              resolutionNote: `Merged into canonical issue ${target.publicKey}; evidence preserved.`,
+              evidenceCount: sourceMetrics.evidenceCount,
+              uniqueReporters: sourceMetrics.uniqueReporters,
+              corroborationScore: sourceMetrics.corroborationScore,
+              priorityIndex: sourceMetrics.priorityIndex,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, source.id));
+
+          const targetEvidenceAfter = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, target.id));
+          const targetMetrics = recomputeMetricsFromRows({
+            severity: parseDbNumber(target.severity, 3),
+            evidenceRows: targetEvidenceAfter,
+            confirmCount: parseDbNumber(target.confirmCount, 0) + confirmCountDelta,
+          });
+          await tx
+            .update(canonicalIssues)
+            .set({
+              evidenceCount: targetMetrics.evidenceCount,
+              confirmCount: targetMetrics.confirmCount,
+              uniqueReporters: targetMetrics.uniqueReporters,
+              corroborationScore: targetMetrics.corroborationScore,
+              priorityIndex: targetMetrics.priorityIndex,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, target.id));
+
+          const mergeId = crypto.randomUUID();
+          await tx.insert(issueMerges).values({
+            id: mergeId,
+            sourceIssueId: source.id,
+            targetIssueId: target.id,
+            mergedByUserId: actor.id,
+            reason,
+            snapshotJson,
+            isReversed: false,
+            reversedAt: null,
+            reversedByUserId: null,
+            createdAt: now,
+          });
+
+          await tx.insert(issueTimelineEvents).values([
+            {
+              id: crypto.randomUUID(),
+              canonicalIssueId: source.id,
+              eventType: 'issue_merged_out',
+              visibility: 'public',
+              actorUserId: actor.id,
+              actorLabel: actor.displayName,
+              hideActorName: false,
+              summary: `Merged into canonical issue ${target.publicKey} with all evidence preserved.`,
+              originalText: null,
+              normalizedTextEn: null,
+              language: 'en',
+              payloadJson: {
+                mergeId,
+                targetPublicKey: target.publicKey,
+                movedEvidenceCount: movedEvidenceIds.length,
+              },
+              statusFrom: source.workflowStatus,
+              statusTo: 'merged',
+              statusNotes: reason,
+              createdAt: now,
+            },
+            {
+              id: crypto.randomUUID(),
+              canonicalIssueId: target.id,
+              eventType: 'issue_merged_in',
+              visibility: 'public',
+              actorUserId: actor.id,
+              actorLabel: actor.displayName,
+              hideActorName: false,
+              summary: `Received ${movedEvidenceIds.length} preserved evidence items merged from ${source.publicKey}.`,
+              originalText: null,
+              normalizedTextEn: null,
+              language: 'en',
+              payloadJson: {
+                mergeId,
+                sourcePublicKey: source.publicKey,
+                movedEvidenceCount: movedEvidenceIds.length,
+                confirmCountDelta,
+              },
+              statusFrom: target.workflowStatus,
+              statusTo: target.workflowStatus,
+              statusNotes: reason,
+              createdAt: now,
+            },
+          ]);
+
+          return {
+            ok: true as const,
+            data: MergeIssuesResponseSchema.parse({
+              mergeId,
+              sourceIssueId: source.publicKey,
+              targetIssueId: target.publicKey,
+              sourceVersion: input.sourceExpectedVersion + 1,
+              targetVersion: input.targetExpectedVersion + 1,
+              movedEvidenceCount: movedEvidenceIds.length,
+              confirmCountDelta,
+              targetEvidenceCount: targetMetrics.evidenceCount,
+              targetConfirmCount: targetMetrics.confirmCount,
+              updatedAtIso: now.toISOString(),
+            }),
+          };
+        });
+      } catch (error) {
+        if (error instanceof ModerationConflictError) {
+          return {
+            ok: false,
+            error: { code: 'CONFLICT', message: error.message },
+          };
+        }
+        throw error;
+      }
+    },
+
+    async unmergeIssues(input) {
+      const reason = input.reason.trim();
+      if (reason.length < MODERATION_REASON_MIN_LENGTH) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Unmerge reason must be at least ${MODERATION_REASON_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+
+      const db = getPgDb();
+      const now = new Date();
+
+      try {
+        return await db.transaction(async (tx) => {
+          const [merge] = await tx
+            .select()
+            .from(issueMerges)
+            .where(eq(issueMerges.id, input.mergeId))
+            .limit(1);
+
+          if (!merge) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'NOT_FOUND' as const,
+                message: 'Merge record not found.',
+              },
+            };
+          }
+          if (merge.isReversed) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: 'This merge has already been reversed.',
+              },
+            };
+          }
+
+          const [source] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(eq(canonicalIssues.id, merge.sourceIssueId))
+            .limit(1);
+          const [target] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(eq(canonicalIssues.id, merge.targetIssueId))
+            .limit(1);
+
+          if (!source || !target) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'NOT_FOUND' as const,
+                message: 'Merged issue not found.',
+              },
+            };
+          }
+
+          // Atomic CAS on target version
+          const lockedTarget = await tx
+            .update(canonicalIssues)
+            .set({
+              version: sql`${canonicalIssues.version} + 1`,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(canonicalIssues.id, target.id),
+                eq(canonicalIssues.version, input.expectedTargetVersion),
+              ),
+            )
+            .returning({ id: canonicalIssues.id });
+
+          if (lockedTarget.length === 0) {
+            throw new ModerationConflictError(
+              'Target issue was updated concurrently. Refresh and try again.',
+            );
+          }
+
+          const actor = await upsertPgActorProfile(tx, input, now);
+          const snapshot = normalizeMergeSnapshot(merge.snapshotJson);
+
+          let evidenceToRestore: Array<{ id: string; reportId: string | null }> = [];
+          if (snapshot.movedEvidenceIds.length > 0) {
+            evidenceToRestore = await tx
+              .select({ id: evidenceItems.id, reportId: evidenceItems.reportId })
+              .from(evidenceItems)
+              .where(
+                and(
+                  eq(evidenceItems.canonicalIssueId, target.id),
+                  inArray(evidenceItems.id, snapshot.movedEvidenceIds),
+                ),
+              );
+          } else if (snapshot.movedEvidenceKeys.length > 0) {
+            evidenceToRestore = await tx
+              .select({ id: evidenceItems.id, reportId: evidenceItems.reportId })
+              .from(evidenceItems)
+              .where(
+                and(
+                  eq(evidenceItems.canonicalIssueId, target.id),
+                  inArray(evidenceItems.publicKey, snapshot.movedEvidenceKeys),
+                ),
+              );
+          }
+
+          const restoredEvIds = evidenceToRestore.map((e) => e.id);
+          if (restoredEvIds.length > 0) {
+            await tx
+              .update(evidenceItems)
+              .set({ canonicalIssueId: source.id })
+              .where(inArray(evidenceItems.id, restoredEvIds));
+          }
+
+          const reportIdsToRestore =
+            snapshot.movedReportIds.length > 0
+              ? snapshot.movedReportIds
+              : Array.from(
+                  new Set(
+                    evidenceToRestore
+                      .map((e) => e.reportId)
+                      .filter((id): id is string => Boolean(id)),
+                  ),
+                );
+          if (reportIdsToRestore.length > 0) {
+            await tx
+              .update(reports)
+              .set({ canonicalIssueId: source.id })
+              .where(
+                and(
+                  eq(reports.canonicalIssueId, target.id),
+                  inArray(reports.id, reportIdsToRestore),
+                ),
+              );
+          }
+
+          // Remove ONLY transferred confirmation rows (W-01: guard inArray!)
+          if (snapshot.transferredConfirmUserIds.length > 0) {
+            await tx
+              .delete(issueConfirmations)
+              .where(
+                and(
+                  eq(issueConfirmations.canonicalIssueId, target.id),
+                  inArray(
+                    issueConfirmations.userId,
+                    snapshot.transferredConfirmUserIds,
+                  ),
+                ),
+              );
+          }
+
+          if (
+            snapshot.duplicateCandidateId &&
+            snapshot.previousCandidateModeratorDecision
+          ) {
+            await tx
+              .update(duplicateCandidates)
+              .set({
+                moderatorDecision: snapshot.previousCandidateModeratorDecision,
+                resolvedAt:
+                  snapshot.previousCandidateModeratorDecision === 'pending'
+                    ? null
+                    : now,
+              })
+              .where(eq(duplicateCandidates.id, snapshot.duplicateCandidateId));
+          }
+
+          const sourceEvidenceAfter = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, source.id));
+          const sourceMetrics = recomputeMetricsFromRows({
+            severity: parseDbNumber(source.severity, 3),
+            evidenceRows: sourceEvidenceAfter,
+            confirmCount: parseDbNumber(source.confirmCount, 0),
+          });
+          const nextSourceVersion = parseDbNumber(source.version, 1) + 1;
+          await tx
+            .update(canonicalIssues)
+            .set({
+              workflowStatus: snapshot.previousSourceStatus,
+              open311Status: snapshot.previousSourceOpen311Status,
+              mergedIntoIssueId: null,
+              resolutionNote: snapshot.previousSourceResolutionNote,
+              evidenceCount: sourceMetrics.evidenceCount,
+              uniqueReporters: sourceMetrics.uniqueReporters,
+              corroborationScore: sourceMetrics.corroborationScore,
+              priorityIndex: sourceMetrics.priorityIndex,
+              version: nextSourceVersion,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, source.id));
+
+          const targetEvidenceAfter = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, target.id));
+          const nextTargetConfirmCount = Math.max(
+            0,
+            parseDbNumber(target.confirmCount, 0) - snapshot.confirmCountDelta,
+          );
+          const targetMetrics = recomputeMetricsFromRows({
+            severity: parseDbNumber(target.severity, 3),
+            evidenceRows: targetEvidenceAfter,
+            confirmCount: nextTargetConfirmCount,
+          });
+          await tx
+            .update(canonicalIssues)
+            .set({
+              evidenceCount: targetMetrics.evidenceCount,
+              confirmCount: targetMetrics.confirmCount,
+              uniqueReporters: targetMetrics.uniqueReporters,
+              corroborationScore: targetMetrics.corroborationScore,
+              priorityIndex: targetMetrics.priorityIndex,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, target.id));
+
+          await tx
+            .update(issueMerges)
+            .set({
+              isReversed: true,
+              reversedAt: now,
+              reversedByUserId: actor.id,
+            })
+            .where(eq(issueMerges.id, merge.id));
+
+          await tx.insert(issueTimelineEvents).values([
+            {
+              id: crypto.randomUUID(),
+              canonicalIssueId: source.id,
+              eventType: 'issue_unmerged_restored',
+              visibility: 'public',
+              actorUserId: actor.id,
+              actorLabel: actor.displayName,
+              hideActorName: false,
+              summary: `Unmerged from ${target.publicKey}; ${restoredEvIds.length} evidence items restored without deletion.`,
+              originalText: null,
+              normalizedTextEn: null,
+              language: 'en',
+              payloadJson: {
+                mergeId: merge.id,
+                targetPublicKey: target.publicKey,
+                restoredEvidenceCount: restoredEvIds.length,
+              },
+              statusFrom: 'merged',
+              statusTo: snapshot.previousSourceStatus,
+              statusNotes: reason,
+              createdAt: now,
+            },
+            {
+              id: crypto.randomUUID(),
+              canonicalIssueId: target.id,
+              eventType: 'issue_unmerged_detached',
+              visibility: 'public',
+              actorUserId: actor.id,
+              actorLabel: actor.displayName,
+              hideActorName: false,
+              summary: `Detached ${restoredEvIds.length} evidence items back to restored issue ${source.publicKey}.`,
+              originalText: null,
+              normalizedTextEn: null,
+              language: 'en',
+              payloadJson: {
+                mergeId: merge.id,
+                sourcePublicKey: source.publicKey,
+                restoredEvidenceCount: restoredEvIds.length,
+                confirmCountDelta: snapshot.confirmCountDelta,
+              },
+              statusFrom: target.workflowStatus,
+              statusTo: target.workflowStatus,
+              statusNotes: reason,
+              createdAt: now,
+            },
+          ]);
+
+          return {
+            ok: true as const,
+            data: UnmergeIssuesResponseSchema.parse({
+              mergeId: merge.id,
+              sourceIssueId: source.publicKey,
+              targetIssueId: target.publicKey,
+              sourceVersion: nextSourceVersion,
+              targetVersion: input.expectedTargetVersion + 1,
+              restoredEvidenceCount: restoredEvIds.length,
+              sourceWorkflowStatus: snapshot.previousSourceStatus,
+              sourceOpen311Status: snapshot.previousSourceOpen311Status,
+              sourceEvidenceCount: sourceMetrics.evidenceCount,
+              targetEvidenceCount: targetMetrics.evidenceCount,
+              targetConfirmCount: targetMetrics.confirmCount,
+              isReversed: true,
+              reversedAtIso: now.toISOString(),
+            }),
+          };
+        });
+      } catch (error) {
+        if (error instanceof ModerationConflictError) {
+          return {
+            ok: false,
+            error: { code: 'CONFLICT', message: error.message },
+          };
+        }
+        throw error;
+      }
+    },
+
+    async splitIssue(input) {
+      const reason = input.reason.trim();
+      const newTitle = input.newTitle.trim();
+      if (
+        input.evidenceItemIds.length === 0 ||
+        reason.length < MODERATION_REASON_MIN_LENGTH ||
+        newTitle.length < MODERATION_NOTE_MIN_LENGTH
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Provide at least 1 evidence item, title, and reason.',
+          },
+        };
+      }
+
+      const db = getPgDb();
+      const now = new Date();
+
+      try {
+        return await db.transaction(async (tx) => {
+          const sourceCond = UUID_RE.test(input.issueId)
+            ? or(
+                eq(canonicalIssues.id, input.issueId),
+                eq(canonicalIssues.publicKey, input.issueId),
+              )
+            : eq(canonicalIssues.publicKey, input.issueId);
+
+          const [source] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(sourceCond)
+            .limit(1);
+
+          if (!source) {
+            return {
+              ok: false as const,
+              error: { code: 'NOT_FOUND' as const, message: 'Issue not found.' },
+            };
+          }
+          if (source.workflowStatus === 'merged') {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: 'Merged issues cannot be split. Unmerge first.',
+              },
+            };
+          }
+
+          const locked = await tx
+            .update(canonicalIssues)
+            .set({
+              version: sql`${canonicalIssues.version} + 1`,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(canonicalIssues.id, source.id),
+                eq(canonicalIssues.version, input.expectedVersion),
+              ),
+            )
+            .returning({ id: canonicalIssues.id });
+
+          if (locked.length === 0) {
+            throw new ModerationConflictError(
+              'Issue was updated concurrently. Refresh and try again.',
+            );
+          }
+
+          const sourceEvidence = await tx
+            .select()
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, source.id));
+
+          const requestedSet = new Set(input.evidenceItemIds);
+          const selectedEvidence = sourceEvidence.filter(
+            (ev) => requestedSet.has(ev.id) || requestedSet.has(ev.publicKey),
+          );
+          if (selectedEvidence.length !== input.evidenceItemIds.length) {
+            throw new ModerationConflictError(
+              'One or more selected evidence items do not belong to this issue.',
+            );
+          }
+          if (sourceEvidence.length - selectedEvidence.length < 1) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'VALIDATION_ERROR' as const,
+                message:
+                  'Cannot remove all evidence from an issue. Keep at least 1 item on the original issue.',
+              },
+            };
+          }
+
+          const actor = await upsertPgActorProfile(tx, input, now);
+          const newIssueUuid = crypto.randomUUID();
+          const newPublicKey = `cl-split-${newIssueUuid.slice(0, 8)}`;
+
+          const firstSelected = selectedEvidence[0];
+          const newEmbedding =
+            firstSelected?.embedding &&
+            isValidEmbeddingVector(firstSelected.embedding)
+              ? firstSelected.embedding
+              : source.embedding;
+          const newEmbeddingModel =
+            firstSelected?.embedding &&
+            isValidEmbeddingVector(firstSelected.embedding)
+              ? firstSelected.embeddingModel
+              : source.embeddingModel;
+
+          const newMetrics = recomputeMetricsFromRows({
+            severity: parseDbNumber(source.severity, 3),
+            evidenceRows: selectedEvidence,
+            confirmCount: 0,
+          });
+
+          await tx.insert(canonicalIssues).values({
+            id: newIssueUuid,
+            publicKey: newPublicKey,
+            title: newTitle,
+            summaryEn: firstSelected?.normalizedTextEn || source.summaryEn,
+            language: firstSelected?.language ?? source.language,
+            category: source.category,
+            open311Status: 'open',
+            workflowStatus: 'reported',
+            severity: source.severity,
+            wardZone: source.wardZone,
+            areaLabel: source.areaLabel,
+            jurisdiction: source.jurisdiction,
+            location: sql`ST_SetSRID(ST_MakePoint(${source.lng}, ${source.lat}), 4326)::geography`,
+            lat: source.lat,
+            lng: source.lng,
+            embedding: newEmbedding,
+            embeddingModel: newEmbeddingModel,
+            evidenceCount: newMetrics.evidenceCount,
+            confirmCount: 0,
+            uniqueReporters: newMetrics.uniqueReporters,
+            corroborationScore: newMetrics.corroborationScore,
+            priorityIndex: newMetrics.priorityIndex,
+            isCanonicalHighlight: false,
+            mergedIntoIssueId: null,
+            resolutionNote: null,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          });
+
+          const movedEvIds = selectedEvidence.map((ev) => ev.id);
+          if (movedEvIds.length > 0) {
+            await tx
+              .update(evidenceItems)
+              .set({ canonicalIssueId: newIssueUuid })
+              .where(inArray(evidenceItems.id, movedEvIds));
+          }
+
+          const movedReportIds = Array.from(
+            new Set(
+              selectedEvidence
+                .map((ev) => ev.reportId)
+                .filter((id): id is string => Boolean(id)),
+            ),
+          );
+          if (movedReportIds.length > 0) {
+            await tx
+              .update(reports)
+              .set({ canonicalIssueId: newIssueUuid })
+              .where(
+                and(
+                  eq(reports.canonicalIssueId, source.id),
+                  inArray(reports.id, movedReportIds),
+                ),
+              );
+          }
+
+          const remainingEvidence = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, source.id));
+          const sourceMetrics = recomputeMetricsFromRows({
+            severity: parseDbNumber(source.severity, 3),
+            evidenceRows: remainingEvidence,
+            confirmCount: parseDbNumber(source.confirmCount, 0),
+          });
+          await tx
+            .update(canonicalIssues)
+            .set({
+              evidenceCount: sourceMetrics.evidenceCount,
+              uniqueReporters: sourceMetrics.uniqueReporters,
+              corroborationScore: sourceMetrics.corroborationScore,
+              priorityIndex: sourceMetrics.priorityIndex,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, source.id));
+
+          await tx.insert(issueTimelineEvents).values([
+            {
+              id: crypto.randomUUID(),
+              canonicalIssueId: source.id,
+              eventType: 'evidence_split_out',
+              visibility: 'public',
+              actorUserId: actor.id,
+              actorLabel: actor.displayName,
+              hideActorName: false,
+              summary: `Split ${selectedEvidence.length} evidence items into new canonical issue ${newPublicKey}.`,
+              originalText: null,
+              normalizedTextEn: null,
+              language: 'en',
+              payloadJson: {
+                newIssuePublicKey: newPublicKey,
+                movedEvidenceCount: selectedEvidence.length,
+              },
+              statusFrom: source.workflowStatus,
+              statusTo: source.workflowStatus,
+              statusNotes: reason,
+              createdAt: now,
+            },
+            {
+              id: crypto.randomUUID(),
+              canonicalIssueId: newIssueUuid,
+              eventType: 'report_split_created',
+              visibility: 'public',
+              actorUserId: actor.id,
+              actorLabel: actor.displayName,
+              hideActorName: false,
+              summary: `Created as a separate canonical issue split from ${source.publicKey}.`,
+              originalText: null,
+              normalizedTextEn: null,
+              language: 'en',
+              payloadJson: {
+                sourcePublicKey: source.publicKey,
+                movedEvidenceCount: selectedEvidence.length,
+              },
+              statusFrom: null,
+              statusTo: 'reported',
+              statusNotes: reason,
+              createdAt: now,
+            },
+          ]);
+
+          return {
+            ok: true as const,
+            data: SplitIssueResponseSchema.parse({
+              originalIssueId: source.publicKey,
+              newIssueId: newPublicKey,
+              originalVersion: input.expectedVersion + 1,
+              newVersion: 1,
+              movedEvidenceCount: selectedEvidence.length,
+              originalEvidenceCount: sourceMetrics.evidenceCount,
+              newEvidenceCount: newMetrics.evidenceCount,
+              updatedAtIso: now.toISOString(),
+            }),
+          };
+        });
+      } catch (error) {
+        if (error instanceof ModerationConflictError) {
+          return {
+            ok: false,
+            error: { code: 'CONFLICT', message: error.message },
+          };
+        }
+        throw error;
+      }
+    },
+
+    async dismissDuplicateCandidate(input) {
+      const db = getPgDb();
+      const now = new Date();
+
+      return db.transaction(async (tx) => {
+        const [cand] = await tx
+          .select()
+          .from(duplicateCandidates)
+          .where(eq(duplicateCandidates.id, input.candidateId))
+          .limit(1);
+
+        if (!cand) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'NOT_FOUND' as const,
+              message: 'Duplicate candidate not found.',
+            },
+          };
+        }
+        if (cand.moderatorDecision !== 'pending') {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message: 'Duplicate candidate has already been decided.',
+            },
+          };
+        }
+
+        const nextRationale =
+          input.reason && input.reason.trim().length > 0
+            ? {
+                ...cand.rationaleJson,
+                dismissReason: input.reason.trim().slice(0, 500),
+              }
+            : cand.rationaleJson;
+
+        await tx
+          .update(duplicateCandidates)
+          .set({
+            moderatorDecision: 'dismissed',
+            resolvedAt: now,
+            rationaleJson: nextRationale,
+          })
+          .where(
+            and(
+              eq(duplicateCandidates.id, cand.id),
+              eq(duplicateCandidates.moderatorDecision, 'pending'),
+            ),
+          );
+
+        return {
+          ok: true as const,
+          data: DismissDuplicateResponseSchema.parse({
+            candidateId: cand.id,
+            moderatorDecision: 'dismissed',
+            resolvedAtIso: now.toISOString(),
+          }),
+        };
+      });
+    },
+
+    async performIssueAction(input) {
+      const db = getPgDb();
+      const now = new Date();
+      const trimmedNote = input.note?.trim() ?? '';
+
+      if (
+        input.action === 'reject' &&
+        trimmedNote.length < MODERATION_REASON_MIN_LENGTH
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Rejection reason must be at least ${MODERATION_REASON_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+      if (input.action === 'transition') {
+        if (!input.nextStatus) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'nextStatus is required for stage transitions.',
+            },
+          };
+        }
+        if (trimmedNote.length < MODERATION_NOTE_MIN_LENGTH) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: `Status note must be at least ${MODERATION_NOTE_MIN_LENGTH} characters.`,
+            },
+          };
+        }
+      }
+
+      try {
+        return await db.transaction(async (tx) => {
+          const cond = UUID_RE.test(input.issueId)
+            ? or(
+                eq(canonicalIssues.id, input.issueId),
+                eq(canonicalIssues.publicKey, input.issueId),
+              )
+            : eq(canonicalIssues.publicKey, input.issueId);
+
+          const [issue] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(cond)
+            .limit(1);
+
+          if (!issue) {
+            return {
+              ok: false as const,
+              error: { code: 'NOT_FOUND' as const, message: 'Issue not found.' },
+            };
+          }
+          if (issue.workflowStatus === 'merged') {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: 'Cannot modify a merged issue. Unmerge it first.',
+              },
+            };
+          }
+          if (
+            input.action === 'transition' &&
+            input.nextStatus &&
+            !canTransitionWorkflowStatus(issue.workflowStatus, input.nextStatus)
+          ) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: `Cannot transition from ${issue.workflowStatus} to ${input.nextStatus}.`,
+              },
+            };
+          }
+
+          // W-02: Validate closingPhotoInferenceId belongs to issue.id & taskType='closing_photo_check'
+          let verifiedInferenceId: string | null = null;
+          if (input.closingPhotoInferenceId) {
+            const [inf] = await tx
+              .select({
+                id: aiInferences.id,
+                canonicalIssueId: aiInferences.canonicalIssueId,
+                taskType: aiInferences.taskType,
+              })
+              .from(aiInferences)
+              .where(eq(aiInferences.id, input.closingPhotoInferenceId))
+              .limit(1);
+
+            if (
+              !inf ||
+              inf.canonicalIssueId !== issue.id ||
+              inf.taskType !== 'closing_photo_check'
+            ) {
+              return {
+                ok: false as const,
+                error: {
+                  code: 'VALIDATION_ERROR' as const,
+                  message:
+                    'Invalid closingPhotoInferenceId for this canonical issue.',
+                },
+              };
+            }
+            verifiedInferenceId = inf.id;
+          }
+
+          const locked = await tx
+            .update(canonicalIssues)
+            .set({
+              version: sql`${canonicalIssues.version} + 1`,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(canonicalIssues.id, issue.id),
+                eq(canonicalIssues.version, input.expectedVersion),
+              ),
+            )
+            .returning({ id: canonicalIssues.id });
+
+          if (locked.length === 0) {
+            throw new ModerationConflictError(
+              'Issue was updated concurrently. Refresh and try again.',
+            );
+          }
+
+          const actor = await upsertPgActorProfile(tx, input, now);
+          const statusFrom = issue.workflowStatus;
+
+          let attachedEvidenceId: string | null = null;
+          let rawEvidenceUuid: string | null = null;
+          if (input.closingPhotoKey) {
+            if (!validateScopedStorageKey(input.closingPhotoKey, 'photo')) {
+              return {
+                ok: false as const,
+                error: {
+                  code: 'VALIDATION_ERROR' as const,
+                  message: 'Invalid scoped closing photo storage key.',
+                },
+              };
+            }
+            rawEvidenceUuid = crypto.randomUUID();
+            attachedEvidenceId = `ev-close-${rawEvidenceUuid.slice(0, 8)}`;
+            await tx.insert(evidenceItems).values({
+              id: rawEvidenceUuid,
+              publicKey: attachedEvidenceId,
+              reportId: null,
+              canonicalIssueId: issue.id,
+              reporterId: actor.id,
+              mediaType: 'photo',
+              language: 'en',
+              originalText: trimmedNote || 'Resolution proof photo attached.',
+              normalizedTextEn: trimmedNote || 'Resolution proof photo attached.',
+              s3Key: input.closingPhotoKey,
+              publicAssetPath: null,
+              transcriptText: null,
+              embedding: null,
+              embeddingModel: 'embedding-unavailable',
+              hideNamePublicly: false,
+              isOriginalEvidence: false,
+              createdAt: now,
+            });
+          }
+
+          let nextStatus: WorkflowStatus = issue.workflowStatus;
+          let nextResolutionNote = issue.resolutionNote;
+          let eventType = 'status_changed';
+          let summary = '';
+
+          if (input.action === 'verify') {
+            eventType = 'report_verified';
+            summary =
+              'Moderator verified the report and evidence on the public timeline.';
+            if (issue.workflowStatus === 'reported') {
+              nextStatus = 'needs_review';
+            }
+          } else if (input.action === 'reject') {
+            nextStatus = 'rejected';
+            nextResolutionNote = trimmedNote;
+            eventType = 'issue_rejected';
+            summary =
+              'Moderator rejected this issue; evidence record preserved.';
+          } else if (input.nextStatus) {
+            nextStatus = input.nextStatus;
+            eventType =
+              nextStatus === 'resolved' ? 'issue_resolved' : 'status_changed';
+            // W-03: resolutionNote only on resolved / cleared on reopened / unchanged otherwise
+            if (nextStatus === 'resolved') {
+              nextResolutionNote = trimmedNote;
+              summary =
+                'Issue marked resolved with moderator verification note.';
+            } else if (nextStatus === 'reopened') {
+              nextResolutionNote = null;
+              summary = 'Issue reopened by moderator for follow-up review.';
+            } else {
+              summary = `Workflow status updated from ${statusFrom} to ${nextStatus}.`;
+            }
+          }
+
+          const nextOpen311 = syncOpen311Status(nextStatus);
+          let nextEvidenceCount = parseDbNumber(issue.evidenceCount, 0);
+
+          if (rawEvidenceUuid) {
+            const evidenceRows = await tx
+              .select({ reporterId: evidenceItems.reporterId })
+              .from(evidenceItems)
+              .where(eq(evidenceItems.canonicalIssueId, issue.id));
+            const metrics = recomputeMetricsFromRows({
+              severity: parseDbNumber(issue.severity, 3),
+              evidenceRows,
+              confirmCount: parseDbNumber(issue.confirmCount, 0),
+            });
+            nextEvidenceCount = metrics.evidenceCount;
+            await tx
+              .update(canonicalIssues)
+              .set({
+                workflowStatus: nextStatus,
+                open311Status: nextOpen311,
+                resolutionNote: nextResolutionNote,
+                evidenceCount: metrics.evidenceCount,
+                uniqueReporters: metrics.uniqueReporters,
+                corroborationScore: metrics.corroborationScore,
+                priorityIndex: metrics.priorityIndex,
+                updatedAt: now,
+              })
+              .where(eq(canonicalIssues.id, issue.id));
+          } else {
+            await tx
+              .update(canonicalIssues)
+              .set({
+                workflowStatus: nextStatus,
+                open311Status: nextOpen311,
+                resolutionNote: nextResolutionNote,
+                updatedAt: now,
+              })
+              .where(eq(canonicalIssues.id, issue.id));
+          }
+
+          const payloadJson: Record<string, unknown> = {};
+          if (rawEvidenceUuid) {
+            payloadJson.evidenceItemId = rawEvidenceUuid;
+          }
+          if (verifiedInferenceId) {
+            payloadJson.aiInferenceId = verifiedInferenceId;
+          }
+
+          const timelineEventId = crypto.randomUUID();
+          await tx.insert(issueTimelineEvents).values({
+            id: timelineEventId,
+            canonicalIssueId: issue.id,
+            eventType,
+            visibility: 'public',
+            actorUserId: actor.id,
+            actorLabel: actor.displayName,
+            hideActorName: false,
+            summary,
+            originalText: null,
+            normalizedTextEn: null,
+            language: 'en',
+            payloadJson,
+            statusFrom,
+            statusTo: nextStatus,
+            statusNotes: trimmedNote || null,
+            createdAt: now,
+          });
+
+          return {
+            ok: true as const,
+            data: ModeratorActionResponseSchema.parse({
+              issueId: issue.publicKey,
+              action: input.action,
+              workflowStatus: nextStatus,
+              open311Status: nextOpen311,
+              version: input.expectedVersion + 1,
+              evidenceCount: nextEvidenceCount,
+              resolutionNote: nextResolutionNote,
+              attachedEvidenceId,
+              timelineEventId,
+              updatedAtIso: now.toISOString(),
+            }),
+          };
+        });
+      } catch (error) {
+        if (error instanceof ModerationConflictError) {
+          return {
+            ok: false,
+            error: { code: 'CONFLICT', message: error.message },
+          };
+        }
+        throw error;
+      }
+    },
+
+    async overrideIssueAi(input) {
+      const overrideNote = input.overrideNote.trim();
+      if (overrideNote.length < MODERATION_OVERRIDE_NOTE_MIN_LENGTH) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Override note must be at least ${MODERATION_OVERRIDE_NOTE_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+      if (input.category === undefined && input.severity === undefined) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Provide at least one of category or severity to override.',
+          },
+        };
+      }
+
+      const db = getPgDb();
+      const now = new Date();
+
+      try {
+        return await db.transaction(async (tx) => {
+          const cond = UUID_RE.test(input.issueId)
+            ? or(
+                eq(canonicalIssues.id, input.issueId),
+                eq(canonicalIssues.publicKey, input.issueId),
+              )
+            : eq(canonicalIssues.publicKey, input.issueId);
+
+          const [issue] = await tx
+            .select()
+            .from(canonicalIssues)
+            .where(cond)
+            .limit(1);
+
+          if (!issue) {
+            return {
+              ok: false as const,
+              error: { code: 'NOT_FOUND' as const, message: 'Issue not found.' },
+            };
+          }
+          if (issue.workflowStatus === 'merged') {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message: 'Cannot override AI on a merged issue.',
+              },
+            };
+          }
+
+          const locked = await tx
+            .update(canonicalIssues)
+            .set({
+              version: sql`${canonicalIssues.version} + 1`,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(canonicalIssues.id, issue.id),
+                eq(canonicalIssues.version, input.expectedVersion),
+              ),
+            )
+            .returning({ id: canonicalIssues.id });
+
+          if (locked.length === 0) {
+            throw new ModerationConflictError(
+              'Issue was updated concurrently. Refresh and try again.',
+            );
+          }
+
+          const actor = await upsertPgActorProfile(tx, input, now);
+          const previousCategory = issue.category;
+          const previousSeverity = parseDbNumber(issue.severity, 3);
+          const nextCategory = input.category ?? issue.category;
+          const nextSeverity = input.severity ?? previousSeverity;
+
+          const evidenceRows = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, issue.id));
+          const metrics = recomputeMetricsFromRows({
+            severity: nextSeverity,
+            evidenceRows,
+            confirmCount: parseDbNumber(issue.confirmCount, 0),
+          });
+
+          await tx
+            .update(canonicalIssues)
+            .set({
+              category: nextCategory,
+              severity: nextSeverity,
+              evidenceCount: metrics.evidenceCount,
+              uniqueReporters: metrics.uniqueReporters,
+              corroborationScore: metrics.corroborationScore,
+              priorityIndex: metrics.priorityIndex,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, issue.id));
+
+          // D-08: ONLY update overrideByUserId & overrideNote; NEVER overwrite outputJson/factorsJson
+          const issueInferences = await tx
+            .select({
+              id: aiInferences.id,
+              taskType: aiInferences.taskType,
+              createdAt: aiInferences.createdAt,
+            })
+            .from(aiInferences)
+            .where(eq(aiInferences.canonicalIssueId, issue.id));
+
+          const targetInf = selectOverrideTargetInference(
+            issueInferences.map((row) => ({
+              ...row,
+              createdAtIso: row.createdAt.toISOString(),
+            })),
+          );
+
+          if (targetInf) {
+            await tx
+              .update(aiInferences)
+              .set({
+                overrideByUserId: actor.id,
+                overrideNote,
+              })
+              .where(eq(aiInferences.id, targetInf.id));
+          }
+
+          const timelineEventId = crypto.randomUUID();
+          await tx.insert(issueTimelineEvents).values({
+            id: timelineEventId,
+            canonicalIssueId: issue.id,
+            eventType: 'ai_overridden',
+            visibility: 'public',
+            actorUserId: actor.id,
+            actorLabel: actor.displayName,
+            hideActorName: false,
+            summary: `Moderator overrode AI classification (${previousCategory}→${nextCategory}, S${previousSeverity}→S${nextSeverity}).`,
+            originalText: null,
+            normalizedTextEn: null,
+            language: 'en',
+            payloadJson: {
+              ...(targetInf ? { aiInferenceId: targetInf.id } : {}),
+              previousCategory,
+              nextCategory,
+              previousSeverity,
+              nextSeverity,
+            },
+            statusFrom: null,
+            statusTo: null,
+            statusNotes: overrideNote,
+            createdAt: now,
+          });
+
+          return {
+            ok: true as const,
+            data: OverrideIssueAiResponseSchema.parse({
+              issueId: issue.publicKey,
+              category: nextCategory,
+              severity: nextSeverity,
+              priorityIndex: metrics.priorityIndex,
+              corroborationScore: metrics.corroborationScore,
+              version: input.expectedVersion + 1,
+              aiInferenceId: targetInf?.id ?? null,
+              isHumanOverridden: Boolean(targetInf),
+              overrideNote,
+              timelineEventId,
+              updatedAtIso: now.toISOString(),
+            }),
+          };
+        });
+      } catch (error) {
+        if (error instanceof ModerationConflictError) {
+          return {
+            ok: false,
+            error: { code: 'CONFLICT', message: error.message },
+          };
+        }
+        throw error;
+      }
+    },
+
+    async recordClosingPhotoCheck(input) {
+      const db = getPgDb();
+      const now = new Date();
+      const cond = UUID_RE.test(input.issueId)
+        ? or(
+            eq(canonicalIssues.id, input.issueId),
+            eq(canonicalIssues.publicKey, input.issueId),
+          )
+        : eq(canonicalIssues.publicKey, input.issueId);
+
+      const [issue] = await db
+        .select({ id: canonicalIssues.id })
+        .from(canonicalIssues)
+        .where(cond)
+        .limit(1);
+
+      if (!issue) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+
+      const inferenceId = crypto.randomUUID();
+      await db.insert(aiInferences).values({
+        id: inferenceId,
+        reportId: null,
+        canonicalIssueId: issue.id,
+        taskType: 'closing_photo_check',
+        modelId: input.provenance.modelId,
+        promptVersion: input.provenance.promptVersion,
+        mode: input.provenance.mode,
+        confidence: input.assessment.confidence,
+        factorsJson: {
+          factors: input.assessment.factors,
+          flags: input.assessment.flags,
+          assessment: input.assessment.assessment,
+          rationale: input.assessment.rationale,
+          ...(input.photoSha256 ? { photoSha256: input.photoSha256 } : {}),
+        },
+        outputJson: { ...input.assessment },
+        overrideByUserId: null,
+        overrideNote: null,
+        createdAt: now,
+      });
+
+      return {
+        ok: true,
+        data: { inferenceId, createdAtIso: now.toISOString() },
+      };
+    },
+
+    async getIssueEvidencePhotoContext(input) {
+      const db = getPgDb();
+      const cond = UUID_RE.test(input.issueId)
+        ? or(
+            eq(canonicalIssues.id, input.issueId),
+            eq(canonicalIssues.publicKey, input.issueId),
+          )
+        : eq(canonicalIssues.publicKey, input.issueId);
+
+      const [issue] = await db
+        .select({
+          id: canonicalIssues.id,
+          publicKey: canonicalIssues.publicKey,
+          title: canonicalIssues.title,
+          summaryEn: canonicalIssues.summaryEn,
+          category: canonicalIssues.category,
+          areaLabel: canonicalIssues.areaLabel,
+        })
+        .from(canonicalIssues)
+        .where(cond)
+        .limit(1);
+
+      if (!issue) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+
+      const rows = await db
+        .select({ s3Key: evidenceItems.s3Key })
+        .from(evidenceItems)
+        .where(
+          and(
+            eq(evidenceItems.canonicalIssueId, issue.id),
+            isNotNull(evidenceItems.s3Key),
+          ),
+        );
+
+      return {
+        ok: true,
+        data: {
+          issueId: issue.id,
+          publicKey: issue.publicKey,
+          title: issue.title,
+          summaryEn: issue.summaryEn,
+          category: issue.category,
+          areaLabel: issue.areaLabel,
+          evidenceS3Keys: rows
+            .map((r) => r.s3Key)
+            .filter((k): k is string => Boolean(k)),
+        },
+      };
     },
   };
 }

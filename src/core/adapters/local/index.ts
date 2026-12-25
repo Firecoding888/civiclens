@@ -60,6 +60,27 @@ import {
   recomputeMetricsFromRows,
 } from '@/core/domain/metrics';
 import {
+  canTransitionWorkflowStatus,
+  DismissDuplicateResponseSchema,
+  MergeIssuesResponseSchema,
+  MODERATION_NOTE_MIN_LENGTH,
+  MODERATION_OVERRIDE_NOTE_MIN_LENGTH,
+  MODERATION_REASON_MIN_LENGTH,
+  ModeratorActionResponseSchema,
+  ModeratorQueueDTOSchema,
+  normalizeMergeSnapshot,
+  OverrideIssueAiResponseSchema,
+  selectOverrideTargetInference,
+  SplitIssueResponseSchema,
+  syncOpen311Status,
+  UnmergeIssuesResponseSchema,
+  type ModeratorAiProvenanceSummary,
+  type ModeratorDuplicatePair,
+  type ModeratorIssueItem,
+  type ModeratorMergeRecord,
+  type WorkflowStatus,
+} from '@/core/domain/moderation';
+import {
   mapWorkflowToSampleStatus,
   maskAuthorName,
   toPublicIssueDTO,
@@ -510,7 +531,10 @@ function buildPublicIssueFromSeed(
     });
 
   for (const inf of issueInferences) {
-    if (linkedInferenceIds.has(inf.id)) {
+    if (
+      linkedInferenceIds.has(inf.id) ||
+      inf.taskType === 'closing_photo_check'
+    ) {
       continue;
     }
     const isDuplicateMatch = inf.taskType === 'duplicate_match';
@@ -2474,19 +2498,1467 @@ export function createLocalReportRepository(): ReportRepository {
   };
 }
 
+function ensureLocalActorProfile(
+  store: DelhiNcrSeedBundle,
+  actor: {
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  },
+  nowIso: string,
+) {
+  const existing = store.userProfiles.find(
+    (u) => u.cognitoSub === actor.actorUserId || u.id === actor.actorUserId,
+  );
+  if (existing) {
+    return existing;
+  }
+  const newProfile = {
+    id: UUID_RE.test(actor.actorUserId)
+      ? actor.actorUserId
+      : crypto.randomUUID(),
+    cognitoSub: actor.actorUserId,
+    displayName: actor.actorDisplayName.trim() || 'Moderator',
+    email: `${actor.actorUserId}@cognito.civiclens.invalid`,
+    role: actor.actorRole,
+    hideNamePublicly: false,
+    isSeedPersona: false,
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+  };
+  store.userProfiles.push(newProfile);
+  return newProfile;
+}
+
+function toModeratorProvenanceSummary(
+  inf: DelhiNcrSeedBundle['aiInferences'][number] | null,
+): ModeratorAiProvenanceSummary | null {
+  if (!inf) return null;
+  const prov = toPublicAiProvenance({
+    taskType: inf.taskType,
+    modelId: inf.modelId,
+    promptVersion: inf.promptVersion,
+    mode: inf.mode,
+    confidence: inf.confidence,
+    factorsJson: inf.factorsJson,
+    overrideByUserId: inf.overrideByUserId,
+    overrideNote: inf.overrideNote,
+  });
+  return {
+    ...(prov.taskType ? { taskType: prov.taskType } : {}),
+    modelId: prov.modelId,
+    promptVersion: prov.promptVersion,
+    mode: prov.mode,
+    confidence: prov.confidence,
+    factors: prov.factors,
+    isHumanOverridden: prov.isHumanOverridden,
+    overrideNote: prov.overrideNote,
+  };
+}
+
+function buildLocalModeratorIssueItem(
+  store: DelhiNcrSeedBundle,
+  issue: SeedCanonicalIssue,
+  userById: Map<string, DelhiNcrSeedBundle['userProfiles'][number]>,
+  issueKeyById: Map<string, string>,
+): ModeratorIssueItem {
+  const evidenceItems = store.evidenceItems
+    .filter((ev) => ev.canonicalIssueId === issue.id)
+    .sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso))
+    .map((ev) => {
+      const author = ev.reporterId ? userById.get(ev.reporterId) : undefined;
+      return {
+        id: ev.publicKey,
+        mediaType: ev.mediaType,
+        language: ev.language,
+        originalText: ev.originalText,
+        normalizedTextEn: ev.normalizedTextEn,
+        publicAssetPath: sanitizePreviewAssetPath(ev.publicAssetPath),
+        hasPrivatePhoto: Boolean(ev.s3Key && !ev.publicAssetPath),
+        authorLabel: maskAuthorName({
+          displayName: author?.displayName ?? 'Verified Resident',
+          profileHideNamePublicly: author?.hideNamePublicly ?? false,
+          reportHideNamePublicly: ev.hideNamePublicly,
+          locale: 'en',
+        }),
+        createdAtIso: ev.createdAtIso,
+      };
+    });
+
+  const issueInferences = store.aiInferences.filter(
+    (inf) => inf.canonicalIssueId === issue.id,
+  );
+  const targetInference = selectOverrideTargetInference(issueInferences);
+
+  return {
+    id: issue.publicKey,
+    title: issue.title,
+    summaryEn: issue.summaryEn,
+    language: issue.language,
+    category: issue.category,
+    severity: issue.severity,
+    workflowStatus: issue.workflowStatus,
+    open311Status: issue.open311Status,
+    wardZone: issue.wardZone,
+    areaLabel: issue.areaLabel,
+    jurisdiction: issue.jurisdiction,
+    evidenceCount: issue.evidenceCount,
+    confirmCount: issue.confirmCount,
+    uniqueReporters: issue.uniqueReporters,
+    corroborationScore: issue.corroborationScore,
+    priorityIndex: issue.priorityIndex,
+    version: issue.version ?? 1,
+    resolutionNote: issue.resolutionNote,
+    mergedIntoIssueId: issue.mergedIntoIssueId
+      ? (issueKeyById.get(issue.mergedIntoIssueId) ?? null)
+      : null,
+    latestClassification: toModeratorProvenanceSummary(targetInference),
+    evidenceItems,
+    updatedAtIso: issue.updatedAtIso,
+  };
+}
+
 export function createLocalModerationRepository(): ModerationRepository {
   return {
     async listTriageQueue() {
+      const store = getLocalStore();
+      const userById = new Map(store.userProfiles.map((u) => [u.id, u]));
+      const issueById = new Map(store.canonicalIssues.map((i) => [i.id, i]));
+      const issueKeyById = new Map(
+        store.canonicalIssues.map((i) => [i.id, i.publicKey]),
+      );
+
+      const mapItem = (issue: SeedCanonicalIssue) =>
+        buildLocalModeratorIssueItem(store, issue, userById, issueKeyById);
+
+      const sortByPriorityDesc = (a: ModeratorIssueItem, b: ModeratorIssueItem) =>
+        b.priorityIndex - a.priorityIndex ||
+        b.updatedAtIso.localeCompare(a.updatedAtIso);
+
+      const needsVerification = store.canonicalIssues
+        .filter(
+          (i) =>
+            i.workflowStatus === 'reported' ||
+            i.workflowStatus === 'needs_review',
+        )
+        .map(mapItem)
+        .sort(sortByPriorityDesc);
+
+      const reopened = store.canonicalIssues
+        .filter((i) => i.workflowStatus === 'reopened')
+        .map(mapItem)
+        .sort(sortByPriorityDesc);
+
+      const highSeverity = store.canonicalIssues
+        .filter(
+          (i) =>
+            i.severity >= 4 &&
+            i.workflowStatus !== 'resolved' &&
+            i.workflowStatus !== 'rejected' &&
+            i.workflowStatus !== 'merged',
+        )
+        .map(mapItem)
+        .sort(sortByPriorityDesc);
+
+      const duplicateReview: ModeratorDuplicatePair[] = [];
+      for (const cand of store.duplicateCandidates) {
+        if (cand.moderatorDecision !== 'pending') continue;
+        const sourceIssue = cand.sourceIssueId
+          ? issueById.get(cand.sourceIssueId)
+          : undefined;
+        const candidateIssue = issueById.get(cand.candidateIssueId);
+        if (!sourceIssue || !candidateIssue) continue;
+        const summary =
+          typeof cand.rationaleJson?.summary === 'string'
+            ? cand.rationaleJson.summary.slice(0, 400)
+            : '';
+        duplicateReview.push({
+          id: cand.id,
+          sourceIssue: mapItem(sourceIssue),
+          candidateIssue: mapItem(candidateIssue),
+          geoDistanceMeters: cand.geoDistanceMeters,
+          vectorSimilarity: Math.min(1, Math.max(0, cand.vectorSimilarity)),
+          combinedScore: Math.min(1, Math.max(0, cand.combinedScore)),
+          categoryMatch: cand.categoryMatch,
+          confidenceTier: cand.confidenceTier,
+          summary,
+          residentDecision: cand.residentDecision,
+          moderatorDecision: cand.moderatorDecision,
+          createdAtIso: cand.createdAtIso,
+        });
+      }
+      duplicateReview.sort((a, b) =>
+        b.createdAtIso.localeCompare(a.createdAtIso),
+      );
+
+      const mergedHistory: ModeratorMergeRecord[] = [];
+      for (const merge of store.issueMerges) {
+        const source = issueById.get(merge.sourceIssueId);
+        const target = issueById.get(merge.targetIssueId);
+        if (!source || !target) continue;
+        const snapshot = normalizeMergeSnapshot(merge.snapshotJson);
+        const mergedBy = merge.mergedByUserId
+          ? userById.get(merge.mergedByUserId)
+          : undefined;
+        const reversedBy = merge.reversedByUserId
+          ? userById.get(merge.reversedByUserId)
+          : undefined;
+        mergedHistory.push({
+          id: merge.id,
+          sourceIssueId: source.publicKey,
+          sourceTitle: source.title,
+          targetIssueId: target.publicKey,
+          targetTitle: target.title,
+          targetVersion: target.version ?? 1,
+          reason: merge.reason,
+          mergedByLabel: mergedBy?.displayName ?? 'Moderator',
+          isReversed: merge.isReversed,
+          reversedByLabel: merge.isReversed
+            ? (reversedBy?.displayName ?? 'Moderator')
+            : null,
+          reversedAtIso: merge.reversedAtIso,
+          createdAtIso: merge.createdAtIso,
+          snapshotPreview: {
+            movedEvidenceCount: snapshot.movedEvidenceKeys.length,
+            movedEvidenceKeys: snapshot.movedEvidenceKeys,
+            previousSourceStatus: snapshot.previousSourceStatus,
+            confirmCountDelta: snapshot.confirmCountDelta,
+          },
+        });
+      }
+      mergedHistory.sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+
+      const dto = ModeratorQueueDTOSchema.parse({
+        kpis: {
+          needsVerification: needsVerification.length,
+          duplicateReview: duplicateReview.length,
+          reopened: reopened.length,
+          highSeverity: highSeverity.length,
+          mergedActive: mergedHistory.filter((m) => !m.isReversed).length,
+        },
+        needsVerification,
+        duplicateReview,
+        reopened,
+        highSeverity,
+        mergedHistory,
+        generatedAtIso: new Date().toISOString(),
+      });
+
+      return { ok: true, data: dto };
+    },
+
+    async mergeIssues(input) {
+      const reason = input.reason.trim();
+      if (reason.length < MODERATION_REASON_MIN_LENGTH) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Merge reason must be at least ${MODERATION_REASON_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+      if (input.sourceIssueId === input.targetIssueId) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Cannot merge an issue into itself.',
+          },
+        };
+      }
+
+      const store = getLocalStore();
+      const source = findSeedIssue(store, input.sourceIssueId);
+      const target = findSeedIssue(store, input.targetIssueId);
+      if (!source || !target) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+      if (source.id === target.id) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Cannot merge an issue into itself.',
+          },
+        };
+      }
+      if (source.workflowStatus === 'merged') {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Source issue is already merged.',
+          },
+        };
+      }
+      if (
+        target.workflowStatus === 'merged' ||
+        target.workflowStatus === 'rejected'
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Cannot merge into a merged or rejected target issue.',
+          },
+        };
+      }
+      if ((source.version ?? 1) !== input.sourceExpectedVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Source issue was updated concurrently. Refresh and try again.',
+          },
+        };
+      }
+      if ((target.version ?? 1) !== input.targetExpectedVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Target issue was updated concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const actor = ensureLocalActorProfile(store, input, nowIso);
+
+      const sourceEvidenceRows = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === source.id,
+      );
+      const movedEvidenceIds = sourceEvidenceRows.map((ev) => ev.id);
+      const movedEvidenceKeys = sourceEvidenceRows.map((ev) => ev.publicKey);
+      const sourceReportRows = store.reports.filter(
+        (rep) => rep.canonicalIssueId === source.id,
+      );
+      const movedReportIds = sourceReportRows.map((rep) => rep.id);
+
+      const targetEvidenceCountBefore = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === target.id,
+      ).length;
+
+      // Idempotent confirmation transfer
+      const targetConfirmerIds = new Set(
+        store.issueConfirmations
+          .filter((c) => c.canonicalIssueId === target.id)
+          .map((c) => c.userId),
+      );
+      const sourceConfirmations = store.issueConfirmations.filter(
+        (c) => c.canonicalIssueId === source.id,
+      );
+      const transferredConfirmUserIds: string[] = [];
+      for (const conf of sourceConfirmations) {
+        if (!targetConfirmerIds.has(conf.userId)) {
+          targetConfirmerIds.add(conf.userId);
+          transferredConfirmUserIds.push(conf.userId);
+          store.issueConfirmations.push({
+            id: crypto.randomUUID(),
+            userId: conf.userId,
+            canonicalIssueId: target.id,
+            createdAtIso: nowIso,
+          });
+        }
+      }
+      const confirmCountDelta = transferredConfirmUserIds.length;
+
+      // Matching duplicate candidate (by explicit id or pair)
+      const matchedCandidate = input.duplicateCandidateId
+        ? store.duplicateCandidates.find(
+            (c) => c.id === input.duplicateCandidateId,
+          )
+        : store.duplicateCandidates.find(
+            (c) =>
+              c.moderatorDecision === 'pending' &&
+              ((c.sourceIssueId === source.id &&
+                c.candidateIssueId === target.id) ||
+                (c.sourceIssueId === target.id &&
+                  c.candidateIssueId === source.id)),
+          );
+      const previousCandidateModeratorDecision =
+        matchedCandidate?.moderatorDecision ?? null;
+
+      const snapshotJson: Record<string, unknown> = {
+        sourcePublicKey: source.publicKey,
+        targetPublicKey: target.publicKey,
+        previousSourceStatus: source.workflowStatus,
+        movedEvidenceKeys,
+        targetEvidenceCountBefore,
+        movedEvidenceIds,
+        movedReportIds,
+        previousSourceOpen311Status: source.open311Status,
+        previousSourceResolutionNote: source.resolutionNote,
+        confirmCountDelta,
+        transferredConfirmUserIds,
+        duplicateCandidateId: matchedCandidate?.id ?? null,
+        previousCandidateModeratorDecision,
+        sourceSeverityBefore: source.severity,
+        sourceConfirmCountBefore: source.confirmCount,
+        targetConfirmCountBefore: target.confirmCount,
+      };
+
+      // Move evidence items & reports (zero deletion!)
+      for (const ev of sourceEvidenceRows) {
+        ev.canonicalIssueId = target.id;
+      }
+      for (const rep of sourceReportRows) {
+        rep.canonicalIssueId = target.id;
+      }
+
+      if (matchedCandidate) {
+        matchedCandidate.moderatorDecision = 'merged';
+        matchedCandidate.resolvedAtIso = nowIso;
+      }
+
+      const previousSourceStatus = source.workflowStatus;
+      source.workflowStatus = 'merged';
+      source.open311Status = 'closed';
+      source.mergedIntoIssueId = target.id;
+      source.resolutionNote = `Merged into canonical issue ${target.publicKey}; evidence preserved.`;
+      source.version = (source.version ?? 1) + 1;
+      source.updatedAtIso = nowIso;
+
+      target.version = (target.version ?? 1) + 1;
+      target.updatedAtIso = nowIso;
+
+      const sourceMetrics = recomputeMetricsFromRows({
+        severity: source.severity,
+        evidenceRows: [],
+        confirmCount: source.confirmCount,
+      });
+      source.evidenceCount = sourceMetrics.evidenceCount;
+      source.uniqueReporters = sourceMetrics.uniqueReporters;
+      source.corroborationScore = sourceMetrics.corroborationScore;
+      source.priorityIndex = sourceMetrics.priorityIndex;
+
+      const targetEvidenceAfter = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === target.id,
+      );
+      const targetMetrics = recomputeMetricsFromRows({
+        severity: target.severity,
+        evidenceRows: targetEvidenceAfter,
+        confirmCount: target.confirmCount + confirmCountDelta,
+      });
+      target.evidenceCount = targetMetrics.evidenceCount;
+      target.confirmCount = targetMetrics.confirmCount;
+      target.uniqueReporters = targetMetrics.uniqueReporters;
+      target.corroborationScore = targetMetrics.corroborationScore;
+      target.priorityIndex = targetMetrics.priorityIndex;
+
+      const mergeId = crypto.randomUUID();
+      store.issueMerges.push({
+        id: mergeId,
+        sourceIssueId: source.id,
+        targetIssueId: target.id,
+        mergedByUserId: actor.id,
+        reason,
+        snapshotJson,
+        isReversed: false,
+        reversedAtIso: null,
+        reversedByUserId: null,
+        createdAtIso: nowIso,
+      });
+
+      store.issueTimelineEvents.push(
+        {
+          id: crypto.randomUUID(),
+          canonicalIssueId: source.id,
+          eventType: 'issue_merged_out',
+          visibility: 'public',
+          actorUserId: actor.id,
+          actorLabel: actor.displayName,
+          hideActorName: false,
+          summary: `Merged into canonical issue ${target.publicKey} with all evidence preserved.`,
+          originalText: null,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: {
+            mergeId,
+            targetPublicKey: target.publicKey,
+            movedEvidenceCount: movedEvidenceIds.length,
+          },
+          statusFrom: previousSourceStatus,
+          statusTo: 'merged',
+          statusNotes: reason,
+          createdAtIso: nowIso,
+        },
+        {
+          id: crypto.randomUUID(),
+          canonicalIssueId: target.id,
+          eventType: 'issue_merged_in',
+          visibility: 'public',
+          actorUserId: actor.id,
+          actorLabel: actor.displayName,
+          hideActorName: false,
+          summary: `Received ${movedEvidenceIds.length} preserved evidence items merged from ${source.publicKey}.`,
+          originalText: null,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: {
+            mergeId,
+            sourcePublicKey: source.publicKey,
+            movedEvidenceCount: movedEvidenceIds.length,
+            confirmCountDelta,
+          },
+          statusFrom: target.workflowStatus,
+          statusTo: target.workflowStatus,
+          statusNotes: reason,
+          createdAtIso: nowIso,
+        },
+      );
+
+      saveLocalStore(store);
+
       return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 9,
-          message:
-            'Moderation triage queue ships in Phase 9 (Moderation & Accountability).',
+        ok: true,
+        data: MergeIssuesResponseSchema.parse({
+          mergeId,
+          sourceIssueId: source.publicKey,
+          targetIssueId: target.publicKey,
+          sourceVersion: source.version,
+          targetVersion: target.version,
+          movedEvidenceCount: movedEvidenceIds.length,
+          confirmCountDelta,
+          targetEvidenceCount: target.evidenceCount,
+          targetConfirmCount: target.confirmCount,
+          updatedAtIso: nowIso,
+        }),
+      };
+    },
+
+    async unmergeIssues(input) {
+      const reason = input.reason.trim();
+      if (reason.length < MODERATION_REASON_MIN_LENGTH) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Unmerge reason must be at least ${MODERATION_REASON_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+
+      const store = getLocalStore();
+      const merge = store.issueMerges.find((m) => m.id === input.mergeId);
+      if (!merge) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Merge record not found.' },
+        };
+      }
+      if (merge.isReversed) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'This merge has already been reversed.',
+          },
+        };
+      }
+
+      const source = store.canonicalIssues.find(
+        (i) => i.id === merge.sourceIssueId,
+      );
+      const target = store.canonicalIssues.find(
+        (i) => i.id === merge.targetIssueId,
+      );
+      if (!source || !target) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Merged issue not found.' },
+        };
+      }
+      if ((target.version ?? 1) !== input.expectedTargetVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Target issue was updated concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const actor = ensureLocalActorProfile(store, input, nowIso);
+      const snapshot = normalizeMergeSnapshot(merge.snapshotJson);
+
+      const movedEvidenceIdSet = new Set(snapshot.movedEvidenceIds);
+      const movedEvidenceKeySet = new Set(snapshot.movedEvidenceKeys);
+
+      const evidenceToRestore = store.evidenceItems.filter(
+        (ev) =>
+          ev.canonicalIssueId === target.id &&
+          (movedEvidenceIdSet.size > 0
+            ? movedEvidenceIdSet.has(ev.id)
+            : movedEvidenceKeySet.has(ev.publicKey)),
+      );
+
+      const restoredReportIdSet = new Set(snapshot.movedReportIds);
+      for (const ev of evidenceToRestore) {
+        ev.canonicalIssueId = source.id;
+        if (restoredReportIdSet.size === 0 && ev.reportId) {
+          restoredReportIdSet.add(ev.reportId);
+        }
+      }
+
+      if (restoredReportIdSet.size > 0) {
+        for (const rep of store.reports) {
+          if (
+            rep.canonicalIssueId === target.id &&
+            restoredReportIdSet.has(rep.id)
+          ) {
+            rep.canonicalIssueId = source.id;
+          }
+        }
+      }
+
+      if (snapshot.transferredConfirmUserIds.length > 0) {
+        const toRemove = new Set(snapshot.transferredConfirmUserIds);
+        store.issueConfirmations = store.issueConfirmations.filter(
+          (c) =>
+            !(c.canonicalIssueId === target.id && toRemove.has(c.userId)),
+        );
+      }
+
+      if (
+        snapshot.duplicateCandidateId &&
+        snapshot.previousCandidateModeratorDecision
+      ) {
+        const cand = store.duplicateCandidates.find(
+          (c) => c.id === snapshot.duplicateCandidateId,
+        );
+        if (cand) {
+          cand.moderatorDecision = snapshot.previousCandidateModeratorDecision;
+          cand.resolvedAtIso =
+            snapshot.previousCandidateModeratorDecision === 'pending'
+              ? null
+              : cand.resolvedAtIso;
+        }
+      }
+
+      source.workflowStatus = snapshot.previousSourceStatus;
+      source.open311Status = snapshot.previousSourceOpen311Status;
+      source.mergedIntoIssueId = null;
+      source.resolutionNote = snapshot.previousSourceResolutionNote;
+      source.version = (source.version ?? 1) + 1;
+      source.updatedAtIso = nowIso;
+
+      target.version = (target.version ?? 1) + 1;
+      target.updatedAtIso = nowIso;
+
+      const sourceEvidenceAfter = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === source.id,
+      );
+      const sourceMetrics = recomputeMetricsFromRows({
+        severity: source.severity,
+        evidenceRows: sourceEvidenceAfter,
+        confirmCount: source.confirmCount,
+      });
+      source.evidenceCount = sourceMetrics.evidenceCount;
+      source.uniqueReporters = sourceMetrics.uniqueReporters;
+      source.corroborationScore = sourceMetrics.corroborationScore;
+      source.priorityIndex = sourceMetrics.priorityIndex;
+
+      const targetEvidenceAfter = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === target.id,
+      );
+      const nextTargetConfirmCount = Math.max(
+        0,
+        target.confirmCount - snapshot.confirmCountDelta,
+      );
+      const targetMetrics = recomputeMetricsFromRows({
+        severity: target.severity,
+        evidenceRows: targetEvidenceAfter,
+        confirmCount: nextTargetConfirmCount,
+      });
+      target.evidenceCount = targetMetrics.evidenceCount;
+      target.confirmCount = targetMetrics.confirmCount;
+      target.uniqueReporters = targetMetrics.uniqueReporters;
+      target.corroborationScore = targetMetrics.corroborationScore;
+      target.priorityIndex = targetMetrics.priorityIndex;
+
+      merge.isReversed = true;
+      merge.reversedAtIso = nowIso;
+      merge.reversedByUserId = actor.id;
+
+      store.issueTimelineEvents.push(
+        {
+          id: crypto.randomUUID(),
+          canonicalIssueId: source.id,
+          eventType: 'issue_unmerged_restored',
+          visibility: 'public',
+          actorUserId: actor.id,
+          actorLabel: actor.displayName,
+          hideActorName: false,
+          summary: `Unmerged from ${target.publicKey}; ${evidenceToRestore.length} evidence items restored without deletion.`,
+          originalText: null,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: {
+            mergeId: merge.id,
+            targetPublicKey: target.publicKey,
+            restoredEvidenceCount: evidenceToRestore.length,
+          },
+          statusFrom: 'merged',
+          statusTo: source.workflowStatus,
+          statusNotes: reason,
+          createdAtIso: nowIso,
+        },
+        {
+          id: crypto.randomUUID(),
+          canonicalIssueId: target.id,
+          eventType: 'issue_unmerged_detached',
+          visibility: 'public',
+          actorUserId: actor.id,
+          actorLabel: actor.displayName,
+          hideActorName: false,
+          summary: `Detached ${evidenceToRestore.length} evidence items back to restored issue ${source.publicKey}.`,
+          originalText: null,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: {
+            mergeId: merge.id,
+            sourcePublicKey: source.publicKey,
+            restoredEvidenceCount: evidenceToRestore.length,
+            confirmCountDelta: snapshot.confirmCountDelta,
+          },
+          statusFrom: target.workflowStatus,
+          statusTo: target.workflowStatus,
+          statusNotes: reason,
+          createdAtIso: nowIso,
+        },
+      );
+
+      saveLocalStore(store);
+
+      return {
+        ok: true,
+        data: UnmergeIssuesResponseSchema.parse({
+          mergeId: merge.id,
+          sourceIssueId: source.publicKey,
+          targetIssueId: target.publicKey,
+          sourceVersion: source.version,
+          targetVersion: target.version,
+          restoredEvidenceCount: evidenceToRestore.length,
+          sourceWorkflowStatus: source.workflowStatus,
+          sourceOpen311Status: source.open311Status,
+          sourceEvidenceCount: source.evidenceCount,
+          targetEvidenceCount: target.evidenceCount,
+          targetConfirmCount: target.confirmCount,
+          isReversed: true,
+          reversedAtIso: nowIso,
+        }),
+      };
+    },
+
+    async splitIssue(input) {
+      const reason = input.reason.trim();
+      const newTitle = input.newTitle.trim();
+      if (
+        input.evidenceItemIds.length === 0 ||
+        reason.length < MODERATION_REASON_MIN_LENGTH ||
+        newTitle.length < MODERATION_NOTE_MIN_LENGTH
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Provide at least 1 evidence item, title, and reason.',
+          },
+        };
+      }
+
+      const store = getLocalStore();
+      const source = findSeedIssue(store, input.issueId);
+      if (!source) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+      if (source.workflowStatus === 'merged') {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Merged issues cannot be split. Unmerge first.',
+          },
+        };
+      }
+      if ((source.version ?? 1) !== input.expectedVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Issue was updated concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const sourceEvidence = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === source.id,
+      );
+      const requestedSet = new Set(input.evidenceItemIds);
+      const selectedEvidence = sourceEvidence.filter(
+        (ev) => requestedSet.has(ev.id) || requestedSet.has(ev.publicKey),
+      );
+      if (selectedEvidence.length !== input.evidenceItemIds.length) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message:
+              'One or more selected evidence items do not belong to this issue.',
+          },
+        };
+      }
+      if (sourceEvidence.length - selectedEvidence.length < 1) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message:
+              'Cannot remove all evidence from an issue. Keep at least 1 item on the original issue.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const actor = ensureLocalActorProfile(store, input, nowIso);
+      const newIssueUuid = crypto.randomUUID();
+      const newPublicKey = `cl-split-${newIssueUuid.slice(0, 8)}`;
+
+      const firstSelected = selectedEvidence[0];
+      const preservedEmbedding =
+        firstSelected &&
+        firstSelected.embedding &&
+        isValidEmbeddingVector(firstSelected.embedding)
+          ? [...firstSelected.embedding]
+          : [...source.embedding];
+      const preservedEmbeddingModel =
+        firstSelected &&
+        firstSelected.embedding &&
+        isValidEmbeddingVector(firstSelected.embedding)
+          ? firstSelected.embeddingModel
+          : source.embeddingModel;
+
+      const newMetrics = recomputeMetricsFromRows({
+        severity: source.severity,
+        evidenceRows: selectedEvidence,
+        confirmCount: 0,
+      });
+
+      const newIssue: SeedCanonicalIssue = {
+        id: newIssueUuid,
+        publicKey: newPublicKey,
+        title: newTitle,
+        summaryEn: firstSelected?.normalizedTextEn || source.summaryEn,
+        language: firstSelected?.language ?? source.language,
+        category: source.category,
+        open311Status: 'open',
+        workflowStatus: 'reported',
+        severity: source.severity,
+        wardZone: source.wardZone,
+        areaLabel: source.areaLabel,
+        jurisdiction: source.jurisdiction,
+        lat: source.lat,
+        lng: source.lng,
+        embedding: preservedEmbedding,
+        embeddingModel: preservedEmbeddingModel,
+        evidenceCount: newMetrics.evidenceCount,
+        confirmCount: 0,
+        uniqueReporters: newMetrics.uniqueReporters,
+        corroborationScore: newMetrics.corroborationScore,
+        priorityIndex: newMetrics.priorityIndex,
+        isCanonicalHighlight: false,
+        mergedIntoIssueId: null,
+        resolutionNote: null,
+        version: 1,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+      };
+      store.canonicalIssues.push(newIssue);
+
+      const movedReportIds = new Set<string>();
+      for (const ev of selectedEvidence) {
+        ev.canonicalIssueId = newIssueUuid;
+        if (ev.reportId) {
+          movedReportIds.add(ev.reportId);
+        }
+      }
+      for (const rep of store.reports) {
+        if (
+          rep.canonicalIssueId === source.id &&
+          movedReportIds.has(rep.id)
+        ) {
+          rep.canonicalIssueId = newIssueUuid;
+        }
+      }
+
+      const remainingEvidence = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === source.id,
+      );
+      const sourceMetrics = recomputeMetricsFromRows({
+        severity: source.severity,
+        evidenceRows: remainingEvidence,
+        confirmCount: source.confirmCount,
+      });
+      source.evidenceCount = sourceMetrics.evidenceCount;
+      source.uniqueReporters = sourceMetrics.uniqueReporters;
+      source.corroborationScore = sourceMetrics.corroborationScore;
+      source.priorityIndex = sourceMetrics.priorityIndex;
+      source.version = (source.version ?? 1) + 1;
+      source.updatedAtIso = nowIso;
+
+      store.issueTimelineEvents.push(
+        {
+          id: crypto.randomUUID(),
+          canonicalIssueId: source.id,
+          eventType: 'evidence_split_out',
+          visibility: 'public',
+          actorUserId: actor.id,
+          actorLabel: actor.displayName,
+          hideActorName: false,
+          summary: `Split ${selectedEvidence.length} evidence items into new canonical issue ${newPublicKey}.`,
+          originalText: null,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: {
+            newIssuePublicKey: newPublicKey,
+            movedEvidenceCount: selectedEvidence.length,
+          },
+          statusFrom: source.workflowStatus,
+          statusTo: source.workflowStatus,
+          statusNotes: reason,
+          createdAtIso: nowIso,
+        },
+        {
+          id: crypto.randomUUID(),
+          canonicalIssueId: newIssueUuid,
+          eventType: 'report_split_created',
+          visibility: 'public',
+          actorUserId: actor.id,
+          actorLabel: actor.displayName,
+          hideActorName: false,
+          summary: `Created as a separate canonical issue split from ${source.publicKey}.`,
+          originalText: null,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: {
+            sourcePublicKey: source.publicKey,
+            movedEvidenceCount: selectedEvidence.length,
+          },
+          statusFrom: null,
+          statusTo: 'reported',
+          statusNotes: reason,
+          createdAtIso: nowIso,
+        },
+      );
+
+      saveLocalStore(store);
+
+      return {
+        ok: true,
+        data: SplitIssueResponseSchema.parse({
+          originalIssueId: source.publicKey,
+          newIssueId: newPublicKey,
+          originalVersion: source.version,
+          newVersion: newIssue.version,
+          movedEvidenceCount: selectedEvidence.length,
+          originalEvidenceCount: source.evidenceCount,
+          newEvidenceCount: newIssue.evidenceCount,
+          updatedAtIso: nowIso,
+        }),
+      };
+    },
+
+    async dismissDuplicateCandidate(input) {
+      const store = getLocalStore();
+      const cand = store.duplicateCandidates.find(
+        (c) => c.id === input.candidateId,
+      );
+      if (!cand) {
+        return {
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Duplicate candidate not found.',
+          },
+        };
+      }
+      if (cand.moderatorDecision !== 'pending') {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Duplicate candidate has already been decided.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      cand.moderatorDecision = 'dismissed';
+      cand.resolvedAtIso = nowIso;
+      if (input.reason && input.reason.trim().length > 0) {
+        cand.rationaleJson = {
+          ...cand.rationaleJson,
+          dismissReason: input.reason.trim().slice(0, 500),
+        };
+      }
+      saveLocalStore(store);
+
+      return {
+        ok: true,
+        data: DismissDuplicateResponseSchema.parse({
+          candidateId: cand.id,
+          moderatorDecision: 'dismissed',
+          resolvedAtIso: nowIso,
+        }),
+      };
+    },
+
+    async performIssueAction(input) {
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, input.issueId);
+      if (!issue) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+      if (issue.workflowStatus === 'merged') {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Cannot modify a merged issue. Unmerge it first.',
+          },
+        };
+      }
+      if ((issue.version ?? 1) !== input.expectedVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Issue was updated concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const trimmedNote = input.note?.trim() ?? '';
+      if (
+        input.action === 'reject' &&
+        trimmedNote.length < MODERATION_REASON_MIN_LENGTH
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Rejection reason must be at least ${MODERATION_REASON_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+      if (input.action === 'transition') {
+        if (!input.nextStatus) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'nextStatus is required for stage transitions.',
+            },
+          };
+        }
+        if (trimmedNote.length < MODERATION_NOTE_MIN_LENGTH) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: `Status note must be at least ${MODERATION_NOTE_MIN_LENGTH} characters.`,
+            },
+          };
+        }
+        if (
+          !canTransitionWorkflowStatus(issue.workflowStatus, input.nextStatus)
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'CONFLICT',
+              message: `Cannot transition from ${issue.workflowStatus} to ${input.nextStatus}.`,
+            },
+          };
+        }
+      }
+
+      // W-02: Validate closingPhotoInferenceId belongs to this issue with taskType='closing_photo_check'
+      let verifiedInferenceId: string | null = null;
+      if (input.closingPhotoInferenceId) {
+        const inf = store.aiInferences.find(
+          (row) => row.id === input.closingPhotoInferenceId,
+        );
+        if (
+          !inf ||
+          inf.canonicalIssueId !== issue.id ||
+          inf.taskType !== 'closing_photo_check'
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                'Invalid closingPhotoInferenceId for this canonical issue.',
+            },
+          };
+        }
+        verifiedInferenceId = inf.id;
+      }
+
+      const nowIso = new Date().toISOString();
+      const actor = ensureLocalActorProfile(store, input, nowIso);
+      const statusFrom = issue.workflowStatus;
+
+      let attachedEvidenceId: string | null = null;
+      let rawEvidenceUuid: string | null = null;
+      if (input.closingPhotoKey) {
+        if (!validateScopedStorageKey(input.closingPhotoKey, 'photo')) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid scoped closing photo storage key.',
+            },
+          };
+        }
+        rawEvidenceUuid = crypto.randomUUID();
+        attachedEvidenceId = `ev-close-${rawEvidenceUuid.slice(0, 8)}`;
+        store.evidenceItems.push({
+          id: rawEvidenceUuid,
+          publicKey: attachedEvidenceId,
+          reportId: `close-${rawEvidenceUuid.slice(0, 8)}`,
+          canonicalIssueId: issue.id,
+          reporterId: actor.id,
+          mediaType: 'photo',
+          language: 'en',
+          originalText: trimmedNote || 'Resolution proof photo attached.',
+          normalizedTextEn: trimmedNote || 'Resolution proof photo attached.',
+          s3Key: input.closingPhotoKey,
+          publicAssetPath: null,
+          transcriptText: null,
+          embedding: [],
+          embeddingModel: 'embedding-unavailable',
+          hideNamePublicly: false,
+          isOriginalEvidence: false,
+          createdAtIso: nowIso,
+        });
+      }
+
+      let nextStatus: WorkflowStatus = issue.workflowStatus;
+      let eventType = 'status_changed';
+      let summary = '';
+
+      if (input.action === 'verify') {
+        eventType = 'report_verified';
+        summary =
+          'Moderator verified the report and evidence on the public timeline.';
+        if (issue.workflowStatus === 'reported') {
+          nextStatus = 'needs_review';
+        }
+      } else if (input.action === 'reject') {
+        nextStatus = 'rejected';
+        eventType = 'issue_rejected';
+        issue.resolutionNote = trimmedNote;
+        summary = 'Moderator rejected this issue; evidence record preserved.';
+      } else if (input.nextStatus) {
+        nextStatus = input.nextStatus;
+        eventType =
+          nextStatus === 'resolved' ? 'issue_resolved' : 'status_changed';
+        // W-03: resolutionNote only set on resolved, cleared on reopened, unchanged otherwise
+        if (nextStatus === 'resolved') {
+          issue.resolutionNote = trimmedNote;
+          summary = 'Issue marked resolved with moderator verification note.';
+        } else if (nextStatus === 'reopened') {
+          issue.resolutionNote = null;
+          summary = 'Issue reopened by moderator for follow-up review.';
+        } else {
+          summary = `Workflow status updated from ${statusFrom} to ${nextStatus}.`;
+        }
+      }
+
+      issue.workflowStatus = nextStatus;
+      issue.open311Status = syncOpen311Status(nextStatus);
+      issue.version = (issue.version ?? 1) + 1;
+      issue.updatedAtIso = nowIso;
+
+      if (rawEvidenceUuid) {
+        const evidenceRows = store.evidenceItems.filter(
+          (ev) => ev.canonicalIssueId === issue.id,
+        );
+        const metrics = recomputeMetricsFromRows({
+          severity: issue.severity,
+          evidenceRows,
+          confirmCount: issue.confirmCount,
+        });
+        issue.evidenceCount = metrics.evidenceCount;
+        issue.uniqueReporters = metrics.uniqueReporters;
+        issue.corroborationScore = metrics.corroborationScore;
+        issue.priorityIndex = metrics.priorityIndex;
+      }
+
+      const payloadJson: Record<string, unknown> = {};
+      if (rawEvidenceUuid) {
+        payloadJson.evidenceItemId = rawEvidenceUuid;
+      }
+      if (verifiedInferenceId) {
+        payloadJson.aiInferenceId = verifiedInferenceId;
+      }
+
+      const timelineEventId = crypto.randomUUID();
+      store.issueTimelineEvents.push({
+        id: timelineEventId,
+        canonicalIssueId: issue.id,
+        eventType,
+        visibility: 'public',
+        actorUserId: actor.id,
+        actorLabel: actor.displayName,
+        hideActorName: false,
+        summary,
+        originalText: null,
+        normalizedTextEn: null,
+        language: 'en',
+        payloadJson,
+        statusFrom,
+        statusTo: nextStatus,
+        statusNotes: trimmedNote || null,
+        createdAtIso: nowIso,
+      });
+
+      saveLocalStore(store);
+
+      return {
+        ok: true,
+        data: ModeratorActionResponseSchema.parse({
+          issueId: issue.publicKey,
+          action: input.action,
+          workflowStatus: issue.workflowStatus,
+          open311Status: issue.open311Status,
+          version: issue.version,
+          evidenceCount: issue.evidenceCount,
+          resolutionNote: issue.resolutionNote,
+          attachedEvidenceId,
+          timelineEventId,
+          updatedAtIso: nowIso,
+        }),
+      };
+    },
+
+    async overrideIssueAi(input) {
+      const overrideNote = input.overrideNote.trim();
+      if (overrideNote.length < MODERATION_OVERRIDE_NOTE_MIN_LENGTH) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Override note must be at least ${MODERATION_OVERRIDE_NOTE_MIN_LENGTH} characters.`,
+          },
+        };
+      }
+      if (input.category === undefined && input.severity === undefined) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Provide at least one of category or severity to override.',
+          },
+        };
+      }
+
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, input.issueId);
+      if (!issue) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+      if (issue.workflowStatus === 'merged') {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Cannot override AI on a merged issue.',
+          },
+        };
+      }
+      if ((issue.version ?? 1) !== input.expectedVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Issue was updated concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const actor = ensureLocalActorProfile(store, input, nowIso);
+      const previousCategory = issue.category;
+      const previousSeverity = issue.severity;
+
+      if (input.category !== undefined) {
+        issue.category = input.category;
+      }
+      if (input.severity !== undefined) {
+        issue.severity = input.severity;
+      }
+
+      const evidenceRows = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === issue.id,
+      );
+      const metrics = recomputeMetricsFromRows({
+        severity: issue.severity,
+        evidenceRows,
+        confirmCount: issue.confirmCount,
+      });
+      issue.evidenceCount = metrics.evidenceCount;
+      issue.uniqueReporters = metrics.uniqueReporters;
+      issue.corroborationScore = metrics.corroborationScore;
+      issue.priorityIndex = metrics.priorityIndex;
+      issue.version = (issue.version ?? 1) + 1;
+      issue.updatedAtIso = nowIso;
+
+      // D-08: ONLY update overrideByUserId and overrideNote on classify_issue / report_intake_extract
+      // NEVER overwrite outputJson or factorsJson!
+      const issueInferences = store.aiInferences.filter(
+        (inf) => inf.canonicalIssueId === issue.id,
+      );
+      const targetInference = selectOverrideTargetInference(issueInferences);
+      if (targetInference) {
+        targetInference.overrideByUserId = actor.id;
+        targetInference.overrideNote = overrideNote;
+      }
+
+      const timelineEventId = crypto.randomUUID();
+      store.issueTimelineEvents.push({
+        id: timelineEventId,
+        canonicalIssueId: issue.id,
+        eventType: 'ai_overridden',
+        visibility: 'public',
+        actorUserId: actor.id,
+        actorLabel: actor.displayName,
+        hideActorName: false,
+        summary: `Moderator overrode AI classification (${previousCategory}→${issue.category}, S${previousSeverity}→S${issue.severity}).`,
+        originalText: null,
+        normalizedTextEn: null,
+        language: 'en',
+        payloadJson: {
+          ...(targetInference ? { aiInferenceId: targetInference.id } : {}),
+          previousCategory,
+          nextCategory: issue.category,
+          previousSeverity,
+          nextSeverity: issue.severity,
+        },
+        statusFrom: null,
+        statusTo: null,
+        statusNotes: overrideNote,
+        createdAtIso: nowIso,
+      });
+
+      saveLocalStore(store);
+
+      return {
+        ok: true,
+        data: OverrideIssueAiResponseSchema.parse({
+          issueId: issue.publicKey,
+          category: issue.category,
+          severity: issue.severity,
+          priorityIndex: issue.priorityIndex,
+          corroborationScore: issue.corroborationScore,
+          version: issue.version,
+          aiInferenceId: targetInference?.id ?? null,
+          isHumanOverridden: Boolean(targetInference),
+          overrideNote,
+          timelineEventId,
+          updatedAtIso: nowIso,
+        }),
+      };
+    },
+
+    async recordClosingPhotoCheck(input) {
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, input.issueId);
+      if (!issue) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+
+      const inferenceId = crypto.randomUUID();
+      const createdAtIso = new Date().toISOString();
+      store.aiInferences.push({
+        id: inferenceId,
+        reportId: null,
+        canonicalIssueId: issue.id,
+        taskType: 'closing_photo_check',
+        modelId: input.provenance.modelId,
+        promptVersion: input.provenance.promptVersion,
+        mode: input.provenance.mode,
+        confidence: input.assessment.confidence,
+        factorsJson: {
+          factors: input.assessment.factors,
+          flags: input.assessment.flags,
+          assessment: input.assessment.assessment,
+          rationale: input.assessment.rationale,
+          ...(input.photoSha256 ? { photoSha256: input.photoSha256 } : {}),
+        },
+        outputJson: { ...input.assessment },
+        overrideByUserId: null,
+        overrideNote: null,
+        createdAtIso,
+      });
+      saveLocalStore(store);
+
+      return { ok: true, data: { inferenceId, createdAtIso } };
+    },
+
+    async getIssueEvidencePhotoContext(input) {
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, input.issueId);
+      if (!issue) {
+        return {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'Issue not found.' },
+        };
+      }
+      const evidenceS3Keys = store.evidenceItems
+        .filter((ev) => ev.canonicalIssueId === issue.id && Boolean(ev.s3Key))
+        .map((ev) => ev.s3Key as string);
+
+      return {
+        ok: true,
+        data: {
+          issueId: issue.id,
+          publicKey: issue.publicKey,
+          title: issue.title,
+          summaryEn: issue.summaryEn,
+          category: issue.category,
+          areaLabel: issue.areaLabel,
+          evidenceS3Keys,
         },
       };
     },
+
     async transitionIssueStatus() {
       return {
         ok: false,
@@ -2494,7 +3966,7 @@ export function createLocalModerationRepository(): ModerationRepository {
           code: 'NOT_IMPLEMENTED',
           ownerPhase: 9,
           message:
-            'Moderator status transitions ship in Phase 9 (Moderation & Accountability).',
+            'Use performIssueAction for role-gated moderator status transitions.',
         },
       };
     },

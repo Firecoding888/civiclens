@@ -11,6 +11,7 @@ import { createLocalAiPipelinePort } from '@/core/adapters/local/ai-pipeline';
 import { createLocalStoragePort } from '@/core/adapters/local/upload-store';
 import {
   createPostgresIssueRepository,
+  createPostgresModerationRepository,
   createPostgresProfileOps,
   createPostgresReportRepository,
 } from '@/core/adapters/postgres';
@@ -90,11 +91,16 @@ export function getPorts(): CivicPorts {
       ? createPostgresReportRepository()
       : createLocalReportRepository();
 
+  const moderation =
+    modes.dataSource === 'aws'
+      ? createPostgresModerationRepository()
+      : createLocalModerationRepository();
+
   cachedPorts = {
     modes,
     issues,
     reports,
-    moderation: createLocalModerationRepository(),
+    moderation,
     ai,
     storage,
     auth,
