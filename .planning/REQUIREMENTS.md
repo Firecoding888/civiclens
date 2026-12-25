@@ -16,7 +16,7 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 - [ ] **POL-TOK-01**: Shared style constants (`src/lib/civic-styles.ts` or equivalent) centralize semantic status badge styles, role badge styles, severity badge styles, and Recharts chart palette tokens backed by `globals.css` OKLCH CSS variables; raw hex literals in `SignInClient`, `UserSessionPill`, `StepAiReview`, and `AnalystDrawer` are replaced without changing the CivicLens palette.
 - [ ] **POL-TOK-02**: Unused `dark:` Tailwind utility classes are removed from light-only primitives (`src/components/ui/{badge,button,dropdown-menu,input,select,textarea}.tsx`), and duplicated `STATUS_BADGE_STYLES` maps across feature components reuse the shared token module.
-- [ ] **POL-TOK-03**: `src/components/ui/card.tsx` aligns with CivicLens's crisp hairline border (`border-border`), ambient elevation (`shadow-[var(--shadow-card)]`), `overflow-clip` (preserving focus rings & sticky descendants), and clean default padding; `src/components/ui/badge.tsx` supports unclipped `14px` / `leading-[1.5]` pills cleanly with Devanagari matra safety.
+- [ ] **POL-TOK-03**: `src/components/ui/card.tsx` aligns with CivicLens's crisp hairline border (`border-border`), ambient elevation (`shadow-[var(--shadow-card)]`), and clean default padding while **removing `overflow-hidden` and NOT applying `overflow-clip` indiscriminately**—keeping the main card unclipped so focus rings, popovers, dropdowns, and sticky descendants are never cut off (clipping applies only to specific media wrappers that need rounded corners). `src/components/ui/badge.tsx` supports unclipped `14px` / `leading-[1.5]` pills cleanly with Devanagari matra safety.
 - [ ] **POL-A11Y-01**: Public and authenticated shells (`PublicHeader`, `DashboardShell`, layouts) include a keyboard-visible skip-to-content link targeting `#main-content`, and `PublicHeader` indicates the active route visually and via `aria-current="page"`.
 
 ### Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) (Phase 12)
@@ -40,10 +40,11 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 ### Single-RAF Motion, A11y Sweep & Final Verification (Phase 15)
 
-- [ ] **POL-MOT-01**: `gsap.registerPlugin(ScrollTrigger)` is centralized cleanly (eliminating redundant registrations across landing components) while keeping `SmoothScrollProvider`'s single `gsap.ticker` RAF loop (`autoRaf: false`, `lagSmoothing(0)`, `respectReducedMotion: true`) strictly unchanged; zero new animation libraries or competing RAF loops are introduced.
-- [ ] **POL-MOT-02**: `HeroConvergencePreview`'s infinite pulse stops/pauses when off-screen (or converts to reduced-motion-safe compositor CSS), `.civic-card` hover lift applies subtly only to interactive cards under `@media (hover: hover) and (prefers-reduced-motion: no-preference)`, and restrained fade+`y` entrance transitions extend cohesively to `/sign-in`, `/report`, `/issues/[id]`, `/moderator`, and `/map` preview swaps.
+- [ ] **POL-MOT-01**: `gsap.registerPlugin(ScrollTrigger)` is centralized cleanly (eliminating redundant registrations across landing components) while keeping `SmoothScrollProvider`'s single `gsap.ticker` RAF loop (`autoRaf: false`, `lagSmoothing(0)`, `respectReducedMotion: true`) strictly unchanged; zero new animation libraries, competing RAF loops, or continuous off-screen animations are introduced.
+- [ ] **POL-MOT-02**: Simple transitions prefer CSS (animating `transform`/`opacity` where possible), GSAP is used selectively, `HeroConvergencePreview`'s infinite pulse stops/pauses when off-screen (or converts to reduced-motion-safe compositor CSS), `.civic-card` hover lift applies subtly only to interactive cards under `@media (hover: hover) and (prefers-reduced-motion: no-preference)`, and restrained fade+`y` entrance transitions extend cohesively to `/sign-in`, `/report`, `/issues/[id]`, `/moderator`, and `/map` preview swaps.
 - [ ] **POL-VER-01**: Full EN and HI responsive/accessibility audit confirms zero horizontal overflow, unclipped Devanagari matras, Western numerals (`0–9`), keyboard focus rings, skip links, `aria-current`, accessible touch heights, and intact `data-lenis-prevent` native scrolling across `320px–1440px`.
-- [ ] **POL-VER-02**: Repository passes `npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, full `npm test`, and `npm run build` with zero regressions, plus live browser visual spot-checks documented honestly against environment availability.
+- [ ] **POL-VER-02**: Repository passes `npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, full `npm test`, and `npm run build` with zero regressions.
+- [ ] **POL-VER-03**: Actual **Chromium-based visual verification** covers all **six major experiences** (`/`, `/dashboard`, `/map`, `/report`, `/issues/[id]`, `/moderator`), in both `EN` and `HI`, across viewports from `320px` to `1440px`, capturing screenshots and verifying focus states, dialogs, dropdowns, nested scrolling, and `prefers-reduced-motion`. **If Chromium is unavailable in the environment, report this check explicitly as `human_needed` rather than claiming visual verification passed.**
 
 ---
 
@@ -82,10 +83,11 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 | POL-MOT-02 | Phase 15 | Pending |
 | POL-VER-01 | Phase 15 | Pending |
 | POL-VER-02 | Phase 15 | Pending |
+| POL-VER-03 | Phase 15 | Pending |
 
 **v1.1 Coverage:**
-- v1.1 requirements: 18 total
-- Mapped to phases: 18
+- v1.1 requirements: 19 total
+- Mapped to phases: 19
 - Unmapped: 0 ✓
 
 ---

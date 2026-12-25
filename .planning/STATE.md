@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: CivicLens Premium UI/UX Polish
 status: planning
-stopped_at: Milestone v1.1 registered; roadmap (Phases 11–15) awaiting user review & approval
-last_updated: "2026-12-25T15:00:00.000Z"
-last_activity: 2026-12-25 -- Registered Milestone v1.1 (CivicLens Premium UI/UX Polish) with Phases 11–15
+stopped_at: Milestone v1.1 refinements incorporated; Phase 11 plan ready for review (no app files modified)
+last_updated: "2026-12-25T15:35:00.000Z"
+last_activity: 2026-12-25 -- Updated v1.1 docs with 3 refinements and drafted Phase 11 plan
 progress:
   total_phases: 5
   completed_phases: 0
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-25)
 
 **Core value:** Multiple resident reports converge into one verified, trackable canonical civic issue with a transparent Evidence-to-Accountability timeline—never lost as isolated duplicates.
-**Current focus:** Milestone v1.1 — CivicLens Premium UI/UX Polish (awaiting roadmap approval before Phase 11)
+**Current focus:** Milestone v1.1 — Phase 11 plan ready for review (no application files modified)
 
 ## Current Position
 
-Phase: Not started (awaiting roadmap approval for Phases 11–15)
-Plan: —
-Status: Roadmap ready for review (no application files modified)
-Last activity: 2026-12-25 -- Registered Milestone v1.1 (CivicLens Premium UI/UX Polish)
+Phase: 11 (Tokens, Primitives & Shell Hygiene) — PLANNED (awaiting approval)
+Plan: 1 of 1 drafted (`11-PLAN.md`)
+Status: Roadmap approved in principle; revised Phase 11 plan ready for review
+Last activity: 2026-12-25 -- Updated v1.1 docs with 3 refinements and drafted Phase 11 plan
 
 Progress: [░░░░░░░░░░] 0% (v1.1 Phases 11–15; v1.0 Phases 1–10 100% complete)
 
@@ -68,6 +68,9 @@ Recent decisions affecting upcoming work:
 - [Init]: 10-phase roadmap in `mvp` mode (`granularity: fine`) aligned to user's build order; 47/47 v1 requirements mapped.
 - [v1.1]: Typography locked to `01-UI-SPEC.md` (`14/16/24/36px`, weights `400/600`) app-wide with **one documented exception**: landing page (`/`) desktop hero `<h1>` may use `40–44px` on `lg+` screens only (responsive mobile, zero EN/HI overflow).
 - [v1.1]: Polish executes incrementally one phase at a time (Phases 11–15), requiring user review & explicit approval between phases; zero backend/API/DB/auth/business-logic changes.
+- [v1.1]: Card overflow safety — never apply `overflow-clip` indiscriminately to `src/components/ui/card.tsx`; keep main card unclipped for focus rings, popovers, dropdowns, and sticky descendants, clipping only specific media wrappers.
+- [v1.1]: Phase 15 requires actual Chromium-based visual verification (6 experiences, EN/HI, `320px–1440px`, screenshots, focus states, dialogs, dropdowns, nested scrolling, reduced motion); report `human_needed` if Chromium is unavailable.
+- [v1.1]: Animation performance — prefer CSS for simple transitions, use GSAP selectively, animate `transform`/`opacity` where possible, preserve single Lenis/GSAP RAF loop, zero new animation libraries or continuous off-screen animations.
 
 ### Pending Todos
 
@@ -87,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-25T15:00:00.000Z
-Stopped at: Milestone v1.1 registered; roadmap (Phases 11–15) awaiting user review & approval
-Resume file: .planning/ROADMAP.md
+Last session: 2026-12-25T15:35:00.000Z
+Stopped at: Milestone v1.1 refinements incorporated; Phase 11 plan ready for review (no app files modified)
+Resume file: .planning/phases/11-tokens-primitives-and-shell-hygiene/11-PLAN.md

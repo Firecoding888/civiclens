@@ -15,12 +15,12 @@ Multiple resident reports converge into one verified, trackable canonical civic 
 **Goal:** Elevate CivicLens's visual polish, editorial cohesion, responsive hygiene, accessibility, and single-RAF motion craft across all seven user-facing routes without changing any functionality, APIs, database contracts, authentication, authorization, or business logic.
 
 **Target features:**
-- Centralized semantic design tokens, badge/chart style constants, dead `dark:` removal, aligned `Card`/`Badge` primitives, skip-to-content links, and `PublicHeader` active route state
+- Centralized semantic design tokens, badge/chart style constants, dead `dark:` removal, aligned `Card`/`Badge` primitives (keeping `Card` unclipped for focus rings, popovers, dropdowns, and sticky descendants; clipping only media wrappers), skip-to-content links, and `PublicHeader` active route state
 - Cohesive editorial vector replacements for the 5 local SVG seed evidence previews (`public/seed-evidence/*.svg`)
 - Landing (`/`) editorial hero backdrop, eyebrow pill, visual convergence connector spine, `ImpactKpiBand` EN↔HI tween stability, and Sign-In (`/sign-in`) split-card refinement
 - Authenticated workspace polish across Resident Dashboard (`/dashboard`) and Moderator Dashboard (`/moderator`) including de-densified table pills, filter rhythm, side-by-side merge comparison framing, and accessible mobile touch targets
 - Map (`/map`), AI Report Wizard (`/report`), and Evidence Timeline (`/issues/[id]`) polish including frosted floating chrome, unified mobile toggle touch height, clean card spacing, and a continuous vertical timeline spine
-- Centralized `ScrollTrigger` registration, off-screen pulse pause, restrained reduced-motion-safe route transitions, and verification sweep
+- Animation performance polish (CSS-first for simple transitions, selective GSAP animating `transform`/`opacity`, single Lenis/GSAP RAF preserved, zero continuous off-screen animations) and Chromium-based visual verification across all six major experiences (`EN`/`HI`, `320px–1440px`; `human_needed` if Chromium is unavailable)
 
 **Typography lock & documented exception:**
 - Keep `01-UI-SPEC.md` strictly locked at **14px / 16px / 24px / 36px** and weights **400 / 600** across the entire application.

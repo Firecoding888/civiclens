@@ -7,16 +7,17 @@
 **Locked Constraints:**
 - **Typography lock & single exception:** Keep `01-UI-SPEC.md` locked at `14px / 16px / 24px / 36px` and weights `400 / 600` app-wide. **Documented exception:** Landing page (`/`) desktop hero `<h1>` may use `40–44px` on `lg+` screens only (`text-[36px] lg:text-[42px]` or `clamp`), with responsive mobile sizing and zero overflow in EN and HI.
 - **Visual identity:** Retain CivicLens light-only white/navy/blue/mint/orange palette, `Fraunces` + `Plus Jakarta Sans` + `Noto Sans Devanagari`, Western numerals (`0–9`), and Devanagari `line-height >= 1.5`.
-- **Scroll/motion safety:** Reuse existing `lenis`, `gsap`, and `@gsap/react` with `SmoothScrollProvider`'s single `gsap.ticker` loop (`autoRaf: false`, `lagSmoothing(0)`, `respectReducedMotion: true`); zero competing RAF loops or new animation libraries.
+- **Scroll/motion performance & safety:** Prefer CSS for simple transitions, use GSAP selectively, animate `transform`/`opacity` where possible, and reuse existing `lenis`, `gsap`, and `@gsap/react` with `SmoothScrollProvider`'s single `gsap.ticker` loop (`autoRaf: false`, `lagSmoothing(0)`, `respectReducedMotion: true`); zero competing RAF loops, additional animation libraries, or continuous off-screen animations.
+- **Card overflow safety:** Never apply `overflow-clip` indiscriminately to the shared `Card` primitive; keep the main card unclipped so focus rings, popovers, dropdowns, and sticky descendants are never cut off, applying clipping only to specific media wrappers that need rounded corners.
 - **Incremental approval gate:** Execute **one polish phase at a time**. Stop for user review and explicit approval before advancing to the next phase.
 
 ### v1.1 Phases (11–15)
 
-- [ ] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (`overflow-clip`, crisp border/elevation), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`.
+- [ ] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (unclipped main `Card`, clipping only on media wrappers), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`.
 - [ ] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy.
 - [ ] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity.
 - [ ] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`.
-- [ ] **Phase 15: Single-RAF Motion, A11y Sweep & Final Verification** - Centralize `ScrollTrigger` registration, pause/scope hero pulse off-screen, extend restrained reduced-motion-safe entrance transitions across all routes, complete EN/HI responsive & accessibility sweep (`320px–1440px`), and pass all automated gates (`typecheck`, `typecheck:amplify`, `lint`, `npm test`, `npm run build`).
+- [ ] **Phase 15: Single-RAF Motion, A11y Sweep & Final Verification** - Centralize `ScrollTrigger` registration, prefer CSS for simple transitions (`transform`/`opacity`), pause off-screen animations, complete EN/HI `320px–1440px` A11y sweep, run all automated gates, and perform explicit Chromium-based visual verification with screenshots (reporting `human_needed` if Chromium is unavailable).
 
 ### v1.1 Phase Details
 
@@ -28,11 +29,11 @@
 **Success Criteria:**
   1. Shared CivicLens style token module backs status/role/severity badges and Recharts chart palette constants via `globals.css` OKLCH variables; raw hex literals in `SignInClient`, `UserSessionPill`, `StepAiReview`, and `AnalystDrawer` are replaced cleanly.
   2. Dead `dark:` classes are stripped from `src/components/ui/{badge,button,dropdown-menu,input,select,textarea}.tsx`, and duplicated `STATUS_BADGE_STYLES` maps consolidate onto the shared module.
-  3. `Card` uses `border-border`, `shadow-[var(--shadow-card)]`, and `overflow-clip` without breaking any nested focus ring, popover, or sticky rail; `Badge` supports unclipped `14px` / `leading-[1.5]` pills in EN and HI.
+  3. `Card` uses `border-border` and `shadow-[var(--shadow-card)]` while remaining **unclipped** (removing `overflow-hidden` and NOT applying `overflow-clip` indiscriminately so focus rings, popovers, dropdowns, and sticky descendants can extend freely; clipping is limited to specific media wrappers only); `Badge` supports unclipped `14px` / `leading-[1.5]` pills in EN and HI.
   4. Keyboard users see a skip-to-content link targeting `#main-content` across public and dashboard shells, and `PublicHeader` reflects active routes with `aria-current="page"`.
   5. `typecheck`, `typecheck:amplify`, `lint`, `npm test`, and `npm run build` pass with zero functional changes.
 
-**Plans:** TBD (awaiting roadmap approval & `/gsd-plan-phase 11`)
+**Plans:** 11-01 (drafted in `.planning/phases/11-tokens-primitives-and-shell-hygiene/11-PLAN.md` — awaiting review & approval)
 **UI hint**: yes
 
 #### Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)
@@ -82,12 +83,13 @@
 
 **Goal:** Complete single-RAF motion polish, cross-route reduced-motion-safe micro-transitions, final responsive/accessibility verification, and full regression gates.
 **Depends on:** Phase 14 (review & approval required)
-**Requirements:** POL-MOT-01, POL-MOT-02, POL-VER-01, POL-VER-02
+**Requirements:** POL-MOT-01, POL-MOT-02, POL-VER-01, POL-VER-02, POL-VER-03
 **Success Criteria:**
-  1. `gsap.registerPlugin(ScrollTrigger)` is centralized cleanly with `SmoothScrollProvider`'s single `gsap.ticker` loop intact and zero new animation libraries or competing RAF loops.
-  2. Hero pulse pauses off-screen (or uses reduced-motion-safe CSS), `.civic-card` hover lift applies only to interactive cards under `(hover: hover)` and `(prefers-reduced-motion: no-preference)`, and subtle fade+`y` transitions unify `/sign-in`, `/report`, `/issues/[id]`, `/moderator`, and `/map` preview swaps.
+  1. `gsap.registerPlugin(ScrollTrigger)` is centralized cleanly with `SmoothScrollProvider`'s single `gsap.ticker` loop intact and zero new animation libraries, competing RAF loops, or continuous off-screen animations.
+  2. Simple transitions prefer CSS (animating `transform`/`opacity` where possible), GSAP is used selectively, hero pulse pauses off-screen (or uses reduced-motion-safe compositor CSS), `.civic-card` hover lift applies only to interactive cards under `(hover: hover)` and `(prefers-reduced-motion: no-preference)`, and restrained fade+`y` transitions unify `/sign-in`, `/report`, `/issues/[id]`, `/moderator`, and `/map` preview swaps.
   3. Cross-app EN/HI responsive & accessibility sweep verifies `320px–1440px` layouts, Devanagari matras, Western numerals (`0–9`), focus rings, skip links, `aria-current`, and `data-lenis-prevent`.
-  4. `npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, `npm test`, and `npm run build` all pass cleanly; live browser checks are run if connected (or accurately noted if unavailable).
+  4. `npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, `npm test`, and `npm run build` all pass cleanly.
+  5. **Actual Chromium-based visual verification** runs across all **six major experiences** (`/`, `/dashboard`, `/map`, `/report`, `/issues/[id]`, `/moderator`), in both `EN` and `HI`, across viewports from `320px` to `1440px`, capturing screenshots and checking focus states, dialogs, dropdowns, nested scrolling, and `prefers-reduced-motion`. **If Chromium is unavailable, report this criterion explicitly as `human_needed` rather than claiming visual verification passed.**
 
 **Plans:** TBD (pending Phase 14 approval)
 
@@ -95,7 +97,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 11. Tokens, Primitives & Shell Hygiene | 0/TBD | Awaiting approval | — |
+| 11. Tokens, Primitives & Shell Hygiene | 0/1 | Planned (awaiting approval) | — |
 | 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 0/TBD | Pending | — |
 | 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 0/TBD | Pending | — |
 | 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |
