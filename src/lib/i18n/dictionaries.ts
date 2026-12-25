@@ -437,6 +437,88 @@ export interface Dictionary {
     dupUndoingLabel: string;
     dupUndoSuccess: string;
   };
+  issueTimeline: {
+    canonicalIdLabel: string;
+    advisoryRoutingLabel: string;
+    targetSlaTemplate: string;
+    evidenceCountLabel: string;
+    confirmCountLabel: string;
+    uniqueReportersLabel: string;
+    priorityIndexLabel: string;
+    viewOnMapCta: string;
+    open311Open: string;
+    open311Closed: string;
+    statusMerged: string;
+    statusRejected: string;
+    severityTemplate: string;
+    updatedIstLabel: string;
+    backToMapLabel: string;
+    mergedBannerTitle: string;
+    mergedBannerBody: string;
+    mergedBannerCta: string;
+    filtersHeading: string;
+    filterAll: string;
+    filterEvidence: string;
+    filterAi: string;
+    filterAccountability: string;
+    sortOldest: string;
+    sortNewest: string;
+    emptyFilteredHeading: string;
+    emptyFilteredBody: string;
+    resetFilterCta: string;
+    emptyTimelineHeading: string;
+    emptyTimelineBody: string;
+    originalToggleLabel: string;
+    normalizedToggleLabel: string;
+    sideBySideHint: string;
+    photoAttachedBadge: string;
+    audioTranscriptLabel: string;
+    reopenedHighlightBadge: string;
+    aiDecisionLabel: string;
+    humanReviewedBadge: string;
+    overrideNoteLabel: string;
+    statusTransitionTemplate: string;
+    evidenceSummaryLabel: string;
+    linkedMediaHeading: string;
+    confirmFollowCta: string;
+    followingUnfollowCta: string;
+    confirmingLabel: string;
+    signInToConfirmCta: string;
+    confirmSuccessToast: string;
+    unconfirmSuccessToast: string;
+    confirmErrorToast: string;
+    confirmUnavailableMerged: string;
+    resolutionProofHeading: string;
+    resolutionNoteLabel: string;
+    resolvedAtLabel: string;
+    resolutionVerifiedRoleLabel: string;
+    reopenButtonCta: string;
+    reopenDialogTitle: string;
+    reopenDialogDescription: string;
+    reopenNoteLabel: string;
+    reopenNotePlaceholder: string;
+    reopenNoteHint: string;
+    reopenPhotoLabel: string;
+    reopenPhotoHint: string;
+    reopenPhotoRemove: string;
+    reopenPhotoReadyTemplate: string;
+    reopenSubmitCta: string;
+    reopenSubmittingLabel: string;
+    reopenCancelCta: string;
+    reopenSuccessToast: string;
+    reopenConflictToast: string;
+    reopenForbiddenNotice: string;
+    reopenSignInPrompt: string;
+    reopenNoteError: string;
+    reopenPhotoError: string;
+    notFoundHeading: string;
+    notFoundBody: string;
+    notFoundCta: string;
+    errorHeading: string;
+    errorBody: string;
+    retryCta: string;
+    loadingLabel: string;
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -932,6 +1014,98 @@ export const dictionaries: Record<Locale, Dictionary> = {
       dupUndoingLabel: 'Splitting into separate issue...',
       dupUndoSuccess: 'Moved your evidence to a new separate issue.',
     },
+    issueTimeline: {
+      canonicalIdLabel: 'Canonical ID',
+      advisoryRoutingLabel: 'Advisory Jurisdiction Routing',
+      targetSlaTemplate: 'Target SLA: {window}',
+      evidenceCountLabel: 'Evidence Count',
+      confirmCountLabel: 'Confirmations',
+      uniqueReportersLabel: 'Unique Reporters',
+      priorityIndexLabel: 'Priority Index',
+      viewOnMapCta: 'View on Civic Map',
+      open311Open: 'Open',
+      open311Closed: 'Closed',
+      statusMerged: 'Merged',
+      statusRejected: 'Rejected',
+      severityTemplate: 'Severity {severity}/5',
+      updatedIstLabel: 'Updated',
+      backToMapLabel: 'Back to Intelligence Map',
+      mergedBannerTitle: 'This report was consolidated into a canonical issue',
+      mergedBannerBody:
+        'Its history remains preserved below for full transparency. Follow live updates and accountability actions on the primary canonical record.',
+      mergedBannerCta: 'View Canonical Issue',
+      filtersHeading: 'Filter timeline events',
+      filterAll: 'All',
+      filterEvidence: 'Evidence',
+      filterAi: 'AI Decisions',
+      filterAccountability: 'Accountability Actions',
+      sortOldest: 'Oldest first',
+      sortNewest: 'Newest first',
+      emptyFilteredHeading: 'No events in this category',
+      emptyFilteredBody:
+        'No public timeline entries match the selected filter. Reset to All to view the complete record.',
+      resetFilterCta: 'Show all events',
+      emptyTimelineHeading: 'No public timeline events yet',
+      emptyTimelineBody:
+        'Public submissions, AI decisions, and accountability updates will appear here as they are recorded.',
+      originalToggleLabel: 'Original HI/Hinglish',
+      normalizedToggleLabel: 'Normalized EN',
+      sideBySideHint: 'Side-by-side comparison',
+      photoAttachedBadge: 'Photo evidence attached',
+      audioTranscriptLabel: 'Voice transcript',
+      reopenedHighlightBadge: 'Reopened',
+      aiDecisionLabel: 'AI Decision',
+      humanReviewedBadge: 'Human-reviewed',
+      overrideNoteLabel: 'Review Note',
+      statusTransitionTemplate: '{from} → {to}',
+      evidenceSummaryLabel: 'Evidence Summary',
+      linkedMediaHeading: 'Linked Evidence Media',
+      confirmFollowCta: '+1 Confirm / Follow',
+      followingUnfollowCta: 'Following — Unfollow',
+      confirmingLabel: 'Updating confirmation...',
+      signInToConfirmCta: '+1 Confirm / Follow',
+      confirmSuccessToast: 'Added your confirmation. You are now following this issue.',
+      unconfirmSuccessToast: 'Removed your confirmation from this issue.',
+      confirmErrorToast: 'Could not update confirmation right now. Please try again.',
+      confirmUnavailableMerged: 'Confirmations are tracked on the canonical target issue.',
+      resolutionProofHeading: 'Resolution Proof',
+      resolutionNoteLabel: 'Resolution Note',
+      resolvedAtLabel: 'Resolved',
+      resolutionVerifiedRoleLabel: 'Verified by',
+      reopenButtonCta: 'Not Actually Fixed — Reopen',
+      reopenDialogTitle: 'Not Actually Fixed — Reopen Issue',
+      reopenDialogDescription:
+        'Explain why this issue still needs attention. Reopening restores Open status, appends a public accountability event, and notifies reviewers.',
+      reopenNoteLabel: 'Reopen Explanation',
+      reopenNotePlaceholder:
+        'Describe what remains unresolved, safety hazards, or fresh observations at this site...',
+      reopenNoteHint: 'Minimum 10 characters, maximum 1000 characters.',
+      reopenPhotoLabel: 'Proof Photo (Optional)',
+      reopenPhotoHint:
+        'JPEG, PNG, or WebP. EXIF metadata is stripped automatically before upload (max 5 MB).',
+      reopenPhotoRemove: 'Remove photo',
+      reopenPhotoReadyTemplate: 'Ready ({sizeKb} KB, EXIF removed)',
+      reopenSubmitCta: 'Submit Reopen Request',
+      reopenSubmittingLabel: 'Reopening issue...',
+      reopenCancelCta: 'Cancel',
+      reopenSuccessToast: 'Issue reopened and recorded on the public accountability timeline.',
+      reopenConflictToast:
+        'This issue was updated by someone else. Refreshing the latest record — please review and retry.',
+      reopenForbiddenNotice:
+        'Only the report author, residents who confirmed this issue, or moderators can reopen a resolved issue.',
+      reopenSignInPrompt: 'Sign in to reopen if this issue is not fixed',
+      reopenNoteError: 'Please enter between 10 and 1000 characters explaining why this issue is not fixed.',
+      reopenPhotoError: 'Could not process the selected photo. Please use a valid JPEG, PNG, or WebP image under 5 MB.',
+      notFoundHeading: 'Civic issue not found',
+      notFoundBody:
+        'This canonical issue ID does not exist or is unavailable publicly. Return to the Intelligence Map to browse active Delhi NCR records.',
+      notFoundCta: 'Explore Intelligence Map',
+      errorHeading: 'Unable to load issue timeline',
+      errorBody:
+        'We could not fetch the Evidence-to-Accountability record right now. Please retry or return to the Intelligence Map.',
+      retryCta: 'Retry Timeline',
+      loadingLabel: 'Loading Evidence-to-Accountability timeline...',
+    },
   },
   hi: {
     nav: {
@@ -1423,6 +1597,98 @@ export const dictionaries: Record<Locale, Dictionary> = {
       dupUndoPrompt: 'यह अलग समस्या है? अलग से जमा करें',
       dupUndoingLabel: 'अलग समस्या के रूप में सहेजा जा रहा है...',
       dupUndoSuccess: 'आपका साक्ष्य नई अलग समस्या में स्थानांतरित कर दिया गया।',
+    },
+    issueTimeline: {
+      canonicalIdLabel: 'मुख्य ID',
+      advisoryRoutingLabel: 'सलाहकार क्षेत्राधिकार रूटिंग',
+      targetSlaTemplate: 'लक्षित SLA: {window}',
+      evidenceCountLabel: 'साक्ष्य संख्या',
+      confirmCountLabel: 'पुष्टियाँ',
+      uniqueReportersLabel: 'अद्वितीय नागरिक',
+      priorityIndexLabel: 'प्राथमिकता सूचकांक',
+      viewOnMapCta: 'सिविक मैप पर देखें',
+      open311Open: 'खुला',
+      open311Closed: 'बंद',
+      statusMerged: 'मर्ज की गई',
+      statusRejected: 'अस्वीकृत',
+      severityTemplate: 'गंभीरता {severity}/5',
+      updatedIstLabel: 'अपडेट',
+      backToMapLabel: 'इंटेलिजेंस मैप पर लौटें',
+      mergedBannerTitle: 'यह रिपोर्ट एक मुख्य समस्या में जोड़ दी गई है',
+      mergedBannerBody:
+        'पूर्ण पारदर्शिता के लिए इसका इतिहास नीचे सुरक्षित है। लाइव अपडेट और जवाबदेही कार्रवाई मुख्य रिकॉर्ड पर देखें।',
+      mergedBannerCta: 'मुख्य समस्या देखें',
+      filtersHeading: 'टाइमलाइन घटनाएं फ़िल्टर करें',
+      filterAll: 'सभी',
+      filterEvidence: 'साक्ष्य',
+      filterAi: 'AI निर्णय',
+      filterAccountability: 'जवाबदेही कार्रवाई',
+      sortOldest: 'सबसे पुराना पहले',
+      sortNewest: 'सबसे नया पहले',
+      emptyFilteredHeading: 'इस श्रेणी में कोई घटना नहीं है',
+      emptyFilteredBody:
+        'चुने गए फ़िल्टर से कोई सार्वजनिक टाइमलाइन प्रविष्टि मेल नहीं खाती। पूरा रिकॉर्ड देखने के लिए सभी चुनें।',
+      resetFilterCta: 'सभी घटनाएं दिखाएं',
+      emptyTimelineHeading: 'अभी कोई सार्वजनिक टाइमलाइन घटना नहीं है',
+      emptyTimelineBody:
+        'दर्ज होते ही सार्वजनिक साक्ष्य, AI निर्णय और जवाबदेही अपडेट यहाँ दिखाई देंगे।',
+      originalToggleLabel: 'मूल HI/Hinglish',
+      normalizedToggleLabel: 'मानकीकृत EN',
+      sideBySideHint: 'साथ-साथ तुलना',
+      photoAttachedBadge: 'फोटो साक्ष्य संलग्न',
+      audioTranscriptLabel: 'वॉयस ट्रांसक्रिप्ट',
+      reopenedHighlightBadge: 'पुनः खोली गई',
+      aiDecisionLabel: 'AI निर्णय',
+      humanReviewedBadge: 'मानव-समीक्षित',
+      overrideNoteLabel: 'समीक्षा टिप्पणी',
+      statusTransitionTemplate: '{from} → {to}',
+      evidenceSummaryLabel: 'साक्ष्य सारांश',
+      linkedMediaHeading: 'संलग्न साक्ष्य मीडिया',
+      confirmFollowCta: '+1 पुष्टि / फॉलो करें',
+      followingUnfollowCta: 'फॉलो कर रहे हैं — हटाएं',
+      confirmingLabel: 'पुष्टि अपडेट हो रही है...',
+      signInToConfirmCta: '+1 पुष्टि / फॉलो करें',
+      confirmSuccessToast: 'आपकी पुष्टि जुड़ गई। अब आप इस समस्या को फॉलो कर रहे हैं।',
+      unconfirmSuccessToast: 'आपकी पुष्टि इस समस्या से हटा दी गई।',
+      confirmErrorToast: 'अभी पुष्टि अपडेट नहीं हो सकी। कृपया पुनः प्रयास करें।',
+      confirmUnavailableMerged: 'पुष्टियाँ मुख्य लक्षित समस्या पर ट्रैक की जाती हैं।',
+      resolutionProofHeading: 'समाधान प्रमाण',
+      resolutionNoteLabel: 'समाधान टिप्पणी',
+      resolvedAtLabel: 'समाधान समय',
+      resolutionVerifiedRoleLabel: 'सत्यापनकर्ता',
+      reopenButtonCta: 'अभी ठीक नहीं हुई — पुनः खोलें',
+      reopenDialogTitle: 'अभी ठीक नहीं हुई — समस्या पुनः खोलें',
+      reopenDialogDescription:
+        'बताएं कि इस समस्या पर अभी भी ध्यान क्यों ज़रूरी है। पुनः खोलने से स्थिति खुली हो जाती है और सार्वजनिक टाइमलाइन पर नया साक्ष्य दर्ज होता है।',
+      reopenNoteLabel: 'पुनः खोलने का कारण',
+      reopenNotePlaceholder:
+        'बताएं कि स्थल पर क्या ठीक नहीं हुआ, क्या सुरक्षा जोखिम है या आपने क्या देखा...',
+      reopenNoteHint: 'न्यूनतम 10 अक्षर, अधिकतम 1000 अक्षर।',
+      reopenPhotoLabel: 'प्रमाण फोटो (वैकल्पिक)',
+      reopenPhotoHint:
+        'JPEG, PNG या WebP। अपलोड से पहले EXIF मेटाडेटा स्वतः हटा दिया जाता है (अधिकतम 5 MB)।',
+      reopenPhotoRemove: 'फोटो हटाएं',
+      reopenPhotoReadyTemplate: 'तैयार ({sizeKb} KB, EXIF हटाया गया)',
+      reopenSubmitCta: 'पुनः खोलने का अनुरोध जमा करें',
+      reopenSubmittingLabel: 'समस्या पुनः खोली जा रही है...',
+      reopenCancelCta: 'रद्द करें',
+      reopenSuccessToast: 'समस्या पुनः खोल दी गई और सार्वजनिक टाइमलाइन पर दर्ज हुई।',
+      reopenConflictToast:
+        'किसी अन्य उपयोगकर्ता ने इस समस्या को अपडेट किया है। ताज़ा रिकॉर्ड लोड हो रहा है — कृपया पुनः प्रयास करें।',
+      reopenForbiddenNotice:
+        'केवल रिपोर्ट लेखक, समस्या की पुष्टि करने वाले नागरिक या मॉडरेटर ही समाधान हुई समस्या को पुनः खोल सकते हैं।',
+      reopenSignInPrompt: 'यदि समस्या ठीक नहीं हुई है तो पुनः खोलने के लिए साइन इन करें',
+      reopenNoteError: 'कृपया 10 से 1000 अक्षरों के बीच कारण लिखें कि समस्या ठीक क्यों नहीं हुई।',
+      reopenPhotoError: 'चुनी गई फोटो प्रोसेस नहीं हो सकी। कृपया 5 MB से छोटी मान्य JPEG, PNG या WebP फोटो चुनें।',
+      notFoundHeading: 'नागरिक समस्या नहीं मिली',
+      notFoundBody:
+        'यह मुख्य समस्या ID मौजूद नहीं है या सार्वजनिक रूप से उपलब्ध नहीं है। सक्रिय दिल्ली एनसीआर रिकॉर्ड देखने के लिए इंटेलिजेंस मैप पर जाएं।',
+      notFoundCta: 'इंटेलिजेंस मैप देखें',
+      errorHeading: 'समस्या टाइमलाइन लोड नहीं हो सकी',
+      errorBody:
+        'अभी साक्ष्य-से-जवाबदेही रिकॉर्ड प्राप्त नहीं हो सका। कृपया पुनः प्रयास करें या इंटेलिजेंस मैप पर लौटें।',
+      retryCta: 'टाइमलाइन पुनः लोड करें',
+      loadingLabel: 'साक्ष्य-से-जवाबदेही टाइमलाइन लोड हो रही है...',
     },
   },
 };

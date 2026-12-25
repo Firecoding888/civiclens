@@ -16,14 +16,25 @@ import type {
 } from '@/core/domain/report-intake';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 
+export interface AiProvenanceOverrideInfo {
+  isHumanOverridden: boolean;
+  overrideNote: string | null;
+}
+
 export interface AiProvenancePopoverProps {
-  provenance: AiProvenance;
-  humanEditedFields: readonly EditableExtractionField[];
+  provenance: Omit<AiProvenance, 'humanEditedFields'> & {
+    humanEditedFields?: readonly EditableExtractionField[];
+  };
+  humanEditedFields?: readonly EditableExtractionField[];
+  showHumanEdits?: boolean;
+  overrideInfo?: AiProvenanceOverrideInfo;
 }
 
 export function AiProvenancePopover({
   provenance,
-  humanEditedFields,
+  humanEditedFields = [],
+  showHumanEdits = true,
+  overrideInfo,
 }: AiProvenancePopoverProps) {
   const { t } = useI18n();
   const isLiveAws = provenance.mode === 'live_aws';
@@ -67,6 +78,12 @@ export function AiProvenancePopover({
           )}
         </span>
       </Badge>
+
+      {overrideInfo?.isHumanOverridden ? (
+        <Badge className="min-h-7 max-w-full rounded-full border border-status-progress-ink/20 bg-status-progress-bg px-3 py-1 text-[14px] leading-[1.5] font-semibold text-status-progress-ink whitespace-normal break-words [overflow-wrap:anywhere]">
+          {t.issueTimeline.humanReviewedBadge}
+        </Badge>
+      ) : null}
 
       <Popover>
         <PopoverTrigger asChild>
@@ -144,27 +161,47 @@ export function AiProvenancePopover({
               )}
             </div>
 
-            <div className="min-w-0 border-t border-border pt-2.5">
-              <dt className="text-[14px] leading-[1.5] font-semibold text-muted-foreground">
-                {t.reportWizard.humanEditedLabel}
-              </dt>
-              <dd className="mt-1.5 flex flex-wrap gap-1.5">
-                {humanEditedFields.length > 0 ? (
-                  humanEditedFields.map((field) => (
-                    <Badge
-                      key={field}
-                      className="min-h-6 max-w-full rounded-full border border-border bg-muted px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-foreground whitespace-normal break-words [overflow-wrap:anywhere]"
-                    >
-                      {fieldLabelMap[field]}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-[14px] leading-[1.5] font-normal text-muted-foreground">
-                    {t.reportWizard.noHumanEdits}
-                  </span>
-                )}
-              </dd>
-            </div>
+            {overrideInfo?.isHumanOverridden ? (
+              <div className="min-w-0 border-t border-border pt-2.5">
+                <dt className="text-[14px] leading-[1.5] font-semibold text-muted-foreground">
+                  {t.issueTimeline.overrideNoteLabel}
+                </dt>
+                <dd className="mt-1 space-y-1.5">
+                  <Badge className="min-h-6 max-w-full rounded-full border border-status-progress-ink/20 bg-status-progress-bg px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-status-progress-ink whitespace-normal break-words [overflow-wrap:anywhere]">
+                    {t.issueTimeline.humanReviewedBadge}
+                  </Badge>
+                  {overrideInfo.overrideNote ? (
+                    <p className="text-[14px] leading-[1.5] font-normal text-foreground break-words [overflow-wrap:anywhere]">
+                      {overrideInfo.overrideNote}
+                    </p>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
+
+            {showHumanEdits ? (
+              <div className="min-w-0 border-t border-border pt-2.5">
+                <dt className="text-[14px] leading-[1.5] font-semibold text-muted-foreground">
+                  {t.reportWizard.humanEditedLabel}
+                </dt>
+                <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                  {humanEditedFields.length > 0 ? (
+                    humanEditedFields.map((field) => (
+                      <Badge
+                        key={field}
+                        className="min-h-6 max-w-full rounded-full border border-border bg-muted px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-foreground whitespace-normal break-words [overflow-wrap:anywhere]"
+                      >
+                        {fieldLabelMap[field]}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-[14px] leading-[1.5] font-normal text-muted-foreground">
+                      {t.reportWizard.noHumanEdits}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ) : null}
           </dl>
         </PopoverContent>
       </Popover>
