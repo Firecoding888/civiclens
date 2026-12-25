@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import {
+  PublicAiProvenanceSchema,
+  type PublicAiProvenance,
+} from '@/core/domain/issue-timeline';
+import {
   IssueCategorySchema,
   JurisdictionSchema,
   LanguageCodeSchema,
@@ -85,6 +89,10 @@ export const PublicTimelineEventDTOSchema = z
     statusTo: z.string().nullable(),
     statusNotes: z.string().nullable(),
     createdAtIso: z.string().datetime(),
+    aiProvenance: PublicAiProvenanceSchema.nullable().optional(),
+    mediaType: MediaTypeSchema.nullable().optional(),
+    publicAssetPath: PublicAssetPathSchema.optional(),
+    evidenceKey: SafeIdSchema.nullable().optional(),
   })
   .strict();
 
@@ -111,6 +119,7 @@ export const PublicIssueDTOSchema = z
     isCanonicalHighlight: z.boolean(),
     mergedIntoIssueId: SafeIdSchema.nullable(),
     resolutionNote: z.string().nullable(),
+    version: z.number().int().min(1).default(1),
     updatedAtIso: z.string().datetime(),
     evidenceItems: z.array(PublicEvidenceDTOSchema),
     timelineEvents: z.array(PublicTimelineEventDTOSchema),
@@ -161,6 +170,7 @@ export interface ToPublicIssueInput {
     priorityIndex: number;
     isCanonicalHighlight: boolean;
     resolutionNote: string | null;
+    version?: number;
     updatedAtIso: string;
   };
   mergedIntoPublicKey: string | null;
@@ -188,6 +198,10 @@ export interface ToPublicIssueInput {
     statusTo: string | null;
     statusNotes: string | null;
     createdAtIso: string;
+    aiProvenance?: PublicAiProvenance | null;
+    mediaType?: MediaType | null;
+    publicAssetPath?: string | null;
+    evidenceKey?: string | null;
   }[];
 }
 
@@ -222,6 +236,7 @@ export function toPublicIssueDTO(input: ToPublicIssueInput): PublicIssueDTO {
     isCanonicalHighlight: issue.isCanonicalHighlight,
     mergedIntoIssueId: input.mergedIntoPublicKey,
     resolutionNote: issue.resolutionNote,
+    version: issue.version ?? 1,
     updatedAtIso: issue.updatedAtIso,
     evidenceItems: input.evidenceItems.map((item) => ({
       id: item.publicKey,
@@ -246,6 +261,16 @@ export function toPublicIssueDTO(input: ToPublicIssueInput): PublicIssueDTO {
       statusTo: event.statusTo,
       statusNotes: event.statusNotes,
       createdAtIso: event.createdAtIso,
+      ...(event.aiProvenance !== undefined
+        ? { aiProvenance: event.aiProvenance }
+        : {}),
+      ...(event.mediaType !== undefined ? { mediaType: event.mediaType } : {}),
+      ...(event.publicAssetPath !== undefined
+        ? { publicAssetPath: event.publicAssetPath }
+        : {}),
+      ...(event.evidenceKey !== undefined
+        ? { evidenceKey: event.evidenceKey }
+        : {}),
     })),
   });
 }
