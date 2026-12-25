@@ -1,8 +1,14 @@
 import 'server-only';
 
-import { and, asc, desc, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
+import {
+  computeMapAnalytics,
+  PublicMapPayloadSchema,
+  type MapFeature,
+  type PublicMapPayload,
+} from '@/core/domain/map-analytics';
 import { computeImpactStats } from '@/core/domain/metrics';
 import {
   mapWorkflowToSampleStatus,
@@ -512,6 +518,114 @@ export function createPostgresIssueRepository(): IssueRepository {
       const locale = options?.locale === 'hi' ? 'hi' : 'en';
       const [dto] = await loadPublicHydratedIssues(rows, locale);
       return dto ?? null;
+    },
+
+    async listPublicMapIssues(): Promise<PublicMapPayload> {
+      const db = createDb();
+      const [activeRows, mergedCountRows] = await Promise.all([
+        db
+          .select({
+            id: canonicalIssues.id,
+            publicKey: canonicalIssues.publicKey,
+            title: canonicalIssues.title,
+            language: canonicalIssues.language,
+            category: canonicalIssues.category,
+            open311Status: canonicalIssues.open311Status,
+            workflowStatus: canonicalIssues.workflowStatus,
+            severity: canonicalIssues.severity,
+            wardZone: canonicalIssues.wardZone,
+            areaLabel: canonicalIssues.areaLabel,
+            jurisdiction: canonicalIssues.jurisdiction,
+            lat: canonicalIssues.lat,
+            lng: canonicalIssues.lng,
+            evidenceCount: canonicalIssues.evidenceCount,
+            confirmCount: canonicalIssues.confirmCount,
+            createdAt: canonicalIssues.createdAt,
+            updatedAt: canonicalIssues.updatedAt,
+          })
+          .from(canonicalIssues)
+          .where(ne(canonicalIssues.workflowStatus, 'merged')),
+        db
+          .select({ total: count() })
+          .from(canonicalIssues)
+          .where(eq(canonicalIssues.workflowStatus, 'merged')),
+      ]);
+
+      const previewByIssueId = new Map<string, string>();
+      if (activeRows.length > 0) {
+        const issueIds = activeRows.map((row) => row.id);
+        const assetRows = await db
+          .select({
+            canonicalIssueId: evidenceItems.canonicalIssueId,
+            publicAssetPath: evidenceItems.publicAssetPath,
+            createdAt: evidenceItems.createdAt,
+          })
+          .from(evidenceItems)
+          .where(
+            and(
+              inArray(evidenceItems.canonicalIssueId, issueIds),
+              isNotNull(evidenceItems.publicAssetPath),
+            ),
+          )
+          .orderBy(asc(evidenceItems.createdAt));
+
+        for (const asset of assetRows) {
+          if (
+            asset.publicAssetPath &&
+            !previewByIssueId.has(asset.canonicalIssueId)
+          ) {
+            previewByIssueId.set(asset.canonicalIssueId, asset.publicAssetPath);
+          }
+        }
+      }
+
+      const orderedRows = [...activeRows].sort((a, b) => {
+        const rankA = PRIORITY_RANK.get(a.publicKey) ?? Number.MAX_SAFE_INTEGER;
+        const rankB = PRIORITY_RANK.get(b.publicKey) ?? Number.MAX_SAFE_INTEGER;
+        if (rankA !== rankB) {
+          return rankA - rankB;
+        }
+        return b.updatedAt.getTime() - a.updatedAt.getTime();
+      });
+
+      const features: MapFeature[] = orderedRows.map((row) => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [row.lng, row.lat],
+        },
+        properties: {
+          id: row.publicKey,
+          title: row.title,
+          language: row.language,
+          category: row.category,
+          open311Status: row.open311Status,
+          workflowStatus: row.workflowStatus,
+          severity: row.severity,
+          wardZone: row.wardZone,
+          areaLabel: row.areaLabel,
+          jurisdiction: row.jurisdiction,
+          evidenceCount: row.evidenceCount,
+          confirmCount: row.confirmCount,
+          previewAssetPath: previewByIssueId.get(row.id) ?? null,
+          createdAtIso: row.createdAt.toISOString(),
+          updatedAtIso: row.updatedAt.toISOString(),
+        },
+      }));
+
+      const mergedClusterCount = Number(mergedCountRows[0]?.total ?? 0);
+      const stats = computeImpactStats(activeRows);
+      const generatedAtIso = new Date().toISOString();
+      const analytics = computeMapAnalytics(features, generatedAtIso);
+
+      return PublicMapPayloadSchema.parse({
+        type: 'FeatureCollection',
+        features,
+        stats,
+        mergedClusterCount,
+        analytics,
+        generatedAtIso,
+      });
     },
 
     async getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO> {

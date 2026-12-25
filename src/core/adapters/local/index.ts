@@ -1,4 +1,10 @@
 import { getLocalStore, saveLocalStore } from '@/core/adapters/local/store';
+import {
+  computeMapAnalytics,
+  PublicMapPayloadSchema,
+  type MapFeature,
+  type PublicMapPayload,
+} from '@/core/domain/map-analytics';
 import { computeImpactStats } from '@/core/domain/metrics';
 import {
   mapWorkflowToSampleStatus,
@@ -297,6 +303,65 @@ export function createLocalIssueRepository(): IssueRepository {
       }
       const locale = options?.locale === 'hi' ? 'hi' : 'en';
       return buildPublicIssueFromSeed(store, match, locale);
+    },
+
+    async listPublicMapIssues(): Promise<PublicMapPayload> {
+      const store = getLocalStore();
+      const activeIssues = store.canonicalIssues.filter(
+        (issue) => issue.workflowStatus !== 'merged',
+      );
+      const mergedClusterCount =
+        store.canonicalIssues.length - activeIssues.length;
+
+      const previewByIssueId = new Map<string, string>();
+      const sortedEvidence = [...store.evidenceItems]
+        .filter((item) => item.publicAssetPath !== null)
+        .sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso));
+      for (const item of sortedEvidence) {
+        if (item.publicAssetPath && !previewByIssueId.has(item.canonicalIssueId)) {
+          previewByIssueId.set(item.canonicalIssueId, item.publicAssetPath);
+        }
+      }
+
+      const features: MapFeature[] = sortActiveIssues(activeIssues).map(
+        (issue) => ({
+          type: 'Feature',
+          geometry: {
+            type: 'Point',
+            coordinates: [issue.lng, issue.lat],
+          },
+          properties: {
+            id: issue.publicKey,
+            title: issue.title,
+            language: issue.language,
+            category: issue.category,
+            open311Status: issue.open311Status,
+            workflowStatus: issue.workflowStatus,
+            severity: issue.severity,
+            wardZone: issue.wardZone,
+            areaLabel: issue.areaLabel,
+            jurisdiction: issue.jurisdiction,
+            evidenceCount: issue.evidenceCount,
+            confirmCount: issue.confirmCount,
+            previewAssetPath: previewByIssueId.get(issue.id) ?? null,
+            createdAtIso: issue.createdAtIso,
+            updatedAtIso: issue.updatedAtIso,
+          },
+        }),
+      );
+
+      const stats = computeImpactStats(activeIssues);
+      const generatedAtIso = new Date().toISOString();
+      const analytics = computeMapAnalytics(features, generatedAtIso);
+
+      return PublicMapPayloadSchema.parse({
+        type: 'FeatureCollection',
+        features,
+        stats,
+        mergedClusterCount,
+        analytics,
+        generatedAtIso,
+      });
     },
 
     async getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO> {

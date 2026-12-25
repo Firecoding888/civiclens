@@ -1,3 +1,4 @@
+import type { PublicMapPayload } from '@/core/domain/map-analytics';
 import type { PublicIssueDTO } from '@/core/domain/public-dto';
 import type { ResidentDashboardDTO } from '@/core/domain/resident-dashboard';
 import type {
@@ -24,6 +25,7 @@ export interface IssueRepository {
     id: string,
     options?: { locale?: 'en' | 'hi' },
   ): Promise<PublicIssueDTO | null>;
+  listPublicMapIssues(): Promise<PublicMapPayload>;
   getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO>;
 }
 
