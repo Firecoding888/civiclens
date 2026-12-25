@@ -9,6 +9,18 @@ import type {
   ReopenIssueResponse,
 } from '@/core/domain/issue-timeline';
 import type { PublicMapPayload } from '@/core/domain/map-analytics';
+import type {
+  ClosingPhotoAssessment,
+  ClosingPhotoProvenance,
+  DismissDuplicateResponse,
+  MergeIssuesResponse,
+  ModeratorActionResponse,
+  ModeratorQueueDTO,
+  OverrideIssueAiResponse,
+  SplitIssueResponse,
+  UnmergeIssuesResponse,
+  WorkflowStatus,
+} from '@/core/domain/moderation';
 import type { PublicIssueDTO } from '@/core/domain/public-dto';
 import type {
   AiExtraction,
@@ -104,8 +116,85 @@ export interface ReportRepository {
 }
 
 export interface ModerationRepository {
-  listTriageQueue(): Promise<PortResult<SampleIssue[]>>;
-  transitionIssueStatus(input: {
+  listTriageQueue(): Promise<PortResult<ModeratorQueueDTO>>;
+  mergeIssues(input: {
+    sourceIssueId: string;
+    targetIssueId: string;
+    sourceExpectedVersion: number;
+    targetExpectedVersion: number;
+    reason: string;
+    duplicateCandidateId?: string | null;
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<MergeIssuesResponse>>;
+  unmergeIssues(input: {
+    mergeId: string;
+    expectedTargetVersion: number;
+    reason: string;
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<UnmergeIssuesResponse>>;
+  splitIssue(input: {
+    issueId: string;
+    expectedVersion: number;
+    evidenceItemIds: string[];
+    newTitle: string;
+    reason: string;
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<SplitIssueResponse>>;
+  dismissDuplicateCandidate(input: {
+    candidateId: string;
+    reason?: string | null;
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<DismissDuplicateResponse>>;
+  performIssueAction(input: {
+    issueId: string;
+    action: 'verify' | 'reject' | 'transition';
+    nextStatus?: WorkflowStatus;
+    note?: string;
+    expectedVersion: number;
+    closingPhotoKey?: string | null;
+    closingPhotoInferenceId?: string | null;
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<ModeratorActionResponse>>;
+  overrideIssueAi(input: {
+    issueId: string;
+    expectedVersion: number;
+    category?: IssueCategory;
+    severity?: number;
+    overrideNote: string;
+    actorUserId: string;
+    actorDisplayName: string;
+    actorRole: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<OverrideIssueAiResponse>>;
+  recordClosingPhotoCheck(input: {
+    issueId: string;
+    assessment: ClosingPhotoAssessment;
+    provenance: ClosingPhotoProvenance;
+    photoSha256?: string | null;
+  }): Promise<PortResult<{ inferenceId: string; createdAtIso: string }>>;
+  getIssueEvidencePhotoContext(input: {
+    issueId: string;
+  }): Promise<
+    PortResult<{
+      issueId: string;
+      publicKey: string;
+      title: string;
+      summaryEn: string;
+      category: IssueCategory;
+      areaLabel: string;
+      evidenceS3Keys: string[];
+    }>
+  >;
+  transitionIssueStatus?(input: {
     issueId: string;
     nextStatus: IssueStatus;
     note: string;
@@ -176,6 +265,24 @@ export interface AiPipelinePort {
     lat: number;
     lng: number;
   }): Promise<PortResult<ReportJobRecord>>;
+  verifyClosingPhoto?(input: {
+    title: string;
+    summaryEn: string;
+    category: IssueCategory;
+    areaLabel: string;
+    closingPhotoBytes: Uint8Array;
+    closingPhotoMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+    closingPhotoFileName?: string;
+    existingEvidenceImages?: Array<{
+      bytes: Uint8Array;
+      mimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+    }>;
+  }): Promise<
+    PortResult<{
+      assessment: ClosingPhotoAssessment;
+      provenance: ClosingPhotoProvenance;
+    }>
+  >;
 }
 
 export interface StoragePort {

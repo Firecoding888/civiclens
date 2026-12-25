@@ -145,9 +145,23 @@ export function classifyTimelineBucket(
     eventType === 'ai_classified' ||
     eventType === 'ai_auto_linked' ||
     eventType === 'ai_auto_link_undone' ||
-    eventType === 'ai_overridden'
+    eventType === 'ai_overridden' ||
+    eventType === 'ai_closing_photo_check'
   ) {
     return 'ai';
+  }
+  // Accountability events: report_verified, issue_rejected, issue_unmerged_restored,
+  // issue_unmerged_detached, evidence_split_out, report_split_created, issue_resolved,
+  // issue_merged_out, issue_merged_in, issue_reopened, status_changed, etc.
+  if (
+    eventType === 'report_verified' ||
+    eventType === 'issue_rejected' ||
+    eventType === 'issue_unmerged_restored' ||
+    eventType === 'issue_unmerged_detached' ||
+    eventType === 'evidence_split_out' ||
+    eventType === 'issue_resolved'
+  ) {
+    return 'accountability';
   }
   return 'accountability';
 }
