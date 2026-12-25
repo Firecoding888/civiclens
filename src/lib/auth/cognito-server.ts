@@ -52,12 +52,12 @@ const cachedRunners = new Map<string, ReturnType<typeof createServerRunner>>();
  */
 function loadAmplifyOutputs(customPath?: string): AmplifyOutputsShape | null {
   const outputsPath = customPath ?? DEFAULT_OUTPUTS_PATH;
-  if (!existsSync(outputsPath)) {
+  if (!existsSync(/*turbopackIgnore: true*/ outputsPath)) {
     return null;
   }
 
   try {
-    const raw = readFileSync(outputsPath, 'utf8');
+    const raw = readFileSync(/*turbopackIgnore: true*/ outputsPath, 'utf8');
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') {
       return null;

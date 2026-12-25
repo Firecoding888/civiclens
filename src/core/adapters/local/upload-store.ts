@@ -220,7 +220,7 @@ export function createLocalStoragePort(): StoragePort {
         };
       }
 
-      if (!existsSync(filePath)) {
+      if (!existsSync(/*turbopackIgnore: true*/ filePath)) {
         return {
           ok: false,
           error: {
@@ -230,7 +230,7 @@ export function createLocalStoragePort(): StoragePort {
         };
       }
 
-      const buf = readFileSync(filePath);
+      const buf = readFileSync(/*turbopackIgnore: true*/ filePath);
       if (buf.byteLength > maxBytes) {
         return {
           ok: false,
@@ -308,12 +308,14 @@ export function createLocalStoragePort(): StoragePort {
         };
       }
 
-      if (!existsSync(filePath)) {
+      if (!existsSync(/*turbopackIgnore: true*/ filePath)) {
         return { ok: true, data: null };
       }
 
       try {
-        const raw: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+        const raw: unknown = JSON.parse(
+          readFileSync(/*turbopackIgnore: true*/ filePath, 'utf8'),
+        );
         const validated = ReportJobRecordSchema.safeParse(raw);
         if (!validated.success) {
           return { ok: true, data: null };
