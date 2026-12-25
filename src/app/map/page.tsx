@@ -1,18 +1,22 @@
-import { PublicFooter } from '@/components/layout/PublicFooter';
 import { PublicHeader } from '@/components/layout/PublicHeader';
-import { PhasePreviewCard } from '@/components/preview/PhasePreviewCard';
-import { getActiveAdapterModes } from '@/core/adapters';
+import { MapWorkspaceClient } from '@/components/map/MapWorkspaceClient';
+import { getActiveAdapterModes, getPorts } from '@/core/adapters';
 
-export default async function MapPreviewPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function MapPage() {
   const { isDemoMode } = getActiveAdapterModes();
+  const initialPayload = await getPorts().issues.listPublicMapIssues();
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip">
+    <div className="flex h-screen flex-col overflow-x-clip">
       <PublicHeader />
-      <main className="flex-1 px-4 md:px-6 lg:px-8">
-        <PhasePreviewCard routeKey="map" />
+      <main className="relative h-[calc(100vh-4rem)] min-h-[520px] w-full flex-1 overflow-x-clip">
+        <MapWorkspaceClient
+          initialPayload={initialPayload}
+          isDemoMode={isDemoMode}
+        />
       </main>
-      <PublicFooter isDemoMode={isDemoMode} />
     </div>
   );
 }
