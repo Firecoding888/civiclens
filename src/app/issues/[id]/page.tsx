@@ -25,7 +25,7 @@ export default async function IssueDetailPage({
   const { isDemoMode } = getActiveAdapterModes();
   const ports = getPorts();
 
-  // Always use getPublicIssueById() (NEVER getIssueById()) so merged shadow issues
+  // Always use the public DTO reader so merged shadow issues
   // like dl-cp-004-merged (evidenceCount: 0) load cleanly with their redirect banner.
   const issue = await ports.issues.getPublicIssueById(parsedId.data, { locale });
   if (!issue) {

@@ -187,7 +187,7 @@ describe('IssueTimelineClient', () => {
     fireEvent.click(whyButtons[0]!);
 
     const dialogContent = await screen.findByText(en.reportWizard.provenanceTitle);
-    const popoverRoot = dialogContent.closest('[data-slot="popover-content"]')!;
+    const popoverRoot = dialogContent.closest<HTMLElement>('[data-slot="popover-content"]')!;
     expect(within(popoverRoot).getByText(expectedProv.modelId)).toBeInTheDocument();
     expect(within(popoverRoot).getByText(expectedProv.promptVersion)).toBeInTheDocument();
     expect(
