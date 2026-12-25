@@ -14,6 +14,16 @@ import type {
 import type { DocumentType } from '@smithy/types';
 
 import {
+  CLOSING_PHOTO_PROMPT_VERSION,
+  CLOSING_PHOTO_TOOL_NAME,
+  ClosingPhotoAssessmentSchema,
+  buildClosingPhotoPrompt,
+  buildClosingPhotoToolJsonSchema,
+  type ClosingPhotoAssessment,
+  type ClosingPhotoFlag,
+  type ClosingPhotoProvenance,
+} from '../../core/domain/moderation';
+import {
   AiExtractionSchema,
   buildBedrockToolJsonSchema,
   buildReportExtractionPrompt,
@@ -36,6 +46,7 @@ import {
   type ReportJobRecord,
   type VoiceLanguageHint,
 } from '../../core/domain/report-intake';
+import type { IssueCategory } from '../../core/domain/types';
 import {
   assertTranscribeOptionsSafe,
   sanitizeErrorCode,
@@ -358,6 +369,216 @@ export function parseConverseExtractResponse(
   }
 
   return parsed.data;
+}
+
+/**
+ * Builds a Bedrock ConverseCommand input for advisory closing-photo verification.
+ * Wraps untrusted issue context in escaped XML tags, attaches the closing photo
+ * (and optional original evidence photo), strips `$schema`, and forces strict tool use.
+ */
+export function buildConverseClosingPhotoInput(input: {
+  modelId: string;
+  title: string;
+  summaryEn: string;
+  category: IssueCategory;
+  areaLabel: string;
+  closingPhotoBytes: Uint8Array;
+  closingPhotoMimeType: PhotoMimeType;
+  originalPhotoBytes?: Uint8Array;
+  originalPhotoMimeType?: PhotoMimeType;
+  strictTools?: boolean;
+}): ConverseCommandInput {
+  const hasOriginalEvidencePhoto = Boolean(
+    input.originalPhotoBytes && input.originalPhotoMimeType,
+  );
+  const prompt = buildClosingPhotoPrompt({
+    title: input.title,
+    summaryEn: input.summaryEn,
+    category: input.category,
+    areaLabel: input.areaLabel,
+    hasOriginalEvidencePhoto,
+  });
+
+  const userContent: NonNullable<
+    NonNullable<ConverseCommandInput['messages']>[number]['content']
+  > = [];
+
+  if (input.originalPhotoBytes && input.originalPhotoMimeType) {
+    userContent.push({ text: 'Original reported evidence photo:' });
+    userContent.push({
+      image: {
+        format: IMAGE_FORMAT_MAP[input.originalPhotoMimeType],
+        source: {
+          bytes: input.originalPhotoBytes,
+        },
+      },
+    });
+  }
+
+  userContent.push({ text: 'Closing proof photo to verify:' });
+  userContent.push({
+    image: {
+      format: IMAGE_FORMAT_MAP[input.closingPhotoMimeType],
+      source: {
+        bytes: input.closingPhotoBytes,
+      },
+    },
+  });
+
+  userContent.push({ text: prompt.user });
+
+  const jsonSchema = buildClosingPhotoToolJsonSchema() as DocumentType;
+
+  return {
+    modelId: input.modelId,
+    system: [{ text: prompt.system }],
+    messages: [
+      {
+        role: 'user',
+        content: userContent,
+      },
+    ],
+    toolConfig: {
+      tools: [
+        {
+          toolSpec: {
+            name: CLOSING_PHOTO_TOOL_NAME,
+            description:
+              'Provide an advisory consistency assessment comparing a resolution closing photo against the civic issue context and optional original photo.',
+            inputSchema: {
+              json: jsonSchema,
+            },
+            strict: input.strictTools !== false,
+          },
+        },
+      ],
+      toolChoice: {
+        tool: {
+          name: CLOSING_PHOTO_TOOL_NAME,
+        },
+      },
+    },
+    inferenceConfig: {
+      maxTokens: 512,
+      temperature: 0,
+    },
+  };
+}
+
+/**
+ * Extracts and strictly validates the `verify_closing_photo` toolUse payload
+ * from a Bedrock Converse response.
+ */
+export function parseConverseClosingPhotoResponse(
+  response: Pick<ConverseCommandOutput, 'output'>,
+): ClosingPhotoAssessment {
+  const content = response.output?.message?.content;
+  if (!Array.isArray(content)) {
+    throw new PipelineError(
+      'MissingToolUseOutput',
+      'Bedrock Converse response contained no message content.',
+    );
+  }
+
+  const toolBlock = content.find(
+    (block) => block.toolUse?.name === CLOSING_PHOTO_TOOL_NAME,
+  );
+  const rawInput = toolBlock?.toolUse?.input;
+  if (!toolBlock || rawInput === undefined || rawInput === null) {
+    throw new PipelineError(
+      'MissingToolUseOutput',
+      `Bedrock Converse response omitted required ${CLOSING_PHOTO_TOOL_NAME} tool output.`,
+    );
+  }
+
+  const parsed = ClosingPhotoAssessmentSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new PipelineError(
+      'InvalidClosingPhotoSchema',
+      'Bedrock tool output failed strict ClosingPhotoAssessmentSchema validation.',
+    );
+  }
+
+  return parsed.data;
+}
+
+/**
+ * Dependency-injected advisory closing-photo verification helper using Bedrock
+ * ConverseCommand. Merges `recycled_or_duplicate` when the caller detected an
+ * exact SHA-256 match against existing issue evidence bytes.
+ */
+export async function verifyClosingPhotoWithClients(
+  input: {
+    title: string;
+    summaryEn: string;
+    category: IssueCategory;
+    areaLabel: string;
+    closingPhotoBytes: Uint8Array;
+    closingPhotoMimeType: PhotoMimeType;
+    originalPhotoBytes?: Uint8Array;
+    originalPhotoMimeType?: PhotoMimeType;
+    isExactDuplicate?: boolean;
+  },
+  config: {
+    visionModelId: string;
+    strictTools?: boolean;
+  },
+  clients: {
+    bedrockConverse: (
+      cmd: ConverseCommandInput,
+    ) => Promise<Pick<ConverseCommandOutput, 'output'>>;
+  },
+): Promise<{
+  assessment: ClosingPhotoAssessment;
+  provenance: ClosingPhotoProvenance;
+}> {
+  const converseInput = buildConverseClosingPhotoInput({
+    modelId: config.visionModelId,
+    title: input.title,
+    summaryEn: input.summaryEn,
+    category: input.category,
+    areaLabel: input.areaLabel,
+    closingPhotoBytes: input.closingPhotoBytes,
+    closingPhotoMimeType: input.closingPhotoMimeType,
+    originalPhotoBytes: input.originalPhotoBytes,
+    originalPhotoMimeType: input.originalPhotoMimeType,
+    strictTools: config.strictTools,
+  });
+
+  const response = await clients.bedrockConverse(converseInput);
+  let assessment = parseConverseClosingPhotoResponse(response);
+
+  if (input.isExactDuplicate) {
+    const flagsSet = new Set<ClosingPhotoFlag>(assessment.flags);
+    flagsSet.add('recycled_or_duplicate');
+    const factorsSet = new Set<string>(assessment.factors);
+    factorsSet.add('sha256_exact_duplicate');
+    const factors = Array.from(factorsSet).slice(0, 8);
+    assessment = ClosingPhotoAssessmentSchema.parse({
+      ...assessment,
+      assessment: 'warning',
+      flags: Array.from(flagsSet),
+      factors,
+      rationale: assessment.rationale.toLowerCase().includes('duplicate')
+        ? assessment.rationale
+        : `Exact SHA-256 match with existing issue evidence detected. ${assessment.rationale}`.slice(
+            0,
+            500,
+          ),
+    });
+  }
+
+  const provenance: ClosingPhotoProvenance = {
+    modelId: config.visionModelId,
+    promptVersion: CLOSING_PHOTO_PROMPT_VERSION,
+    mode: 'live_aws',
+    confidence: assessment.confidence,
+    factors: assessment.factors,
+    isHumanOverridden: false,
+    overrideNote: null,
+  };
+
+  return { assessment, provenance };
 }
 
 /**

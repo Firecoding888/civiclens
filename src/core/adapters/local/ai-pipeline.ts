@@ -1,10 +1,22 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
+
 import {
   createSemanticEmbedding,
   SEED_EMBEDDING_MODEL,
 } from '@/core/domain/duplicate-detection';
 import {
+  CLOSING_PHOTO_PROMPT_VERSION,
+  CLOSING_PHOTO_TINY_BYTES_THRESHOLD,
+  ClosingPhotoAssessmentSchema,
+  LOCAL_CLOSING_PHOTO_MODEL_ID,
+  type ClosingPhotoAssessment,
+  type ClosingPhotoFlag,
+  type ClosingPhotoProvenance,
+} from '@/core/domain/moderation';
+import {
+  detectMediaMimeFromBytes,
   inferWardAndJurisdiction,
   LOCAL_CLASSIFIER_MODEL_ID,
   LOCAL_TRANSCRIBE_MODEL_ID,
@@ -308,6 +320,132 @@ function deterministicTranscript(languageHint: VoiceLanguageHint): {
   };
 }
 
+export interface LocalClosingPhotoInput {
+  title: string;
+  summaryEn: string;
+  category: IssueCategory;
+  areaLabel: string;
+  closingPhotoBytes: Uint8Array;
+  closingPhotoMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  closingPhotoFileName?: string;
+  existingEvidenceImages?: Array<{
+    bytes: Uint8Array;
+    mimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  }>;
+}
+
+/**
+ * Deterministic advisory closing-photo verification heuristic for AI_MODE=mock.
+ * Checks SHA-256 recycle equality, image magic bytes, minimum byte size, and
+ * filename cue flags without ever mutating storage or auto-rejecting closure.
+ */
+export function evaluateClosingPhotoLocalHeuristic(
+  input: LocalClosingPhotoInput,
+): {
+  assessment: ClosingPhotoAssessment;
+  provenance: ClosingPhotoProvenance;
+} {
+  const flags: ClosingPhotoFlag[] = [];
+  const factors: string[] = ['sha256_checked'];
+
+  const addFlag = (flag: ClosingPhotoFlag) => {
+    if (!flags.includes(flag)) {
+      flags.push(flag);
+    }
+  };
+
+  const closingSha = createHash('sha256')
+    .update(input.closingPhotoBytes)
+    .digest('hex');
+
+  for (const existing of input.existingEvidenceImages ?? []) {
+    const existingSha = createHash('sha256')
+      .update(existing.bytes)
+      .digest('hex');
+    if (existingSha === closingSha) {
+      addFlag('recycled_or_duplicate');
+      factors.push('sha256_exact_duplicate');
+      break;
+    }
+  }
+
+  const detectedMime = detectMediaMimeFromBytes(input.closingPhotoBytes);
+  const validPhotoMime =
+    detectedMime === 'image/jpeg' ||
+    detectedMime === 'image/png' ||
+    detectedMime === 'image/webp';
+
+  if (!validPhotoMime) {
+    addFlag('blank_or_dark');
+    addFlag('low_clarity');
+    factors.push('magic_bytes_invalid');
+  } else {
+    factors.push('magic_bytes_verified');
+  }
+
+  if (input.closingPhotoBytes.byteLength < CLOSING_PHOTO_TINY_BYTES_THRESHOLD) {
+    addFlag('blank_or_dark');
+    addFlag('low_clarity');
+    factors.push('tiny_byte_size');
+  } else {
+    factors.push('size_threshold_ok');
+  }
+
+  const lowerFileName = (input.closingPhotoFileName ?? '').toLowerCase();
+  if (lowerFileName) {
+    if (lowerFileName.includes('blank') || lowerFileName.includes('dark')) {
+      addFlag('blank_or_dark');
+      factors.push('filename_cue:blank_or_dark');
+    }
+    if (lowerFileName.includes('tiny') || lowerFileName.includes('blur')) {
+      addFlag('low_clarity');
+      factors.push('filename_cue:low_clarity');
+    }
+    if (lowerFileName.includes('mismatch')) {
+      addFlag('category_mismatch');
+      factors.push('filename_cue:category_mismatch');
+    }
+    if (lowerFileName.includes('location')) {
+      addFlag('location_mismatch');
+      factors.push('filename_cue:location_mismatch');
+    }
+    if (
+      lowerFileName.includes('duplicate') ||
+      lowerFileName.includes('recycled')
+    ) {
+      addFlag('recycled_or_duplicate');
+      factors.push('filename_cue:recycled_or_duplicate');
+    }
+  }
+
+  const hasWarning = flags.length > 0;
+  const confidence = hasWarning ? 0.78 : 0.84;
+  const rationale = hasWarning
+    ? `Advisory warning: detected ${flags.join(', ').replaceAll('_', ' ')} in the attached closing photo for ${input.areaLabel}. Human moderator review is recommended before closing.`
+    : `Closing photo passed local integrity checks (valid image header, sufficient size, unique SHA-256) for ${input.category.replace('_', ' ')} issue in ${input.areaLabel}.`;
+
+  const cappedFactors = factors.slice(0, 8);
+  const assessment = ClosingPhotoAssessmentSchema.parse({
+    assessment: hasWarning ? 'warning' : 'consistent',
+    flags,
+    rationale: rationale.slice(0, 500),
+    confidence,
+    factors: cappedFactors,
+  });
+
+  const provenance: ClosingPhotoProvenance = {
+    modelId: LOCAL_CLOSING_PHOTO_MODEL_ID,
+    promptVersion: CLOSING_PHOTO_PROMPT_VERSION,
+    mode: 'demo_fallback',
+    confidence,
+    factors: cappedFactors,
+    isHumanOverridden: false,
+    overrideNote: null,
+  };
+
+  return { assessment, provenance };
+}
+
 /**
  * Deterministic local EN/HI/Hinglish mock AiPipelinePort (AI_MODE=mock).
  * Produces reproducible extractions, severity scores, mismatch flags (D-11),
@@ -442,6 +580,13 @@ export function createLocalAiPipelinePort(
         if (!saved.ok) return saved;
       }
       return { ok: true, data: record };
+    },
+
+    async verifyClosingPhoto(input) {
+      return {
+        ok: true,
+        data: evaluateClosingPhotoLocalHeuristic(input),
+      };
     },
   };
 }

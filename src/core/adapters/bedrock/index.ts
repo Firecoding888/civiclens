@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { createHash } from 'node:crypto';
+
 import {
   BedrockRuntimeClient,
   ConverseCommand,
@@ -18,8 +20,15 @@ import {
 } from '@aws-sdk/client-transcribe';
 
 import {
+  CLOSING_PHOTO_PROMPT_VERSION,
+  type ClosingPhotoAssessment,
+  type ClosingPhotoProvenance,
+} from '@/core/domain/moderation';
+import {
+  detectMediaMimeFromBytes,
   PROMPT_VERSION,
   type AiProvenance,
+  type PhotoMimeType,
   type ReportJobRecord,
 } from '@/core/domain/report-intake';
 import type { PortResult } from '@/core/domain/types';
@@ -28,6 +37,7 @@ import {
   buildConverseExtractInput,
   parseConverseExtractResponse,
   runAiPipelineJob,
+  verifyClosingPhotoWithClients,
   type AiPipelineJobEvent,
 } from '@/lib/aws/ai-pipeline-core';
 import {
@@ -492,6 +502,96 @@ export function createBedrockAiPipelinePort(
         buildDirectAwsClients(env.AWS_REGION, resolveBedrockRegion(env)),
       );
       return { ok: true, data: result };
+    },
+
+    async verifyClosingPhoto(input) {
+      const env = parseAppEnv();
+      const bedrockRegion = resolveBedrockRegion(env);
+      const closingMime = detectMediaMimeFromBytes(input.closingPhotoBytes);
+      const isPhotoMime = (
+        mime: string | null | undefined,
+      ): mime is PhotoMimeType =>
+        mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp';
+
+      const closingSha = createHash('sha256')
+        .update(input.closingPhotoBytes)
+        .digest('hex');
+
+      let isExactDuplicate = false;
+      let originalPhotoBytes: Uint8Array | undefined;
+      let originalPhotoMimeType: PhotoMimeType | undefined;
+
+      for (const existing of input.existingEvidenceImages ?? []) {
+        const existingSha = createHash('sha256')
+          .update(existing.bytes)
+          .digest('hex');
+        if (existingSha === closingSha) {
+          isExactDuplicate = true;
+        }
+        if (!originalPhotoBytes) {
+          const detected = detectMediaMimeFromBytes(existing.bytes);
+          if (isPhotoMime(detected)) {
+            originalPhotoBytes = existing.bytes;
+            originalPhotoMimeType = detected;
+          }
+        }
+      }
+
+      if (!isPhotoMime(closingMime)) {
+        const assessment: ClosingPhotoAssessment = {
+          assessment: 'warning',
+          flags: isExactDuplicate
+            ? ['blank_or_dark', 'low_clarity', 'recycled_or_duplicate']
+            : ['blank_or_dark', 'low_clarity'],
+          rationale:
+            'Closing photo bytes did not match a valid JPEG, PNG, or WebP image header.',
+          confidence: 0.9,
+          factors: ['magic_bytes_invalid'],
+        };
+        const provenance: ClosingPhotoProvenance = {
+          modelId: env.BEDROCK_VISION_MODEL_ID,
+          promptVersion: CLOSING_PHOTO_PROMPT_VERSION,
+          mode: 'live_aws',
+          confidence: assessment.confidence,
+          factors: assessment.factors,
+          isHumanOverridden: false,
+          overrideNote: null,
+        };
+        return { ok: true, data: { assessment, provenance } };
+      }
+
+      try {
+        const bedrock = new BedrockRuntimeClient({ region: bedrockRegion });
+        const result = await verifyClosingPhotoWithClients(
+          {
+            title: input.title,
+            summaryEn: input.summaryEn,
+            category: input.category,
+            areaLabel: input.areaLabel,
+            closingPhotoBytes: input.closingPhotoBytes,
+            closingPhotoMimeType: closingMime,
+            originalPhotoBytes,
+            originalPhotoMimeType,
+            isExactDuplicate,
+          },
+          {
+            visionModelId: env.BEDROCK_VISION_MODEL_ID,
+            strictTools: env.BEDROCK_STRICT_TOOLS,
+          },
+          {
+            bedrockConverse: (cmd) => bedrock.send(new ConverseCommand(cmd)),
+          },
+        );
+        return { ok: true, data: result };
+      } catch (error) {
+        return {
+          ok: false,
+          error: {
+            code: 'UNAVAILABLE',
+            message: `Bedrock closing-photo verification failed (${sanitizeErrorCode(error)}).`,
+          },
+        };
+      }
     },
   };
 }
