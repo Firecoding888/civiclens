@@ -32,10 +32,17 @@ import {
   type ReportSnippet,
   type SampleIssue,
 } from '@/core/domain/types';
-import type { AuthPort, IssueRepository } from '@/core/ports';
+import {
+  inferWardAndJurisdiction,
+  PROMPT_VERSION,
+  SubmitReportRequestSchema,
+  SubmitReportResultSchema,
+} from '@/core/domain/report-intake';
+import type { AuthPort, IssueRepository, ReportRepository } from '@/core/ports';
 import { createDb } from '@/db';
 import * as schema from '@/db/schema';
 import {
+  aiInferences,
   canonicalIssues,
   evidenceItems,
   issueConfirmations,
@@ -973,6 +980,275 @@ export function createPostgresProfileOps(): Pick<
           hideNamePublicly: upserted.hideNamePublicly,
         },
       };
+    },
+  };
+}
+
+/**
+ * Transactional Drizzle PostgreSQL ReportRepository (DATA_SOURCE=aws).
+ * Uses longitude-first geographyPoint4326({ lng, lat }) and leaves
+ * ai_inferences.overrideByUserId null for Phase 9 moderators (D-12).
+ */
+export function createPostgresReportRepository(): ReportRepository {
+  return {
+    async submitDraft() {
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message:
+            'Authenticated reporter identity is required; use submitReport().',
+        },
+      };
+    },
+
+    async listMyReports() {
+      return {
+        ok: false,
+        error: {
+          code: 'NOT_IMPLEMENTED',
+          ownerPhase: 4,
+          message:
+            'Resident report listings use issues.getResidentDashboardData().',
+        },
+      };
+    },
+
+    async submitReport(input) {
+      const {
+        reporterUserId,
+        reporterDisplayName,
+        reporterRole,
+        ...payload
+      } = input;
+
+      const parsed = SubmitReportRequestSchema.safeParse(payload);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message:
+              parsed.error.issues[0]?.message ??
+              'Invalid report submission payload.',
+          },
+        };
+      }
+
+      const data = parsed.data;
+      const db = getPgDb();
+      const now = new Date();
+      const location = inferWardAndJurisdiction(
+        data.lat,
+        data.lng,
+        data.suggestedAgency,
+      );
+
+      const saved = await db.transaction(async (tx) => {
+        const profileCondition = UUID_RE.test(reporterUserId)
+          ? or(
+              eq(userProfiles.id, reporterUserId),
+              eq(userProfiles.cognitoSub, reporterUserId),
+            )
+          : eq(userProfiles.cognitoSub, reporterUserId);
+
+        const [existingProfile] = await tx
+          .select({
+            id: userProfiles.id,
+            displayName: userProfiles.displayName,
+          })
+          .from(userProfiles)
+          .where(profileCondition)
+          .limit(1);
+
+        let profileId: string;
+        let displayName: string;
+
+        if (existingProfile) {
+          profileId = existingProfile.id;
+          displayName = existingProfile.displayName;
+        } else {
+          const [upserted] = await tx
+            .insert(userProfiles)
+            .values({
+              cognitoSub: reporterUserId,
+              displayName: reporterDisplayName.trim() || 'Resident',
+              email: `${reporterUserId}@cognito.civiclens.invalid`,
+              role: reporterRole,
+              hideNamePublicly: data.hideNamePublicly,
+              isSeedPersona: false,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userProfiles.cognitoSub,
+              set: { updatedAt: now },
+            })
+            .returning({
+              id: userProfiles.id,
+              displayName: userProfiles.displayName,
+            });
+          profileId = upserted.id;
+          displayName = upserted.displayName;
+        }
+
+        const canonicalIssueId = crypto.randomUUID();
+        const reportId = crypto.randomUUID();
+        const evidenceItemId = crypto.randomUUID();
+        const aiInferenceId = crypto.randomUUID();
+        const canonicalPublicKey = `usr-rpt-${reportId.slice(0, 8)}`;
+        const point = { lng: data.lng, lat: data.lat };
+
+        await tx.insert(canonicalIssues).values({
+          id: canonicalIssueId,
+          publicKey: canonicalPublicKey,
+          title: data.normalizedTitleEn,
+          summaryEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          category: data.category,
+          open311Status: 'open',
+          workflowStatus: 'reported',
+          severity: data.severity,
+          wardZone: location.wardZone,
+          areaLabel: location.areaLabel,
+          jurisdiction: location.jurisdiction,
+          location: point,
+          lat: data.lat,
+          lng: data.lng,
+          embedding: null,
+          embeddingModel: 'pending-phase-7',
+          evidenceCount: 1,
+          confirmCount: 0,
+          uniqueReporters: 1,
+          corroborationScore: 1,
+          priorityIndex: data.severity * 20,
+          isCanonicalHighlight: false,
+          mergedIntoIssueId: null,
+          resolutionNote: null,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        await tx.insert(reports).values({
+          id: reportId,
+          reporterId: profileId,
+          canonicalIssueId,
+          rawText:
+            data.originalText || data.editedTranscript || data.normalizedSummaryEn,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          category: data.category,
+          severity: data.severity,
+          location: point,
+          lat: data.lat,
+          lng: data.lng,
+          hideNamePublicly: data.hideNamePublicly,
+          status: 'reported',
+          internalNote: null,
+          createdAt: now,
+        });
+
+        const mediaType = data.photoKey
+          ? 'photo'
+          : data.audioKey
+            ? 'audio'
+            : 'text';
+        await tx.insert(evidenceItems).values({
+          id: evidenceItemId,
+          publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+          reportId,
+          canonicalIssueId,
+          reporterId: profileId,
+          mediaType,
+          language: data.originalLanguage,
+          originalText:
+            data.originalText || data.editedTranscript || data.normalizedTitleEn,
+          normalizedTextEn: data.normalizedSummaryEn,
+          s3Key: data.photoKey ?? data.audioKey ?? null,
+          publicAssetPath: null,
+          transcriptText: data.editedTranscript ?? null,
+          embedding: null,
+          embeddingModel: 'pending-phase-7',
+          hideNamePublicly: data.hideNamePublicly,
+          isOriginalEvidence: true,
+          createdAt: now,
+        });
+
+        const hasAiMetadata = Boolean(data.provenance || data.extraction);
+        if (hasAiMetadata) {
+          await tx.insert(aiInferences).values({
+            id: aiInferenceId,
+            reportId,
+            canonicalIssueId,
+            taskType: 'report_intake_extract',
+            modelId: data.provenance?.modelId ?? 'amazon.nova-lite-v1:0',
+            promptVersion: data.provenance?.promptVersion ?? PROMPT_VERSION,
+            mode: data.provenance?.mode ?? 'live_aws',
+            confidence:
+              data.provenance?.confidence ?? data.extraction?.confidence ?? 0.8,
+            factorsJson: {
+              factors: data.provenance?.factors ?? data.extraction?.factors ?? [],
+              humanEditedFields: data.humanEditedFields,
+            },
+            outputJson: (data.extraction ?? {
+              normalizedTitleEn: data.normalizedTitleEn,
+              normalizedSummaryEn: data.normalizedSummaryEn,
+              category: data.category,
+              severity: data.severity,
+              suggestedAgency: location.jurisdiction,
+              originalLanguage: data.originalLanguage,
+            }) as Record<string, unknown>,
+            overrideByUserId: null,
+            overrideNote: null,
+            createdAt: now,
+          });
+        }
+
+        await tx.insert(issueTimelineEvents).values({
+          canonicalIssueId,
+          eventType: 'report_submitted',
+          visibility: 'public',
+          actorUserId: profileId,
+          actorLabel: displayName,
+          hideActorName: data.hideNamePublicly,
+          summary: 'Report submitted and queued for verification.',
+          originalText: data.originalText || data.editedTranscript || null,
+          normalizedTextEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          payloadJson: {
+            reportId,
+            evidenceItemId,
+            aiInferenceId: hasAiMetadata ? aiInferenceId : null,
+            jobId: data.jobId ?? null,
+          },
+          statusFrom: null,
+          statusTo: 'reported',
+          statusNotes: null,
+          createdAt: now,
+        });
+
+        return SubmitReportResultSchema.parse({
+          reportId,
+          canonicalIssueId,
+          canonicalPublicKey,
+          evidenceItemId,
+          aiInferenceId,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          category: data.category,
+          severity: data.severity,
+          jurisdiction: location.jurisdiction,
+          wardZone: location.wardZone,
+          lat: data.lat,
+          lng: data.lng,
+          status: 'reported',
+          createdAtIso: now.toISOString(),
+        });
+      });
+
+      return { ok: true, data: saved };
     },
   };
 }

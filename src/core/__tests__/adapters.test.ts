@@ -5,6 +5,7 @@ import {
   getPorts,
   resetAdapterCache,
 } from '@/core/adapters';
+import { resetLocalStore } from '@/core/adapters/local/store';
 import { SafeIdSchema, SampleIssueSchema } from '@/core/domain/types';
 import { computeAdapterModes, parseAppEnv } from '@/lib/env';
 
@@ -135,6 +136,7 @@ describe('getPorts() adapter factory', () => {
 
   afterEach(() => {
     resetAdapterCache();
+    resetLocalStore();
     vi.unstubAllEnvs();
   });
 
@@ -188,18 +190,17 @@ describe('getPorts() adapter factory', () => {
     expect(session).toEqual({ ok: true, data: null });
 
     const submit = await portsA.reports.submitDraft({
-      description: 'Test pothole',
+      description: 'Test pothole near Connaught Place inner circle',
       language: 'en',
       hideNamePublicly: false,
     });
-    expect(submit.ok).toBe(false);
-    if (!submit.ok) {
-      expect(submit.error.code).toBe('NOT_IMPLEMENTED');
-      expect(submit.error.ownerPhase).toBe(6);
+    expect(submit.ok).toBe(true);
+    if (submit.ok) {
+      expect(submit.data.reportId).toMatch(/^[0-9a-f-]{36}$/i);
     }
   });
 
-  it('binds DATA_SOURCE=aws and AUTH_MODE=cognito cleanly while still throwing explicitly for unbound AWS AI/storage flags', () => {
+  it('binds DATA_SOURCE=aws, AUTH_MODE=cognito, AI_MODE=bedrock, and STORAGE_MODE=s3 cleanly', () => {
     vi.stubEnv('DATA_SOURCE', 'aws');
     vi.stubEnv('AI_MODE', 'mock');
     vi.stubEnv('STORAGE_MODE', 'local');
@@ -209,6 +210,7 @@ describe('getPorts() adapter factory', () => {
     const awsDataPorts = getPorts();
     expect(awsDataPorts.modes.dataSource).toBe('aws');
     expect(awsDataPorts.modes.authMode).toBe('cognito');
+    expect(awsDataPorts.modes.isDemoMode).toBe(true);
 
     resetAdapterCache();
     vi.stubEnv('NODE_ENV', 'production');
@@ -217,7 +219,12 @@ describe('getPorts() adapter factory', () => {
     vi.stubEnv('STORAGE_MODE', 's3');
     vi.stubEnv('AUTH_MODE', 'cognito');
 
-    expect(() => getPorts()).toThrow(/AI_MODE=bedrock.*STORAGE_MODE=s3/);
+    const prodPorts = getPorts();
+    expect(prodPorts.modes.dataSource).toBe('aws');
+    expect(prodPorts.modes.aiMode).toBe('bedrock');
+    expect(prodPorts.modes.storageMode).toBe('s3');
+    expect(prodPorts.modes.authMode).toBe('cognito');
+    expect(prodPorts.modes.isDemoMode).toBe(false);
   });
 
   it('rebinds cleanly when adapter env modes change across calls', () => {
@@ -232,6 +239,7 @@ describe('getPorts() adapter factory', () => {
     expect(rebound.modes.authMode).toBe('cognito');
 
     vi.stubEnv('AI_MODE', 'bedrock');
-    expect(() => getPorts()).toThrow(/AI_MODE=bedrock/);
+    const bedrockRebound = getPorts();
+    expect(bedrockRebound.modes.aiMode).toBe('bedrock');
   });
 });

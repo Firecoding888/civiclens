@@ -12,6 +12,7 @@ import { createLocalStoragePort } from '@/core/adapters/local/upload-store';
 import {
   createPostgresIssueRepository,
   createPostgresProfileOps,
+  createPostgresReportRepository,
 } from '@/core/adapters/postgres';
 import { createS3StoragePort } from '@/core/adapters/s3';
 import type { AuthPort, CivicPorts } from '@/core/ports';
@@ -84,10 +85,15 @@ export function getPorts(): CivicPorts {
           ...profileOps,
         };
 
+  const reports =
+    modes.dataSource === 'aws'
+      ? createPostgresReportRepository()
+      : createLocalReportRepository();
+
   cachedPorts = {
     modes,
     issues,
-    reports: createLocalReportRepository(),
+    reports,
     moderation: createLocalModerationRepository(),
     ai,
     storage,

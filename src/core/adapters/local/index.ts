@@ -1,4 +1,14 @@
 import { getLocalStore, saveLocalStore } from '@/core/adapters/local/store';
+import { createLocalAiPipelinePort } from '@/core/adapters/local/ai-pipeline';
+import { createLocalStoragePort } from '@/core/adapters/local/upload-store';
+import {
+  inferWardAndJurisdiction,
+  PROMPT_VERSION,
+  SubmitReportRequestSchema,
+  SubmitReportResultSchema,
+} from '@/core/domain/report-intake';
+
+export { createLocalAiPipelinePort, createLocalStoragePort };
 import {
   computeMapAnalytics,
   PublicMapPayloadSchema,
@@ -29,12 +39,10 @@ import {
   type SampleIssue,
 } from '@/core/domain/types';
 import type {
-  AiPipelinePort,
   AuthPort,
   IssueRepository,
   ModerationRepository,
   ReportRepository,
-  StoragePort,
 } from '@/core/ports';
 import type {
   DelhiNcrSeedBundle,
@@ -525,16 +533,35 @@ export function createLocalIssueRepository(): IssueRepository {
 
 export function createLocalReportRepository(): ReportRepository {
   return {
-    async submitDraft() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 6,
-          message:
-            'Report submission ships in Phase 6 (AI Reporting Assistant).',
-        },
-      };
+    async submitDraft(input) {
+      const normalizedSummary =
+        input.description.trim().length >= 10
+          ? input.description.trim().slice(0, 800)
+          : `${input.description.trim() || 'Civic issue report'} submitted via draft.`;
+      const normalizedTitle =
+        input.description.trim().length >= 4
+          ? input.description.trim().slice(0, 160)
+          : 'Civic issue report';
+      const result = await this.submitReport!({
+        normalizedTitleEn: normalizedTitle,
+        normalizedSummaryEn: normalizedSummary,
+        category: input.category ?? 'pothole',
+        severity: 3,
+        suggestedAgency: 'NDMC',
+        originalLanguage: input.language,
+        originalText: input.description,
+        lat: 28.6139,
+        lng: 77.209,
+        hideNamePublicly: input.hideNamePublicly,
+        humanEditedFields: [],
+        reporterUserId: 'demo-resident-draft',
+        reporterDisplayName: 'Resident',
+        reporterRole: 'residents',
+      });
+      if (!result.ok) {
+        return result;
+      }
+      return { ok: true, data: { reportId: result.data.reportId } };
     },
     async listMyReports() {
       return {
@@ -546,6 +573,218 @@ export function createLocalReportRepository(): ReportRepository {
             'Resident report listings ship in Phase 4 (Resident Dashboard).',
         },
       };
+    },
+    async submitReport(input) {
+      const {
+        reporterUserId,
+        reporterDisplayName,
+        reporterRole,
+        ...payload
+      } = input;
+
+      const parsed = SubmitReportRequestSchema.safeParse(payload);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message:
+              parsed.error.issues[0]?.message ??
+              'Invalid report submission payload.',
+          },
+        };
+      }
+
+      const data = parsed.data;
+      const store = getLocalStore();
+      const nowIso = new Date().toISOString();
+
+      let profile = store.userProfiles.find(
+        (row) => row.cognitoSub === reporterUserId || row.id === reporterUserId,
+      );
+      if (!profile) {
+        const newProfileId = UUID_RE.test(reporterUserId)
+          ? reporterUserId
+          : crypto.randomUUID();
+        const cognitoSub = UUID_RE.test(reporterUserId)
+          ? `local:${reporterUserId}`
+          : reporterUserId;
+        profile = {
+          id: newProfileId,
+          cognitoSub,
+          displayName: reporterDisplayName.trim() || 'Resident',
+          email: `${newProfileId}@local.civiclens.invalid`,
+          role: reporterRole,
+          hideNamePublicly: data.hideNamePublicly,
+          isSeedPersona: false,
+          createdAtIso: nowIso,
+          updatedAtIso: nowIso,
+        };
+        store.userProfiles.push(profile);
+      }
+
+      const location = inferWardAndJurisdiction(
+        data.lat,
+        data.lng,
+        data.suggestedAgency,
+      );
+      const canonicalIssueId = crypto.randomUUID();
+      const reportId = crypto.randomUUID();
+      const evidenceItemId = crypto.randomUUID();
+      const aiInferenceId = crypto.randomUUID();
+      const canonicalPublicKey = `usr-rpt-${reportId.slice(0, 8)}`;
+
+      store.canonicalIssues.push({
+        id: canonicalIssueId,
+        publicKey: canonicalPublicKey,
+        title: data.normalizedTitleEn,
+        summaryEn: data.normalizedSummaryEn,
+        language: data.originalLanguage,
+        category: data.category,
+        open311Status: 'open',
+        workflowStatus: 'reported',
+        severity: data.severity,
+        wardZone: location.wardZone,
+        areaLabel: location.areaLabel,
+        jurisdiction: location.jurisdiction,
+        lat: data.lat,
+        lng: data.lng,
+        embedding: [],
+        embeddingModel: 'pending-phase-7',
+        evidenceCount: 1,
+        confirmCount: 0,
+        uniqueReporters: 1,
+        corroborationScore: 1,
+        priorityIndex: data.severity * 20,
+        isCanonicalHighlight: false,
+        mergedIntoIssueId: null,
+        resolutionNote: null,
+        version: 1,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+      });
+
+      const rawText =
+        data.originalText || data.editedTranscript || data.normalizedSummaryEn;
+      store.reports.push({
+        id: reportId,
+        reporterId: profile.id,
+        canonicalIssueId,
+        rawText,
+        normalizedTitleEn: data.normalizedTitleEn,
+        normalizedSummaryEn: data.normalizedSummaryEn,
+        language: data.originalLanguage,
+        category: data.category,
+        severity: data.severity,
+        lat: data.lat,
+        lng: data.lng,
+        hideNamePublicly: data.hideNamePublicly,
+        status: 'reported',
+        internalNote: null,
+        createdAtIso: nowIso,
+      });
+
+      const mediaType = data.photoKey
+        ? 'photo'
+        : data.audioKey
+          ? 'audio'
+          : 'text';
+      store.evidenceItems.push({
+        id: evidenceItemId,
+        publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+        reportId,
+        canonicalIssueId,
+        reporterId: profile.id,
+        mediaType,
+        language: data.originalLanguage,
+        originalText:
+          data.originalText || data.editedTranscript || data.normalizedTitleEn,
+        normalizedTextEn: data.normalizedSummaryEn,
+        s3Key: data.photoKey ?? data.audioKey ?? null,
+        publicAssetPath: null,
+        transcriptText: data.editedTranscript ?? null,
+        embedding: [],
+        embeddingModel: 'pending-phase-7',
+        hideNamePublicly: data.hideNamePublicly,
+        isOriginalEvidence: true,
+        createdAtIso: nowIso,
+      });
+
+      const hasAiMetadata = Boolean(data.provenance || data.extraction);
+      if (hasAiMetadata) {
+        store.aiInferences.push({
+          id: aiInferenceId,
+          reportId,
+          canonicalIssueId,
+          taskType: 'report_intake_extract',
+          modelId: data.provenance?.modelId ?? 'local-seeded-classifier-v1',
+          promptVersion: data.provenance?.promptVersion ?? PROMPT_VERSION,
+          mode: data.provenance?.mode ?? 'demo_fallback',
+          confidence:
+            data.provenance?.confidence ?? data.extraction?.confidence ?? 0.8,
+          factorsJson: {
+            factors: data.provenance?.factors ?? data.extraction?.factors ?? [],
+            humanEditedFields: data.humanEditedFields,
+          },
+          outputJson: (data.extraction ?? {
+            normalizedTitleEn: data.normalizedTitleEn,
+            normalizedSummaryEn: data.normalizedSummaryEn,
+            category: data.category,
+            severity: data.severity,
+            suggestedAgency: location.jurisdiction,
+            originalLanguage: data.originalLanguage,
+          }) as Record<string, unknown>,
+          overrideByUserId: null,
+          overrideNote: null,
+          createdAtIso: nowIso,
+        });
+      }
+
+      store.issueTimelineEvents.push({
+        id: crypto.randomUUID(),
+        canonicalIssueId,
+        eventType: 'report_submitted',
+        visibility: 'public',
+        actorUserId: profile.id,
+        actorLabel: profile.displayName,
+        hideActorName: data.hideNamePublicly,
+        summary: 'Report submitted and queued for verification.',
+        originalText: data.originalText || data.editedTranscript || null,
+        normalizedTextEn: data.normalizedSummaryEn,
+        language: data.originalLanguage,
+        payloadJson: {
+          reportId,
+          evidenceItemId,
+          aiInferenceId: hasAiMetadata ? aiInferenceId : null,
+          jobId: data.jobId ?? null,
+        },
+        statusFrom: null,
+        statusTo: 'reported',
+        statusNotes: null,
+        createdAtIso: nowIso,
+      });
+
+      saveLocalStore(store);
+
+      const result = SubmitReportResultSchema.parse({
+        reportId,
+        canonicalIssueId,
+        canonicalPublicKey,
+        evidenceItemId,
+        aiInferenceId,
+        normalizedTitleEn: data.normalizedTitleEn,
+        normalizedSummaryEn: data.normalizedSummaryEn,
+        category: data.category,
+        severity: data.severity,
+        jurisdiction: location.jurisdiction,
+        wardZone: location.wardZone,
+        lat: data.lat,
+        lng: data.lng,
+        status: 'reported',
+        createdAtIso: nowIso,
+      });
+
+      return { ok: true, data: result };
     },
   };
 }
@@ -571,70 +810,6 @@ export function createLocalModerationRepository(): ModerationRepository {
           ownerPhase: 9,
           message:
             'Moderator status transitions ship in Phase 9 (Moderation & Accountability).',
-        },
-      };
-    },
-  };
-}
-
-export function createLocalAiPipelinePort(): AiPipelinePort {
-  return {
-    async classifyReport() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 6,
-          message:
-            'Multimodal issue classification ships in Phase 6 (Bedrock/mock pipeline).',
-        },
-      };
-    },
-    async transcribeVoice() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 6,
-          message:
-            'Voice transcription ships in Phase 6 (Amazon Transcribe/mock pipeline).',
-        },
-      };
-    },
-    async generateEmbedding() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 7,
-          message:
-            'Cross-lingual embedding generation ships in Phase 7 (Deduplication Engine).',
-        },
-      };
-    },
-  };
-}
-
-export function createLocalStoragePort(): StoragePort {
-  return {
-    async createPresignedUpload() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 2,
-          message:
-            'Presigned S3 upload URLs ship in Phase 2 (AWS Infrastructure).',
-        },
-      };
-    },
-    async getPublicReadUrl() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 2,
-          message: 'Evidence read URLs ship in Phase 2 (AWS Infrastructure).',
         },
       };
     },

@@ -56,6 +56,13 @@ export interface AiPipelineHandlerResponse {
  * - s3:GetObject / s3:PutObject (NO s3:HeadObject)
  * - transcribe:StartTranscriptionJob / GetTranscriptionJob
  * - bedrock:InvokeModel (NO bedrock:Converse change needed)
+ *
+ * IMPORTANT AWS Transcribe API constraint:
+ * Do NOT combine `IdentifyMultipleLanguages: true` with `ContentRedaction`
+ * or `ModelSettings.LanguageModelName` in StartTranscriptionJob requests.
+ * AWS Transcribe rejects custom language models with multi-language ID and
+ * skips PII redaction for `hi-IN` / `en-IN` — CivicLens handles PII stripping
+ * in its own DTO/redaction layer instead.
  */
 export async function handler(
   rawEvent: unknown,
