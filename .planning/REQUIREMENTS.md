@@ -75,10 +75,10 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Moderator Dashboard
 
-- [ ] **MOD-01**: Authenticated moderator accesses a role-gated Moderator Dashboard built in the Resident Dashboard visual language with a unified triage queue (`Needs Verification`, `Duplicate Review`, `Reopened`, `High Severity`).
-- [ ] **MOD-02**: Moderator can inspect duplicate candidates side-by-side and execute transactional, reversible **Merge**, **Unmerge**, and **Split** actions backed by pre-mutation snapshots (`issue_merges`), optimistic locking (`version`), conflict checks, and paired compensating timeline events without deleting evidence.
-- [ ] **MOD-03**: Moderator can verify or reject reports (with mandatory reason), override AI category/severity (logged as human override against `ai_inferences`), and advance canonical issue stages with Open311-compatible `status_notes` and optional resolution proof photo.
-- [ ] **MOD-04**: When a moderator attaches a resolution closing photo, an advisory Bedrock multimodal before/after check compares it against issue evidence and flags blank, recycled, or mismatched images without auto-rejecting.
+- [x] **MOD-01**: Authenticated moderator accesses a role-gated Moderator Dashboard built in the Resident Dashboard visual language with a unified triage queue (`Needs Verification`, `Duplicate Review`, `Reopened`, `High Severity`).
+- [x] **MOD-02**: Moderator can inspect duplicate candidates side-by-side and execute transactional, reversible **Merge**, **Unmerge**, and **Split** actions backed by pre-mutation snapshots (`issue_merges`), optimistic locking (`version`), conflict checks, and paired compensating timeline events without deleting evidence.
+- [x] **MOD-03**: Moderator can verify or reject reports (with mandatory reason), override AI category/severity (logged as human override against `ai_inferences`), and advance canonical issue stages with Open311-compatible `status_notes` and optional resolution proof photo.
+- [x] **MOD-04**: When a moderator attaches a resolution closing photo, an advisory Bedrock multimodal before/after check compares it against issue evidence and flags blank, recycled, or mismatched images without auto-rejecting.
 
 ### Testing & Deployment
 
@@ -171,10 +171,10 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | TIME-02 | Phase 8 | Pending |
 | TIME-03 | Phase 8 | Pending |
 | TIME-04 | Phase 8 | Pending |
-| MOD-01 | Phase 9 | Pending |
-| MOD-02 | Phase 9 | Pending |
-| MOD-03 | Phase 9 | Pending |
-| MOD-04 | Phase 9 | Pending |
+| MOD-01 | Phase 9 | Complete |
+| MOD-02 | Phase 9 | Complete |
+| MOD-03 | Phase 9 | Complete |
+| MOD-04 | Phase 9 | Complete |
 | TEST-01 | Phase 10 | Pending |
 | TEST-02 | Phase 10 | Pending |
 | DEP-01 | Phase 10 | Pending |

@@ -19,7 +19,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - [x] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance. (completed 2026-12-25)
 - [x] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups. (completed 2026-12-25)
 - [ ] **Phase 8: Evidence Timeline** - Build `/issues/[id]` unifying chronological evidence, AI decisions, multilingual Original HI↔EN toggles, `"Why?"` provenance popovers, idempotent `"+1 Confirm / Follow"`, resolution proof, and resident reopen flow.
-- [ ] **Phase 9: Moderator Dashboard** - Build role-gated `/moderator` triage queue, side-by-side duplicate review, transactional reversible Merge/Unmerge/Split controls, AI overrides, lifecycle stage advancement, and advisory closing-photo verification.
+- [x] **Phase 9: Moderator Dashboard** - Build role-gated `/moderator` triage queue, side-by-side duplicate review, transactional reversible Merge/Unmerge/Split controls, AI overrides, lifecycle stage advancement, and advisory closing-photo verification. (completed 2026-12-25)
 - [ ] **Phase 10: Testing and Deployment** - Pass strict TypeScript, ESLint, unit, adapter contract parity, and Playwright E2E checks; deploy production Amplify Hosting (`ALLOW_DEMO_FALLBACK=false`) with `seed:reset` hygiene and hackathon submission package.
 
 ## Phase Details
@@ -176,7 +176,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   3. Moderator can verify or reject reports (with mandatory reason), override AI category or severity (logged as human override against `ai_inferences`), and advance canonical issue stages with Open311-compatible `status_notes` and optional resolution proof photos.
   4. Attaching a closing resolution photo triggers an advisory Bedrock multimodal before/after comparison against issue evidence that flags blank, recycled, or mismatched images without auto-rejecting.
 
-**Plans:** TBD
+**Plans:** 4/4 plans complete
 **UI hint**: yes
 
 ### Phase 10: Testing and Deployment
@@ -210,7 +210,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. AI Reporting Assistant | 4/4 | Complete | 2026-12-25 |
 | 7. Duplicate Detection | 4/4 | Complete | 2026-12-25 |
 | 8. Evidence Timeline | 0/TBD | Not started | - |
-| 9. Moderator Dashboard | 0/TBD | Not started | - |
+| 9. Moderator Dashboard | 4/4 | Complete | 2026-12-25 |
 | 10. Testing and Deployment | 0/TBD | Not started | - |
 
 ---
