@@ -38,7 +38,6 @@ export function PublicHeader() {
   const navItems = [
     { href: '/map', label: t.nav.map },
     { href: '/dashboard', label: t.nav.dashboard },
-    { href: '/design-system', label: t.nav.designSystem },
   ];
 
   return (

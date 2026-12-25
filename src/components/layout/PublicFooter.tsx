@@ -34,13 +34,6 @@ export function PublicFooter({ isDemoMode }: PublicFooterProps) {
             >
               <Link href="/map">{t.footer.primaryCta}</Link>
             </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="min-h-12 rounded-xl px-6 text-[14px] leading-[1.5] font-semibold"
-            >
-              <Link href="/design-system">{t.footer.secondaryCta}</Link>
-            </Button>
           </div>
         </div>
 
@@ -57,12 +50,6 @@ export function PublicFooter({ isDemoMode }: PublicFooterProps) {
               className="text-[14px] leading-[1.5] font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               {t.nav.dashboard}
-            </Link>
-            <Link
-              href="/design-system"
-              className="text-[14px] leading-[1.5] font-semibold text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {t.nav.designSystem}
             </Link>
           </div>
 

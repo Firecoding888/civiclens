@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PublicFooter } from '@/components/layout/PublicFooter';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { AuthSessionProvider } from '@/components/providers/AuthSessionProvider';
 import { ModalScrollLockProvider } from '@/components/providers/ModalScrollLockProvider';
@@ -80,5 +81,33 @@ describe('Shell accessibility (skip link & active route)', () => {
     const main = screen.getByRole('main');
     expect(main).toHaveAttribute('id', 'main-content');
     expect(main).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('omits Design System links from PublicHeader (desktop & mobile) and PublicFooter', () => {
+    renderWithProviders(
+      <>
+        <PublicHeader />
+        <PublicFooter isDemoMode={false} />
+      </>,
+      'en',
+    );
+
+    expect(
+      screen.queryByRole('link', { name: /design system/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelectorAll('a[href="/design-system"]'),
+    ).toHaveLength(0);
+
+    // Open mobile navigation sheet and verify absence there too.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open navigation menu' }),
+    );
+    expect(
+      screen.queryByRole('link', { name: /design system/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelectorAll('a[href="/design-system"]'),
+    ).toHaveLength(0);
   });
 });
