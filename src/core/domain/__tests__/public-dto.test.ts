@@ -135,7 +135,34 @@ describe('Public DTO strict PII allowlists & timeline filtering', () => {
     expect(JSON.stringify(dto)).not.toContain('INTERNAL-TRIAGE-NOTE-ONLY');
   });
 
-  it('rejects forbidden PII keys under .strict()', () => {
+  it('defaults version to 1 on legacy inputs and accepts valid aiProvenance on timeline events', () => {
+    const legacy = toPublicIssueDTO(VALID_ISSUE_INPUT);
+    expect(legacy.version).toBe(1);
+
+    const enriched = toPublicIssueDTO({
+      ...VALID_ISSUE_INPUT,
+      issue: { ...VALID_ISSUE_INPUT.issue, version: 4 },
+      timelineEvents: [
+        {
+          ...VALID_ISSUE_INPUT.timelineEvents[0]!,
+          aiProvenance: {
+            taskType: 'classify_issue',
+            modelId: 'local-seeded-classifier-v1',
+            promptVersion: 'v1.0.0',
+            mode: 'demo_fallback' as const,
+            confidence: 0.91,
+            factors: ['Category: pothole', 'Agency: NDMC'],
+            isHumanOverridden: false,
+            overrideNote: null,
+          },
+        },
+      ],
+    });
+    expect(enriched.version).toBe(4);
+    expect(enriched.timelineEvents[0]?.aiProvenance?.confidence).toBe(0.91);
+  });
+
+  it('rejects forbidden PII keys under .strict() at top level and inside aiProvenance', () => {
     const base = toPublicIssueDTO(VALID_ISSUE_INPUT);
     for (const forbiddenKey of [
       'email',
@@ -145,10 +172,33 @@ describe('Public DTO strict PII allowlists & timeline filtering', () => {
       'cognitoSub',
       's3Key',
       'internalNote',
+      'overrideByUserId',
     ]) {
       const candidate = { ...base, [forbiddenKey]: 'leak' };
       expect(PublicIssueDTOSchema.safeParse(candidate).success).toBe(false);
     }
+
+    const withLeakedProvenance = {
+      ...base,
+      timelineEvents: [
+        {
+          ...base.timelineEvents[0]!,
+          aiProvenance: {
+            modelId: 'local-seeded-classifier-v1',
+            promptVersion: 'v1.0.0',
+            mode: 'demo_fallback',
+            confidence: 0.9,
+            factors: ['Category: pothole'],
+            isHumanOverridden: true,
+            overrideNote: 'Checked',
+            overrideByUserId: 'mod-uuid-secret',
+          },
+        },
+      ],
+    };
+    expect(PublicIssueDTOSchema.safeParse(withLeakedProvenance).success).toBe(
+      false,
+    );
   });
 
   it('rejects external http:// or https:// asset URLs in PublicEvidenceDTOSchema', () => {
