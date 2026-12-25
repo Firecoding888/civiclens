@@ -2,8 +2,10 @@
 phase: 12
 slug: editorial-assets-landing-and-sign-in
 milestone: v1.1
-status: passed_awaiting_approval
+status: approved
 verified_at: 2026-12-25
+visual_svg_review: approved (seed-evidence-contact-sheet.md)
+live_browser_screenshots: human_needed (Chromium unavailable locally; tracked under Phase 15 POL-VER-03)
 requirements:
   - POL-ASSET-01
   - POL-LAND-01
