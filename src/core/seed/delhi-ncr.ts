@@ -5,10 +5,17 @@ import type {
   LanguageCode,
 } from '@/core/domain/types';
 
-export const SEED_EMBEDDING_MODEL = 'local-seeded-v1';
+import {
+  createSemanticEmbedding,
+  EMBEDDING_DIMENSIONS,
+  formatEmbeddingInputText,
+  SEED_EMBEDDING_MODEL,
+} from '../domain/duplicate-detection';
+import { recomputeCanonicalMetrics } from '../domain/metrics';
+
+export { EMBEDDING_DIMENSIONS, SEED_EMBEDDING_MODEL };
 export const SEED_CLASSIFIER_MODEL = 'local-seeded-classifier-v1';
 export const SEED_PROMPT_VERSION = 'v1.0.0';
-export const EMBEDDING_DIMENSIONS = 1024;
 
 export type SeedUserRole = 'residents' | 'moderators' | 'analysts';
 export type SeedMediaType = 'photo' | 'audio' | 'text';
@@ -244,44 +251,24 @@ const CATEGORY_PREVIEW_ASSETS: Record<IssueCategory, string> = {
   drainage: '/seed-evidence/drainage-preview.svg',
 };
 
-const TOPIC_INDEX_MAP: Record<IssueCategory, number> = {
-  pothole: 0,
-  garbage: 1,
-  water_leakage: 2,
-  streetlight: 3,
-  drainage: 4,
+const TOPIC_INDEX_CATEGORY_MAP: Record<number, IssueCategory> = {
+  0: 'pothole',
+  1: 'garbage',
+  2: 'water_leakage',
+  3: 'streetlight',
+  4: 'drainage',
 };
 
 /**
- * Generates a deterministic 1024-dim unit vector anchored in a topic subspace so
- * same-category items align tightly in cosine space while distinct categories separate cleanly.
+ * Backward-compatible deterministic 1024-dim unit vector helper delegating to
+ * the semantic `local-seeded-v1` embedding (avoids topic-only false auto-links).
  */
 export function createDeterministicEmbedding(
   seedKey: string,
   topicIndex: number,
 ): number[] {
-  const vec = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
-  const blockSize = 128;
-  const topicOffset = ((topicIndex % 8) + 8) % 8 * blockSize;
-
-  let state = hashSeed(seedKey) || 1;
-  const nextRand = () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return (state / 0xffffffff) * 2 - 1;
-  };
-
-  for (let i = 0; i < EMBEDDING_DIMENSIONS; i += 1) {
-    const inTopicBand = i >= topicOffset && i < topicOffset + blockSize;
-    const baseSignal = inTopicBand ? 0.65 + 0.25 * nextRand() : 0.06 * nextRand();
-    vec[i] = baseSignal;
-  }
-
-  let sumSq = 0;
-  for (let i = 0; i < EMBEDDING_DIMENSIONS; i += 1) {
-    sumSq += vec[i] * vec[i];
-  }
-  const norm = Math.sqrt(sumSq) || 1;
-  return vec.map((v) => Number((v / norm).toFixed(6)));
+  const category = TOPIC_INDEX_CATEGORY_MAP[((topicIndex % 8) + 8) % 8];
+  return createSemanticEmbedding(seedKey, category);
 }
 
 interface RawEvidenceSpec {
@@ -1405,21 +1392,6 @@ const RAW_ISSUES: readonly RawIssueSpec[] = [
   },
 ];
 
-function computeScores(
-  severity: number,
-  evidenceCount: number,
-  uniqueReporters: number,
-  confirmCount: number,
-): { corroborationScore: number; priorityIndex: number } {
-  const corroborationScore = Number(
-    Math.min(1, uniqueReporters * 0.18 + confirmCount * 0.03 + evidenceCount * 0.05).toFixed(2),
-  );
-  const priorityIndex = Number(
-    Math.min(100, severity * 14 + evidenceCount * 4 + confirmCount * 1.5).toFixed(1),
-  );
-  return { corroborationScore, priorityIndex };
-}
-
 export function buildDelhiNcrSeed(): DelhiNcrSeedBundle {
   const baseCreated = '2026-12-15T08:00:00.000Z';
 
@@ -1485,20 +1457,19 @@ export function buildDelhiNcrSeed(): DelhiNcrSeedBundle {
 
   for (const raw of RAW_ISSUES) {
     const issueId = issueUuidByKey.get(raw.publicKey)!;
-    const topicIdx = raw.topicOverride ?? TOPIC_INDEX_MAP[raw.category];
-    const issueEmbedding = createDeterministicEmbedding(
-      `issue:${raw.publicKey}`,
-      topicIdx,
+    const issueEmbedding = createSemanticEmbedding(
+      formatEmbeddingInputText(raw.title, raw.summaryEn),
+      raw.category,
     );
     const uniqueReporterIds = new Set(
       raw.evidence.map((ev) => REPORTER_KEY_MAP[ev.reporterKey]),
     );
-    const { corroborationScore, priorityIndex } = computeScores(
-      raw.severity,
-      raw.evidence.length,
-      uniqueReporterIds.size,
-      raw.confirmCount,
-    );
+    const { corroborationScore, priorityIndex } = recomputeCanonicalMetrics({
+      severity: raw.severity,
+      evidenceCount: raw.evidence.length,
+      uniqueReporters: uniqueReporterIds.size,
+      confirmCount: raw.confirmCount,
+    });
     const mergedIntoIssueId = raw.mergedIntoPublicKey
       ? (issueUuidByKey.get(raw.mergedIntoPublicKey) ?? null)
       : null;
@@ -1571,7 +1542,10 @@ export function buildDelhiNcrSeed(): DelhiNcrSeedBundle {
         s3Key: ev.includeAsset ? `evidence/${raw.publicKey}/${ev.publicKey}.svg` : null,
         publicAssetPath: ev.includeAsset ? CATEGORY_PREVIEW_ASSETS[raw.category] : null,
         transcriptText: ev.transcriptText ?? null,
-        embedding: createDeterministicEmbedding(`evidence:${ev.publicKey}`, topicIdx),
+        embedding: createSemanticEmbedding(
+          ev.normalizedTextEn || ev.originalText,
+          raw.category,
+        ),
         embeddingModel: SEED_EMBEDDING_MODEL,
         hideNamePublicly: Boolean(ev.hideNamePublicly),
         isOriginalEvidence: ev.isOriginalEvidence ?? true,
