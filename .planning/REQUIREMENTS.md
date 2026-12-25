@@ -53,11 +53,11 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### AI Reporting Assistant
 
-- [ ] **AI-01**: Authenticated resident can submit a civic report using a guided, mobile-first flow combining Photo (client-compressed, EXIF-stripped JPEG/PNG/WebP), Text (EN/HI/Hinglish), Voice (`MediaRecorder` handling Chrome WebM + iOS Safari MP4 with file upload fallback), Delhi NCR MapLibre pin drop/GPS, and the `"Hide Name Publicly"` toggle.
-- [ ] **AI-02**: Media uploads route directly to S3 via presigned PUT URLs (or local adapter storage) and trigger asynchronous Lambda processing to stay within Amplify SSR payload (6 MB) and timeout (30s) limits.
-- [ ] **AI-03**: Voice submissions transcribe via Amazon Transcribe Batch (`hi-IN` / `en-IN` with `IdentifyMultipleLanguages` and an explicit `Auto / Hindi / English` selector for short <30s clips, without incompatible PII redaction or custom LM flags), surfacing an editable transcript before final submission.
-- [ ] **AI-04**: Amazon Bedrock `ConverseCommand` (forced strict tool schema, XML-delimited user input, Zod output validation) classifies photo + transcript + text into category, subcategory, severity (1–5), urgency rationale, `normalizedTitleEn`, `normalizedSummaryEn`, original language, landmark hints, suggested agency, actionability flag, and vision-text consistency hint—presented as an editable pre-fill step.
-- [ ] **AI-05**: Every AI inference persists structured provenance (`modelId`, `promptVersion`, mode `live_aws | demo_fallback`, confidence %, contributing factors, human override actor) in `ai_inferences` and renders crisp provenance badges with expandable `"Why?"` details.
+- [x] **AI-01**: Authenticated resident can submit a civic report using a guided, mobile-first flow combining Photo (client-compressed, EXIF-stripped JPEG/PNG/WebP), Text (EN/HI/Hinglish), Voice (`MediaRecorder` handling Chrome WebM + iOS Safari MP4 with file upload fallback), Delhi NCR MapLibre pin drop/GPS, and the `"Hide Name Publicly"` toggle.
+- [x] **AI-02**: Media uploads route directly to S3 via presigned PUT URLs (or local adapter storage) and trigger asynchronous Lambda processing to stay within Amplify SSR payload (6 MB) and timeout (30s) limits.
+- [x] **AI-03**: Voice submissions transcribe via Amazon Transcribe Batch (`hi-IN` / `en-IN` with `IdentifyMultipleLanguages` and an explicit `Auto / Hindi / English` selector for short <30s clips, without incompatible PII redaction or custom LM flags), surfacing an editable transcript before final submission.
+- [x] **AI-04**: Amazon Bedrock `ConverseCommand` (forced strict tool schema, XML-delimited user input, Zod output validation) classifies photo + transcript + text into category, subcategory, severity (1–5), urgency rationale, `normalizedTitleEn`, `normalizedSummaryEn`, original language, landmark hints, suggested agency, actionability flag, and vision-text consistency hint—presented as an editable pre-fill step.
+- [x] **AI-05**: Every AI inference persists structured provenance (`modelId`, `promptVersion`, mode `live_aws | demo_fallback`, confidence %, contributing factors, human override actor) in `ai_inferences` and renders crisp provenance badges with expandable `"Why?"` details.
 
 ### Hybrid-Confidence Duplicate Detection
 
@@ -158,11 +158,11 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | MAP-03 | Phase 5 | Pending |
 | MAP-04 | Phase 5 | Pending |
 | MAP-05 | Phase 5 | Pending |
-| AI-01 | Phase 6 | Pending |
-| AI-02 | Phase 6 | Pending |
-| AI-03 | Phase 6 | Pending |
-| AI-04 | Phase 6 | Pending |
-| AI-05 | Phase 6 | Pending |
+| AI-01 | Phase 6 | Complete |
+| AI-02 | Phase 6 | Complete |
+| AI-03 | Phase 6 | Complete |
+| AI-04 | Phase 6 | Complete |
+| AI-05 | Phase 6 | Complete |
 | DEDUP-01 | Phase 7 | Pending |
 | DEDUP-02 | Phase 7 | Pending |
 | DEDUP-03 | Phase 7 | Pending |

@@ -16,7 +16,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - [x] **Phase 3: Authentication and Database** - Implement Cognito RBAC + local demo personas, `"Hide Name Publicly"` privacy masking, non-destructive Evidence Graph PostgreSQL schema, deterministic Delhi NCR seed dataset, and PII-stripped public DTOs. (completed 2026-12-24)
 - [x] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation. (completed 2026-12-24)
 - [x] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer. (completed 2026-12-25)
-- [ ] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance.
+- [x] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance. (completed 2026-12-25)
 - [ ] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups.
 - [ ] **Phase 8: Evidence Timeline** - Build `/issues/[id]` unifying chronological evidence, AI decisions, multilingual Original HI↔EN toggles, `"Why?"` provenance popovers, idempotent `"+1 Confirm / Follow"`, resolution proof, and resident reopen flow.
 - [ ] **Phase 9: Moderator Dashboard** - Build role-gated `/moderator` triage queue, side-by-side duplicate review, transactional reversible Merge/Unmerge/Split controls, AI overrides, lifecycle stage advancement, and advisory closing-photo verification.
@@ -124,7 +124,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   4. Bedrock `ConverseCommand` (forced strict tool schema, XML-delimited user input, Zod output validation) classifies photo, transcript, and text into editable pre-filled fields: category, subcategory, severity (1–5), urgency rationale, `normalizedTitleEn`, `normalizedSummaryEn`, original language, landmark hints, suggested agency, actionability flag, and vision-text consistency hint.
   5. Every AI inference persists structured provenance (`modelId`, `promptVersion`, mode `live_aws | demo_fallback`, confidence %, contributing factors, human override actor) in `ai_inferences` and renders crisp provenance badges with expandable `"Why?"` details.
 
-**Plans:** TBD
+**Plans:** 4/4 plans complete
 **UI hint**: yes
 
 *Research flag:* Empirical spike during `/gsd-plan-phase 6` — test 5–15s real Delhi NCR Hinglish audio clips across Chrome WebM and Safari MP4 to compare `IdentifyMultipleLanguages` vs explicit `LanguageCode`, and measure Bedrock `ConverseCommand` strict-schema cold-start latency.
@@ -207,7 +207,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 3. Authentication and Database | 4/4 | Complete    | 2026-12-24 |
 | 4. Resident Dashboard | 2/2 | Complete   | 2026-12-24 |
 | 5. Civic Intelligence Map | 3/3 | Complete   | 2026-12-25 |
-| 6. AI Reporting Assistant | 0/TBD | Not started | - |
+| 6. AI Reporting Assistant | 4/4 | Complete | 2026-12-25 |
 | 7. Duplicate Detection | 0/TBD | Not started | - |
 | 8. Evidence Timeline | 0/TBD | Not started | - |
 | 9. Moderator Dashboard | 0/TBD | Not started | - |
