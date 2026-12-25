@@ -417,6 +417,25 @@ export interface Dictionary {
     viewIssueTimelineCta: string;
     goToDashboardCta: string;
     reportAnotherCta: string;
+    dupCheckingLabel: string;
+    dupCheckUnavailable: string;
+    dupPromptHeading: string;
+    dupPromptSubheading: string;
+    dupAutoLinkNoticeTitle: string;
+    dupAutoLinkNoticeBody: string;
+    dupDistanceTemplate: string;
+    dupMatchScoreTemplate: string;
+    dupFactorSameCategory: string;
+    dupFactorTextMatchTemplate: string;
+    dupFactorGeoFallback: string;
+    dupConfirmAttachCta: string;
+    dupSubmitSeparateCta: string;
+    dupAutoLinkedSuccessHeading: string;
+    dupAutoLinkedSuccessBody: string;
+    dupAttachedSuccessHeading: string;
+    dupUndoPrompt: string;
+    dupUndoingLabel: string;
+    dupUndoSuccess: string;
   };
 }
 
@@ -888,6 +907,30 @@ export const dictionaries: Record<Locale, Dictionary> = {
       viewIssueTimelineCta: 'View Issue Timeline',
       goToDashboardCta: 'Go to Dashboard',
       reportAnotherCta: 'Report Another Issue',
+      dupCheckingLabel: 'Checking for nearby duplicate issues...',
+      dupCheckUnavailable:
+        'Nearby duplicate check is temporarily unavailable. You can still submit your report.',
+      dupPromptHeading: 'Similar nearby issue found',
+      dupPromptSubheading:
+        'Confirm and attach your evidence to strengthen one canonical record, or submit separately.',
+      dupAutoLinkNoticeTitle: 'Likely exact match detected',
+      dupAutoLinkNoticeBody:
+        'Submitting will automatically link your evidence to this nearby record. You can undo after submitting.',
+      dupDistanceTemplate: '{meters} m away',
+      dupMatchScoreTemplate: '{percent}% match',
+      dupFactorSameCategory: 'Same category',
+      dupFactorTextMatchTemplate: '{percent}% text match',
+      dupFactorGeoFallback: 'Location & category match',
+      dupConfirmAttachCta: '+1 Confirm & Attach My Evidence',
+      dupSubmitSeparateCta: 'Submit as Separate Issue',
+      dupAutoLinkedSuccessHeading:
+        'Evidence linked to an existing canonical issue',
+      dupAutoLinkedSuccessBody:
+        'Your evidence strengthened the verified record below. No duplicate ticket was created.',
+      dupAttachedSuccessHeading: 'Confirmed & evidence attached',
+      dupUndoPrompt: 'Not the same issue? Submit as Separate Issue',
+      dupUndoingLabel: 'Splitting into separate issue...',
+      dupUndoSuccess: 'Moved your evidence to a new separate issue.',
     },
   },
   hi: {
@@ -1357,6 +1400,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
       viewIssueTimelineCta: 'इशू टाइमलाइन देखें',
       goToDashboardCta: 'डैशबोर्ड पर जाएं',
       reportAnotherCta: 'दूसरी समस्या रिपोर्ट करें',
+      dupCheckingLabel: 'पास की समान समस्याओं की जांच हो रही है...',
+      dupCheckUnavailable:
+        'समान समस्याओं की जांच अभी उपलब्ध नहीं है। आप फिर भी अपनी रिपोर्ट जमा कर सकते हैं।',
+      dupPromptHeading: 'पास में मिलती-जुलती समस्या मिली',
+      dupPromptSubheading:
+        'एक मुख्य रिकॉर्ड मजबूत करने के लिए पुष्टि कर अपना साक्ष्य जोड़ें, या अलग से दर्ज करें।',
+      dupAutoLinkNoticeTitle: 'सटीक समान समस्या मिली',
+      dupAutoLinkNoticeBody:
+        'जमा करने पर आपका साक्ष्य इस नजदीकी रिकॉर्ड से स्वतः जुड़ जाएगा। आप बाद में इसे अलग कर सकते हैं।',
+      dupDistanceTemplate: '{meters} m दूर',
+      dupMatchScoreTemplate: '{percent}% मिलान',
+      dupFactorSameCategory: 'एक ही श्रेणी',
+      dupFactorTextMatchTemplate: '{percent}% टेक्स्ट मिलान',
+      dupFactorGeoFallback: 'स्थान व श्रेणी मिलान',
+      dupConfirmAttachCta: '+1 पुष्टि करें और साक्ष्य जोड़ें',
+      dupSubmitSeparateCta: 'अलग समस्या के रूप में जमा करें',
+      dupAutoLinkedSuccessHeading: 'साक्ष्य मौजूदा मुख्य समस्या से जुड़ गया',
+      dupAutoLinkedSuccessBody:
+        'आपके साक्ष्य ने नीचे दिए गए सत्यापित रिकॉर्ड को मजबूत किया है। कोई डुप्लिकेट टिकट नहीं बना।',
+      dupAttachedSuccessHeading: 'पुष्टि हुई और साक्ष्य जुड़ गया',
+      dupUndoPrompt: 'यह अलग समस्या है? अलग से जमा करें',
+      dupUndoingLabel: 'अलग समस्या के रूप में सहेजा जा रहा है...',
+      dupUndoSuccess: 'आपका साक्ष्य नई अलग समस्या में स्थानांतरित कर दिया गया।',
     },
   },
 };
