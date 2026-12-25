@@ -17,7 +17,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - [x] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation. (completed 2026-12-24)
 - [x] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer. (completed 2026-12-25)
 - [x] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance. (completed 2026-12-25)
-- [ ] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups.
+- [x] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups. (completed 2026-12-25)
 - [ ] **Phase 8: Evidence Timeline** - Build `/issues/[id]` unifying chronological evidence, AI decisions, multilingual Original HI↔EN toggles, `"Why?"` provenance popovers, idempotent `"+1 Confirm / Follow"`, resolution proof, and resident reopen flow.
 - [ ] **Phase 9: Moderator Dashboard** - Build role-gated `/moderator` triage queue, side-by-side duplicate review, transactional reversible Merge/Unmerge/Split controls, AI overrides, lifecycle stage advancement, and advisory closing-photo verification.
 - [ ] **Phase 10: Testing and Deployment** - Pass strict TypeScript, ESLint, unit, adapter contract parity, and Playwright E2E checks; deploy production Amplify Hosting (`ALLOW_DEMO_FALLBACK=false`) with `seed:reset` hygiene and hackathon submission package.
@@ -142,7 +142,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   3. On a medium-confidence match during submission, the resident sees the top 1–3 nearby canonical issues (photo, distance in meters, status, match factors) and can choose `"+1 Confirm & Attach My Evidence"` or `"Submit as Separate Issue"`.
   4. Linking, confirming, merging, or splitting evidence automatically recomputes canonical metrics (`evidenceCount`, `confirmCount`, `uniqueReporters`, `corroborationScore`, `priorityIndex`).
 
-**Plans:** TBD
+**Plans:** 4/4 plans complete
 **UI hint**: yes
 
 *Research flag:* Calibrate hybrid scoring weights (`geo`, `vector`, `category`, `temporal`) and `0.60` / `0.88` thresholds against a labeled EN/HI/Hinglish Delhi NCR true-positive + hard-negative evaluation fixture during `/gsd-plan-phase 7`.
@@ -208,7 +208,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 4. Resident Dashboard | 2/2 | Complete   | 2026-12-24 |
 | 5. Civic Intelligence Map | 3/3 | Complete   | 2026-12-25 |
 | 6. AI Reporting Assistant | 4/4 | Complete | 2026-12-25 |
-| 7. Duplicate Detection | 0/TBD | Not started | - |
+| 7. Duplicate Detection | 4/4 | Complete | 2026-12-25 |
 | 8. Evidence Timeline | 0/TBD | Not started | - |
 | 9. Moderator Dashboard | 0/TBD | Not started | - |
 | 10. Testing and Deployment | 0/TBD | Not started | - |

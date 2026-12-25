@@ -61,10 +61,10 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Hybrid-Confidence Duplicate Detection
 
-- [ ] **DEDUP-01**: Duplicate candidate search runs a spatial CTE pre-filter (`geography(Point, 4326)` category-tuned meter radius) plus exact cosine similarity over 1024-dim embeddings (`cohere.embed-multilingual-v3` via `InvokeModelCommand` primary, `amazon.titan-embed-text-v2:0` fallback, `embedding_model` guard) generated from the normalized EN summary; local fallback executes equivalent Haversine + cosine matching.
-- [ ] **DEDUP-02**: Matching scores route through 3 confidence bands: High (`>=0.88`, same-category tight radius) auto-links with a reversible audit event; Medium (`0.60–0.87`) prompts the resident; Low (`<0.60`) creates a new canonical issue while surfacing borderline pairs to the Moderator queue.
-- [ ] **DEDUP-03**: During submission of a medium-confidence match, resident sees top 1–3 nearby canonical issues (photo, distance in meters, status, match factors) and can choose `"+1 Confirm & Attach My Evidence"` or `"Submit as Separate Issue"`.
-- [ ] **DEDUP-04**: Linking, confirming, merging, or splitting evidence automatically recomputes canonical metrics (`evidenceCount`, `confirmCount`, `uniqueReporters`, `corroborationScore`, `priorityIndex`).
+- [x] **DEDUP-01**: Duplicate candidate search runs a spatial CTE pre-filter (`geography(Point, 4326)` category-tuned meter radius) plus exact cosine similarity over 1024-dim embeddings (`cohere.embed-multilingual-v3` via `InvokeModelCommand` primary, `amazon.titan-embed-text-v2:0` fallback, `embedding_model` guard) generated from the normalized EN summary; local fallback executes equivalent Haversine + cosine matching.
+- [x] **DEDUP-02**: Matching scores route through 3 confidence bands: High (`>=0.88`, same-category tight radius) auto-links with a reversible audit event; Medium (`0.60–0.87`) prompts the resident; Low (`<0.60`) creates a new canonical issue while surfacing borderline pairs to the Moderator queue.
+- [x] **DEDUP-03**: During submission of a medium-confidence match, resident sees top 1–3 nearby canonical issues (photo, distance in meters, status, match factors) and can choose `"+1 Confirm & Attach My Evidence"` or `"Submit as Separate Issue"`.
+- [x] **DEDUP-04**: Linking, confirming, merging, or splitting evidence automatically recomputes canonical metrics (`evidenceCount`, `confirmCount`, `uniqueReporters`, `corroborationScore`, `priorityIndex`).
 
 ### Evidence-to-Accountability Timeline
 
@@ -163,10 +163,10 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | AI-03 | Phase 6 | Complete |
 | AI-04 | Phase 6 | Complete |
 | AI-05 | Phase 6 | Complete |
-| DEDUP-01 | Phase 7 | Pending |
-| DEDUP-02 | Phase 7 | Pending |
-| DEDUP-03 | Phase 7 | Pending |
-| DEDUP-04 | Phase 7 | Pending |
+| DEDUP-01 | Phase 7 | Complete |
+| DEDUP-02 | Phase 7 | Complete |
+| DEDUP-03 | Phase 7 | Complete |
+| DEDUP-04 | Phase 7 | Complete |
 | TIME-01 | Phase 8 | Pending |
 | TIME-02 | Phase 8 | Pending |
 | TIME-03 | Phase 8 | Pending |
