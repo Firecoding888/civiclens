@@ -358,7 +358,7 @@ export function ModeratorDashboardClient({
       icon: ShieldCheckIcon,
       accentClass: 'text-foreground',
       iconWrapClass:
-        'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
+        'border-[var(--status-review-border)] bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
     },
     {
       key: 'duplicateReview',
@@ -368,7 +368,7 @@ export function ModeratorDashboardClient({
       icon: GitMergeIcon,
       accentClass: 'text-foreground',
       iconWrapClass:
-        'border-primary/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
+        'border-[var(--status-progress-border)] bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
     },
     {
       key: 'reopened',
@@ -475,10 +475,10 @@ export function ModeratorDashboardClient({
               key={`${tabKey}-${issue.id}`}
               data-testid={`issue-row-${tabKey}-${issue.id}`}
               className={cn(
-                'flex min-w-0 max-w-full flex-col gap-4 rounded-2xl border bg-card p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:p-5',
+                'flex min-w-0 max-w-full flex-col gap-4 rounded-2xl border bg-card p-4 transition-[border-color,background-color] sm:flex-row sm:items-center sm:justify-between sm:p-5',
                 isReopened
-                  ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)]/30'
-                  : 'border-border hover:bg-muted/25',
+                  ? 'border-[var(--civic-orange-border)] border-l-4 border-l-[var(--civic-orange)] bg-[var(--civic-orange-surface)]/30'
+                  : 'border-border hover:border-border/80 hover:bg-muted/25',
               )}
             >
               <div className="min-w-0 flex-1 space-y-2.5">
@@ -486,7 +486,7 @@ export function ModeratorDashboardClient({
                   <span className="text-[14px] leading-[1.5] font-semibold tabular-nums text-muted-foreground">
                     {issue.id}
                   </span>
-                  <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-[var(--status-neutral-bg)] px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-[var(--status-neutral-ink)]">
+                  <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
                     {t.categories[issue.category]}
                   </span>
                   <span
@@ -509,7 +509,7 @@ export function ModeratorDashboardClient({
                   >
                     {t.moderator.statuses[issue.workflowStatus]}
                   </span>
-                  <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-card px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-foreground">
+                  <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
                     {issue.jurisdiction}
                   </span>
                   {isReopened ? (
@@ -829,7 +829,7 @@ export function ModeratorDashboardClient({
             type="button"
             variant="outline"
             onClick={() => void refreshQueue()}
-            className="min-h-12 shrink-0 rounded-xl border-destructive/30 bg-card px-4 text-[14px] leading-[1.5] font-semibold text-destructive"
+            className="min-h-12 shrink-0 rounded-xl border-[var(--status-error-border)] bg-card px-4 text-[14px] leading-[1.5] font-semibold text-destructive"
           >
             {t.moderator.retryCta}
           </Button>
@@ -839,7 +839,7 @@ export function ModeratorDashboardClient({
       {/* 2. 4-Column KPI Row */}
       <section
         aria-label={t.moderator.pageTitle}
-        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4"
       >
         {kpiCards.map((card) => {
           const Icon = card.icon;

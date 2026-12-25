@@ -28,9 +28,9 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 ### Authenticated Workspaces (`/dashboard` & `/moderator`) (Phase 13)
 
-- [ ] **POL-DASH-01**: Resident Dashboard (`/dashboard`) de-densifies table pills (quieter hairline metadata pills for category/jurisdiction so status and high-urgency severity stand out), tightens responsive filter toolbar grid rhythm across `md`/`lg`/`xl`, and refines Activity Feed visual rhythm with clear timeline cueing.
-- [ ] **POL-DASH-02**: Interactive mobile controls on `/dashboard` (sort header triggers, `"Inspect issue"` feed links, and action links) meet accessible touch targets without breaking desktop table density or `data-lenis-prevent` native scrolling.
-- [ ] **POL-MOD-01**: Moderator Dashboard (`/moderator`) refines triage queue tab/header hierarchy and `DuplicateReviewCard` side-by-side comparison framing (`Source → Target` directional connector, aligned footers, harmonized preview image framing across `DuplicateReviewCard`, `IssuePreviewCard`, and `ResolutionProofCard`) while preserving all RBAC and transactional Merge/Unmerge/Split behaviors.
+- [x] **POL-DASH-01**: Resident Dashboard (`/dashboard`) de-densifies table pills (quieter hairline metadata pills for category/jurisdiction so status and high-urgency severity stand out), tightens responsive filter toolbar grid rhythm across `md`/`lg`/`xl`, and refines Activity Feed visual rhythm with clear timeline cueing.
+- [x] **POL-DASH-02**: Interactive mobile controls on `/dashboard` (sort header triggers, `"Inspect issue"` feed links, and action links) meet accessible touch targets without breaking desktop table density or `data-lenis-prevent` native scrolling.
+- [x] **POL-MOD-01**: Moderator Dashboard (`/moderator`) refines triage queue tab/header hierarchy and `DuplicateReviewCard` side-by-side comparison framing (`Source → Target` directional connector, aligned footers, harmonized preview image framing across `DuplicateReviewCard`, `IssuePreviewCard`, and `ResolutionProofCard`) while preserving all RBAC and transactional Merge/Unmerge/Split behaviors.
 
 ### Map (`/map`), AI Report Wizard (`/report`) & Timeline (`/issues/[id]`) (Phase 14)
 
@@ -73,9 +73,9 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 | POL-LAND-01 | Phase 12 | Complete |
 | POL-LAND-02 | Phase 12 | Complete |
 | POL-AUTH-01 | Phase 12 | Complete |
-| POL-DASH-01 | Phase 13 | Pending |
-| POL-DASH-02 | Phase 13 | Pending |
-| POL-MOD-01 | Phase 13 | Pending |
+| POL-DASH-01 | Phase 13 | Complete |
+| POL-DASH-02 | Phase 13 | Complete |
+| POL-MOD-01 | Phase 13 | Complete |
 | POL-MAP-01 | Phase 14 | Pending |
 | POL-RPT-01 | Phase 14 | Pending |
 | POL-TIME-01 | Phase 14 | Pending |

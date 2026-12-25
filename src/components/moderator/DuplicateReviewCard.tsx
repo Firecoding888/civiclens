@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowDownIcon,
   ArrowRightIcon,
   ExternalLinkIcon,
   GitMergeIcon,
@@ -81,7 +82,7 @@ export function DuplicateReviewCard({
     return (
       <div
         className={cn(
-          'flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-xl border p-4',
+          'flex h-full min-w-0 max-w-full flex-col gap-4 rounded-xl border p-4',
           isTarget
             ? 'border-[var(--mint-border)] bg-[var(--mint)]/45'
             : 'border-border bg-background/60',
@@ -148,14 +149,14 @@ export function DuplicateReviewCard({
           </p>
 
           {previewPath ? (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-border bg-muted/30">
               <Image
                 src={previewPath}
                 alt={issue.title}
-                width={640}
-                height={288}
+                width={480}
+                height={300}
                 unoptimized
-                className="h-36 w-full object-cover"
+                className="h-full w-full object-cover"
               />
             </div>
           ) : null}
@@ -180,7 +181,7 @@ export function DuplicateReviewCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-[14px] leading-[1.5] font-normal tabular-nums text-muted-foreground">
             {formatIstDateTime(issue.updatedAtIso)}
           </span>
@@ -204,7 +205,7 @@ export function DuplicateReviewCard({
       {/* Metric Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
-          <span className="inline-flex min-h-7 items-center rounded-full border border-primary/20 bg-[var(--status-progress-bg)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--status-progress-ink)]">
+          <span className="inline-flex min-h-7 items-center rounded-full border border-[var(--status-progress-border)] bg-[var(--status-progress-bg)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--status-progress-ink)]">
             {fillTemplate(t.moderator.duplicate.combinedScoreTemplate, {
               percent: formatNumber(combinedPct),
             })}
@@ -224,7 +225,7 @@ export function DuplicateReviewCard({
               'inline-flex min-h-7 items-center rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold',
               pair.categoryMatch
                 ? 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]'
-                : 'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
+                : 'border-[var(--status-review-border)] bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
             )}
           >
             {pair.categoryMatch
@@ -264,13 +265,22 @@ export function DuplicateReviewCard({
         </div>
       </div>
 
-      {/* Side-by-side panes */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* Side-by-side panes with directional Source -> Target connector */}
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4">
         {renderIssuePane(
           pair.sourceIssue,
           t.moderator.duplicate.sourceLabel,
           false,
         )}
+        <div
+          aria-hidden="true"
+          className="flex items-center justify-center py-1 lg:py-0"
+        >
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)] shadow-[var(--shadow-card)]">
+            <ArrowDownIcon className="size-4 lg:hidden" />
+            <ArrowRightIcon className="hidden size-4 lg:block" />
+          </span>
+        </div>
         {renderIssuePane(
           pair.candidateIssue,
           t.moderator.duplicate.targetLabel,

@@ -81,12 +81,14 @@ export function IssuePreviewCard({
     >
       <div className="relative">
         {properties.previewAssetPath ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={properties.previewAssetPath}
-            alt={properties.title}
-            className="h-28 w-full rounded-t-2xl bg-muted object-cover"
-          />
+          <div className="aspect-[16/10] max-h-44 w-full overflow-hidden rounded-t-2xl border-b border-border/60 bg-muted/30">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={properties.previewAssetPath}
+              alt={properties.title}
+              className="h-full w-full object-cover"
+            />
+          </div>
         ) : (
           <div className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-t-2xl border-b border-[var(--mint-border)] bg-[var(--mint)]/70 px-4 text-[var(--mint-ink)]">
             <CategoryIcon className="size-7" aria-hidden="true" />

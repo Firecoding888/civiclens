@@ -347,7 +347,7 @@ export function ResidentDashboardClient({
                   type="button"
                   onClick={() => setSortBy('status_asc')}
                   className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    'inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
                     sortBy === 'status_asc' && 'text-foreground',
                   )}
                 >
@@ -360,7 +360,7 @@ export function ResidentDashboardClient({
                   type="button"
                   onClick={() => setSortBy('severity_desc')}
                   className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    'inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
                     sortBy === 'severity_desc' && 'text-foreground',
                   )}
                 >
@@ -373,7 +373,7 @@ export function ResidentDashboardClient({
                   type="button"
                   onClick={() => setSortBy('evidence_desc')}
                   className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    'inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
                     sortBy === 'evidence_desc' && 'text-foreground',
                   )}
                 >
@@ -389,7 +389,7 @@ export function ResidentDashboardClient({
                   type="button"
                   onClick={toggleUpdatedSort}
                   className={cn(
-                    'inline-flex min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    'inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
                     (sortBy === 'updated_desc' || sortBy === 'updated_asc') &&
                       'text-foreground',
                   )}
@@ -414,7 +414,7 @@ export function ResidentDashboardClient({
               return (
                 <TableRow
                   key={`${tab}-${row.id}`}
-                  className="border-border hover:bg-muted/40"
+                  className="border-border transition-colors hover:bg-muted/40"
                 >
                   <TableCell className="max-w-[260px] min-w-[210px] px-4 py-3 align-top whitespace-normal">
                     <Link
@@ -434,7 +434,7 @@ export function ResidentDashboardClient({
                   </TableCell>
 
                   <TableCell className="px-3 py-3 align-top">
-                    <span className="inline-flex items-center rounded-full border border-border bg-[var(--status-neutral-bg)] px-2.5 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--status-neutral-ink)]">
+                    <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
                       {t.categories[row.category]}
                     </span>
                   </TableCell>
@@ -494,7 +494,7 @@ export function ResidentDashboardClient({
                   </TableCell>
 
                   <TableCell className="px-3 py-3 align-top">
-                    <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-1 text-[14px] leading-[1.5] font-semibold text-foreground">
+                    <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-1 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
                       {row.jurisdiction}
                     </span>
                   </TableCell>
@@ -697,8 +697,8 @@ export function ResidentDashboardClient({
             </div>
 
             {/* Compact Filter Toolbar */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">
-              <div className="relative md:col-span-2 xl:col-span-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
+              <div className="relative sm:col-span-2 xl:col-span-4">
                 <SearchIcon
                   aria-hidden="true"
                   className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -894,8 +894,12 @@ export function ResidentDashboardClient({
             <div
               data-lenis-prevent
               data-testid="activity-scroll-feed"
-              className="max-h-[520px] space-y-3 overflow-y-auto pr-1"
+              className="relative max-h-[520px] space-y-3 overflow-y-auto pr-1 pl-4"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 bottom-3 left-[5px] w-px bg-border"
+              />
               {data.recentActivity.map((item) => {
                 const localizedActor =
                   item.actorLabel === 'Verified Resident'
@@ -910,8 +914,12 @@ export function ResidentDashboardClient({
                 return (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-border bg-background/50 p-4 transition-colors hover:bg-muted/30"
+                    className="relative rounded-xl border border-border bg-background/50 p-4 transition-colors hover:bg-muted/30"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-5 -left-[15px] size-2.5 rounded-full border-2 border-card bg-[var(--mint-ink)] ring-1 ring-[var(--mint-border)]"
+                    />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
                         lang={actorIsHi ? 'hi' : undefined}
@@ -956,7 +964,7 @@ export function ResidentDashboardClient({
                         </span>
                         <Link
                           href={issueHref}
-                          className="inline-flex min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                          className="inline-flex min-h-11 sm:min-h-8 items-center gap-1 rounded-lg text-[14px] leading-[1.5] font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                         >
                           <span>{t.dashboard.activity.inspectIssue}</span>
                           <ArrowRightIcon aria-hidden="true" className="size-3.5" />

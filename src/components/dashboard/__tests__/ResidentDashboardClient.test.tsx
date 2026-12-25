@@ -230,8 +230,10 @@ describe('ResidentDashboardClient', () => {
     expect(tableScroll.className).toContain('max-h-[420px]');
     expect(tableScroll.className).toContain('overflow-y-auto');
 
-    // Clickable Severity sort header brings S5/5 Hindi pothole row first
-    fireEvent.click(screen.getByRole('button', { name: 'Severity' }));
+    // Clickable Severity sort header meets mobile tap target and brings S5/5 Hindi pothole row first
+    const severitySortButton = screen.getByRole('button', { name: 'Severity' });
+    expect(severitySortButton.className).toContain('min-h-11');
+    fireEvent.click(severitySortButton);
     const sortedRows = within(tableScroll).getAllByRole('row');
     expect(sortedRows[1]).toHaveTextContent('S5/5');
     expect(sortedRows[1]).toHaveTextContent('राजीव चौक');

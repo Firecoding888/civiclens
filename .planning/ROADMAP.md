@@ -15,7 +15,7 @@
 
 - [x] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (unclipped main `Card`, clipping only on media wrappers), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`. (verified 2026-12-25; awaiting approval for Phase 12)
 - [x] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy. (approved 2026-12-25; live browser shots deferred to Phase 15 `POL-VER-03`)
-- [ ] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity.
+- [x] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity. (verified 2026-12-25; awaiting approval for Phase 14)
 - [ ] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`.
 - [ ] **Phase 15: Single-RAF Motion, A11y Sweep & Final Verification** - Centralize `ScrollTrigger` registration, prefer CSS for simple transitions (`transform`/`opacity`), pause off-screen animations, complete EN/HI `320px–1440px` A11y sweep, run all automated gates, and perform explicit Chromium-based visual verification with screenshots (reporting `human_needed` if Chromium is unavailable).
 
@@ -62,7 +62,7 @@
   3. `/moderator` sharpens triage queue tabs/headers and `DuplicateReviewCard` `Source → Target` comparison layout with aligned action footers and harmonized preview image framing across moderator, map, and timeline components.
   4. All RBAC, `actorRole` guards, and Merge/Unmerge/Split/override logic remain untouched and all tests pass.
 
-**Plans:** 13-01 (drafted in `.planning/phases/13-authenticated-workspaces/13-PLAN.md` — awaiting review & approval)
+**Plans:** 1/1 plan complete (`13-PLAN.md`, `13-VERIFICATION.md` — awaiting review & approval before Phase 14)
 **UI hint**: yes
 
 #### Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)
@@ -99,7 +99,7 @@
 |-------|----------------|--------|-----------|
 | 11. Tokens, Primitives & Shell Hygiene | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 1/1 | Complete (approved) | 2026-12-25 |
-| 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 0/1 | Planned (awaiting approval) | — |
+| 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |
 | 15. Single-RAF Motion, A11y Sweep & Final Verification | 0/TBD | Pending | — |
 

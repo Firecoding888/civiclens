@@ -97,12 +97,12 @@ export function ResolutionProofCard({
       ) : null}
 
       {safeAssetPath ? (
-        <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--mint-border)] bg-card">
+        <div className="aspect-[16/10] min-w-0 w-full overflow-hidden rounded-xl border border-[var(--mint-border)] bg-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={safeAssetPath}
             alt={t.issueTimeline.resolutionProofHeading}
-            className="h-44 w-full object-cover"
+            className="h-full w-full object-cover"
           />
         </div>
       ) : hasPrivatePhotoAttached ? (
