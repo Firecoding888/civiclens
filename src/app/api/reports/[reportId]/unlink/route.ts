@@ -1,0 +1,111 @@
+import { NextResponse } from 'next/server';
+
+import { getPorts } from '@/core/adapters';
+import { UnlinkReportRequestSchema } from '@/core/domain/duplicate-detection';
+import { AuthzError, requireSession } from '@/lib/auth/authz-guard';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as const;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function statusForErrorCode(code: string): number {
+  switch (code) {
+    case 'VALIDATION_ERROR':
+      return 400;
+    case 'FORBIDDEN':
+      return 403;
+    case 'NOT_FOUND':
+      return 404;
+    case 'CONFLICT':
+      return 409;
+    default:
+      return 500;
+  }
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ reportId: string }> },
+): Promise<NextResponse> {
+  let session;
+  try {
+    session = await requireSession();
+  } catch (error) {
+    if (error instanceof AuthzError) {
+      return NextResponse.json(
+        { error: error.code },
+        { status: error.status, headers: NO_STORE_HEADERS },
+      );
+    }
+    return NextResponse.json(
+      { error: 'UNAUTHENTICATED' },
+      { status: 401, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const { reportId } = await context.params;
+  if (!UUID_RE.test(reportId)) {
+    return NextResponse.json(
+      { error: 'VALIDATION_ERROR' },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  let body: unknown = {};
+  const rawText = await request.text();
+  if (rawText.trim().length > 0) {
+    try {
+      body = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json(
+        { error: 'INVALID_JSON' },
+        { status: 400, headers: NO_STORE_HEADERS },
+      );
+    }
+  }
+
+  const parsed = UnlinkReportRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'VALIDATION_ERROR' },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  const ports = getPorts();
+  if (!ports.reports.unlinkAutoLinkedReport) {
+    return NextResponse.json(
+      { error: 'UNAVAILABLE' },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  try {
+    const result = await ports.reports.unlinkAutoLinkedReport({
+      reportId,
+      actorUserId: session.userId,
+      expectedVersion: parsed.data.expectedVersion,
+      reason: parsed.data.reason,
+    });
+
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error.code },
+        {
+          status: statusForErrorCode(result.error.code),
+          headers: NO_STORE_HEADERS,
+        },
+      );
+    }
+
+    return NextResponse.json(result.data, {
+      status: 200,
+      headers: NO_STORE_HEADERS,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: 'UNAVAILABLE' },
+      { status: 500, headers: NO_STORE_HEADERS },
+    );
+  }
+}

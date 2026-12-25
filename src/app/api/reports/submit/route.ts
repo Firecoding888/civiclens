@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getActiveAdapterModes, getPorts } from '@/core/adapters';
+import { formatEmbeddingInputText } from '@/core/domain/duplicate-detection';
 import {
   extractOwnerFromStorageKey,
   sanitizeOwnerEntityId,
@@ -12,7 +13,22 @@ import {
 } from '@/core/domain/report-intake';
 import { AuthzError, requireSession } from '@/lib/auth/authz-guard';
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' } as const;
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as const;
+
+function statusForSubmitError(code: string): number {
+  switch (code) {
+    case 'VALIDATION_ERROR':
+      return 400;
+    case 'FORBIDDEN':
+      return 403;
+    case 'NOT_FOUND':
+      return 404;
+    case 'CONFLICT':
+      return 409;
+    default:
+      return 500;
+  }
+}
 
 export async function POST(request: Request): Promise<NextResponse> {
   let session;
@@ -165,6 +181,53 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  // Fail-open embeddings: search_document for persistence, search_query for live Bedrock matching.
+  const embeddingInput = formatEmbeddingInputText(
+    data.normalizedTitleEn,
+    data.normalizedSummaryEn,
+  );
+  let documentEmbedding: { vector: number[]; modelId: string } | null = null;
+  let queryEmbedding: { vector: number[]; modelId: string } | null = null;
+
+  try {
+    const docRes = await ports.ai.generateEmbedding({
+      text: embeddingInput,
+      inputType: 'search_document',
+      category: data.category,
+    });
+    if (docRes.ok) {
+      documentEmbedding = {
+        vector: docRes.data.vector,
+        modelId: docRes.data.modelId,
+      };
+    }
+  } catch {
+    documentEmbedding = null;
+  }
+
+  if (
+    modes.aiMode === 'bedrock' &&
+    (data.duplicateDecision ?? 'auto_check') === 'auto_check'
+  ) {
+    try {
+      const queryRes = await ports.ai.generateEmbedding({
+        text: embeddingInput,
+        inputType: 'search_query',
+        category: data.category,
+      });
+      if (queryRes.ok) {
+        queryEmbedding = {
+          vector: queryRes.data.vector,
+          modelId: queryRes.data.modelId,
+        };
+      }
+    } catch {
+      queryEmbedding = null;
+    }
+  } else {
+    queryEmbedding = documentEmbedding;
+  }
+
   try {
     const result = await ports.reports.submitReport({
       ...data,
@@ -173,13 +236,18 @@ export async function POST(request: Request): Promise<NextResponse> {
       reporterUserId: session.userId,
       reporterDisplayName: session.displayName,
       reporterRole: session.role,
+      queryEmbedding,
+      documentEmbedding,
+      aiMode: clampedMode,
     });
 
     if (!result.ok) {
-      const status = result.error.code === 'VALIDATION_ERROR' ? 400 : 500;
       return NextResponse.json(
         { error: result.error.code },
-        { status, headers: NO_STORE_HEADERS },
+        {
+          status: statusForSubmitError(result.error.code),
+          headers: NO_STORE_HEADERS,
+        },
       );
     }
 

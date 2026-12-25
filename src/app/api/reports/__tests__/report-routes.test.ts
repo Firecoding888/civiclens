@@ -229,7 +229,7 @@ describe('src/app/api/reports/* routes', () => {
       }),
     );
     expect(submitRes.status).toBe(401);
-    expect(submitRes.headers.get('cache-control')).toBe('no-store');
+    expect(submitRes.headers.get('cache-control')).toBe('private, no-store');
   });
 
   it('enforces 403 IDOR checks across local PUT/GET, transcribe, analyze, job GET, and submit', async () => {
@@ -692,7 +692,7 @@ describe('src/app/api/reports/* routes', () => {
       }),
     );
     expect(submitRes.status).toBe(201);
-    expect(submitRes.headers.get('cache-control')).toBe('no-store');
+    expect(submitRes.headers.get('cache-control')).toBe('private, no-store');
     const submitted = (await submitRes.json()) as {
       canonicalIssueId: string;
       aiInferenceId: string;

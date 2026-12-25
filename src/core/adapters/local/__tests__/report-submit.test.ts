@@ -9,6 +9,7 @@ import {
   getLocalStore,
   resetLocalStore,
 } from '@/core/adapters/local/store';
+import { SEED_EMBEDDING_MODEL } from '@/core/domain/duplicate-detection';
 import {
   LOCAL_CLASSIFIER_MODEL_ID,
   PROMPT_VERSION,
@@ -75,7 +76,7 @@ describe('local report submission & AI provenance persistence', () => {
       (i) => i.id === submitted.data.canonicalIssueId,
     );
     expect(issue).toBeDefined();
-    expect(issue?.embeddingModel).toBe('pending-phase-7');
+    expect(issue?.embeddingModel).toBe(SEED_EMBEDDING_MODEL);
     expect(issue?.evidenceCount).toBe(1);
     expect(issue?.workflowStatus).toBe('reported');
 
