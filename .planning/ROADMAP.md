@@ -48,7 +48,7 @@
   4. `/sign-in` clearly distinguishes auth form and local demo personas panel with semantic tokens and cohesive persona card hover states.
   5. All automated gates pass; zero auth/API/data behavior altered.
 
-**Plans:** TBD (pending Phase 11 approval)
+**Plans:** 12-01 (drafted in `.planning/phases/12-editorial-assets-landing-and-sign-in/12-PLAN.md` — awaiting review & approval)
 **UI hint**: yes
 
 #### Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)
@@ -98,7 +98,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 11. Tokens, Primitives & Shell Hygiene | 1/1 | Complete (awaiting approval) | 2026-12-25 |
-| 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 0/TBD | Pending | — |
+| 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 0/1 | Planned (awaiting approval) | — |
 | 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 0/TBD | Pending | — |
 | 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |
 | 15. Single-RAF Motion, A11y Sweep & Final Verification | 0/TBD | Pending | — |
