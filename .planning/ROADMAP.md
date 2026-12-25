@@ -76,7 +76,7 @@
   3. `/issues/[id]` renders a continuous vertical timeline spine with semantic node dots aligned to event cards, sharpens `IssueSummaryRail` hierarchy, and frames SVG evidence previews cleanly without distortion.
   4. Zero changes to MapLibre logic, AI pipeline, uploads, duplicate scoring, or timeline mutations; all tests pass.
 
-**Plans:** TBD (pending Phase 13 approval)
+**Plans:** 14-01 (drafted in `.planning/phases/14-map-report-and-timeline/14-PLAN.md` — awaiting review & approval)
 **UI hint**: yes
 
 #### Phase 15: Single-RAF Motion, A11y Sweep & Final Verification
@@ -100,7 +100,7 @@
 | 11. Tokens, Primitives & Shell Hygiene | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 1/1 | Complete (approved) | 2026-12-25 |
 | 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 1/1 | Complete (awaiting approval) | 2026-12-25 |
-| 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |
+| 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/1 | Planned (awaiting approval) | — |
 | 15. Single-RAF Motion, A11y Sweep & Final Verification | 0/TBD | Pending | — |
 
 ---
