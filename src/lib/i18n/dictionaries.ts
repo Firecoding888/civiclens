@@ -322,6 +322,102 @@ export interface Dictionary {
       gt7d: string;
     };
   };
+  reportWizard: {
+    pageTitle: string;
+    pageSubtitle: string;
+    step1Title: string;
+    step2Title: string;
+    step3Title: string;
+    back: string;
+    next: string;
+    stepOfTemplate: string;
+    photoHeading: string;
+    photoHint: string;
+    photoDropLabel: string;
+    photoReplace: string;
+    photoRemove: string;
+    photoCompressedTemplate: string;
+    photoInvalidType: string;
+    photoTooLarge: string;
+    descriptionLabel: string;
+    descriptionPlaceholder: string;
+    voiceHeading: string;
+    voiceHint: string;
+    languageAuto: string;
+    languageHindi: string;
+    languageEnglish: string;
+    recordStart: string;
+    recordStop: string;
+    recordingLabel: string;
+    uploadAudioFallback: string;
+    audioRemove: string;
+    audioTooLarge: string;
+    audioInvalidType: string;
+    audioUnsupported: string;
+    locationHeading: string;
+    useMyLocation: string;
+    locatingLabel: string;
+    gpsFallbackNotice: string;
+    localitySearchPlaceholder: string;
+    webglFallbackNotice: string;
+    manualLatLabel: string;
+    manualLngLabel: string;
+    jurisdictionPreviewTemplate: string;
+    analyzeCta: string;
+    transcribeFirstCta: string;
+    statusUploading: string;
+    statusTranscribing: string;
+    statusTranscriptReady: string;
+    statusAnalyzing: string;
+    statusReady: string;
+    statusFailed: string;
+    retryCta: string;
+    transcriptGateHeading: string;
+    transcriptGateHint: string;
+    detectedLanguageTemplate: string;
+    reanalyzeCta: string;
+    mismatchBannerTitle: string;
+    mismatchBannerBody: string;
+    editableFieldsHeading: string;
+    titleEnLabel: string;
+    summaryEnLabel: string;
+    originalLanguageLabel: string;
+    agencyLabel: string;
+    advisoryInsightsHeading: string;
+    subcategoryLabel: string;
+    urgencyRationaleLabel: string;
+    landmarksLabel: string;
+    actionabilityLabel: string;
+    consistencyLabel: string;
+    actionabilityValues: {
+      actionable: string;
+      needs_clarification: string;
+      non_actionable: string;
+    };
+    provenanceVerified: string;
+    provenanceDemoFallback: string;
+    confidenceTemplate: string;
+    whyButton: string;
+    provenanceTitle: string;
+    modelIdLabel: string;
+    promptVersionLabel: string;
+    modeLabel: string;
+    factorsLabel: string;
+    humanEditedLabel: string;
+    noHumanEdits: string;
+    reviewSummaryHeading: string;
+    privacyHeading: string;
+    hideNameHint: string;
+    publicPreviewLabel: string;
+    verifiedResidentLabel: string;
+    submitCta: string;
+    submittingLabel: string;
+    successHeading: string;
+    successBody: string;
+    viewIssueTimelineCta: string;
+    goToDashboardCta: string;
+    reportAnotherCta: string;
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -696,6 +792,103 @@ export const dictionaries: Record<Locale, Dictionary> = {
         gt7d: '>7d',
       },
     },
+    reportWizard: {
+      pageTitle: 'AI Reporting Assistant',
+      pageSubtitle:
+        'Capture photo, voice, or text evidence in English, Hindi, or Hinglish to create a verified Delhi NCR civic record.',
+      step1Title: 'Capture',
+      step2Title: 'AI Review',
+      step3Title: 'Confirm & Submit',
+      back: 'Back',
+      next: 'Next',
+      stepOfTemplate: 'Step {current} of {total}',
+      photoHeading: 'Photo Evidence',
+      photoHint: 'JPEG, PNG, or WebP. EXIF metadata is stripped automatically before upload (max 5 MB).',
+      photoDropLabel: 'Tap or drop a photo of the issue',
+      photoReplace: 'Replace Photo',
+      photoRemove: 'Remove Photo',
+      photoCompressedTemplate: 'Ready ({sizeKb} KB, EXIF removed)',
+      photoInvalidType: 'Please select a valid JPEG, PNG, or WebP image.',
+      photoTooLarge: 'Photo exceeds the 5 MB limit even after compression.',
+      descriptionLabel: 'Issue Description (EN / HI / Hinglish)',
+      descriptionPlaceholder: 'Describe the issue, landmark, and hazard (e.g., Rajiv Chowk Gate 4 ke paas bada gaddha)...',
+      voiceHeading: 'Voice Note (Optional)',
+      voiceHint: 'Up to 60s. For short clips under 30s, choosing Hindi or English explicitly can improve accuracy.',
+      languageAuto: 'Auto (hi-IN + en-IN)',
+      languageHindi: 'Hindi (hi-IN)',
+      languageEnglish: 'English (en-IN)',
+      recordStart: 'Start Recording',
+      recordStop: 'Stop Recording',
+      recordingLabel: 'Recording...',
+      uploadAudioFallback: 'Upload Audio File',
+      audioRemove: 'Remove Audio',
+      audioTooLarge: 'Audio file must be 10 MB or smaller.',
+      audioInvalidType: 'Please upload a WebM, MP4, M4A, WAV, or MP3 file.',
+      audioUnsupported: 'Voice recording is unavailable in this browser. Please upload an audio file instead.',
+      locationHeading: 'Location Pin (Delhi NCR)',
+      useMyLocation: 'Use My Location',
+      locatingLabel: 'Locating...',
+      gpsFallbackNotice: 'Location permission denied or unavailable. Defaulted to Connaught Place.',
+      localitySearchPlaceholder: 'Search Delhi NCR locality...',
+      webglFallbackNotice: 'Interactive map unavailable. Pick a locality or enter Delhi NCR coordinates below.',
+      manualLatLabel: 'Latitude (28.40–28.90)',
+      manualLngLabel: 'Longitude (76.80–77.60)',
+      jurisdictionPreviewTemplate: 'Advisory ward: {ward} · {agency}',
+      analyzeCta: 'Analyze with AI',
+      transcribeFirstCta: 'Transcribe Voice First',
+      statusUploading: 'Uploading evidence securely...',
+      statusTranscribing: 'Transcribing voice note...',
+      statusTranscriptReady: 'Transcript ready for review',
+      statusAnalyzing: 'Analyzing evidence with AI...',
+      statusReady: 'AI draft ready for review',
+      statusFailed: 'Processing failed. Please retry.',
+      retryCta: 'Retry',
+      transcriptGateHeading: 'Review Voice Transcript',
+      transcriptGateHint: 'Fix any misheard Delhi NCR street names or landmarks before running or re-running AI extraction.',
+      detectedLanguageTemplate: 'Detected language: {language}',
+      reanalyzeCta: 'Re-analyze',
+      mismatchBannerTitle: 'Photo and text may describe different issues',
+      mismatchBannerBody: 'Please verify the category and attached photo before submitting. This advisory check will not block submission.',
+      editableFieldsHeading: 'Editable AI Pre-Fill',
+      titleEnLabel: 'Normalized Title (English)',
+      summaryEnLabel: 'Normalized Summary (English)',
+      originalLanguageLabel: 'Original Language',
+      agencyLabel: 'Suggested Agency (Advisory)',
+      advisoryInsightsHeading: 'Advisory AI Insights',
+      subcategoryLabel: 'Subcategory',
+      urgencyRationaleLabel: 'Urgency Rationale',
+      landmarksLabel: 'Landmark Hints',
+      actionabilityLabel: 'Actionability',
+      consistencyLabel: 'Vision–Text Consistency',
+      actionabilityValues: {
+        actionable: 'Actionable',
+        needs_clarification: 'Needs Clarification',
+        non_actionable: 'Non-Actionable',
+      },
+      provenanceVerified: 'AI Verified',
+      provenanceDemoFallback: 'Demo Fallback',
+      confidenceTemplate: '{percent}% confidence',
+      whyButton: 'Why?',
+      provenanceTitle: 'AI Provenance Details',
+      modelIdLabel: 'Model ID',
+      promptVersionLabel: 'Prompt Version',
+      modeLabel: 'Execution Mode',
+      factorsLabel: 'Contributing Factors',
+      humanEditedLabel: 'Edited by Resident',
+      noHumanEdits: 'None',
+      reviewSummaryHeading: 'Review Your Report',
+      privacyHeading: 'Public Attribution Privacy',
+      hideNameHint: 'Mask your name on public issue pages and timelines while keeping your report verified.',
+      publicPreviewLabel: 'Publicly shown as',
+      verifiedResidentLabel: 'Verified Resident',
+      submitCta: 'Submit Civic Report',
+      submittingLabel: 'Submitting report...',
+      successHeading: 'Report submitted successfully',
+      successBody: 'Your evidence is now linked to a trackable canonical civic record with a transparent accountability timeline.',
+      viewIssueTimelineCta: 'View Issue Timeline',
+      goToDashboardCta: 'Go to Dashboard',
+      reportAnotherCta: 'Report Another Issue',
+    },
   },
   hi: {
     nav: {
@@ -1067,6 +1260,103 @@ export const dictionaries: Record<Locale, Dictionary> = {
         d3_7: '3–7d',
         gt7d: '>7d',
       },
+    },
+    reportWizard: {
+      pageTitle: 'AI रिपोर्टिंग सहायक',
+      pageSubtitle:
+        'सत्यापित दिल्ली एनसीआर नागरिक रिकॉर्ड बनाने के लिए अंग्रेज़ी, हिंदी या हिंग्लिश में फोटो, आवाज़ या टेक्स्ट साक्ष्य दर्ज करें।',
+      step1Title: 'साक्ष्य दर्ज करें',
+      step2Title: 'AI समीक्षा',
+      step3Title: 'पुष्टि और जमा करें',
+      back: 'पीछे',
+      next: 'आगे',
+      stepOfTemplate: 'चरण {current} / {total}',
+      photoHeading: 'फोटो साक्ष्य',
+      photoHint: 'JPEG, PNG या WebP। अपलोड से पहले EXIF मेटाडेटा स्वतः हटा दिया जाता है (अधिकतम 5 MB)।',
+      photoDropLabel: 'समस्या की फोटो चुनें या यहाँ छोड़ें',
+      photoReplace: 'फोटो बदलें',
+      photoRemove: 'फोटो हटाएं',
+      photoCompressedTemplate: 'तैयार ({sizeKb} KB, EXIF हटाया गया)',
+      photoInvalidType: 'कृपया एक मान्य JPEG, PNG या WebP इमेज चुनें।',
+      photoTooLarge: 'संपीड़न के बाद भी फोटो 5 MB सीमा से बड़ी है।',
+      descriptionLabel: 'समस्या का विवरण (EN / HI / Hinglish)',
+      descriptionPlaceholder: 'समस्या, लैंडमार्क और जोखिम लिखें (जैसे राजीव चौक गेट 4 के पास गहरा गड्ढा)...',
+      voiceHeading: 'वॉयस नोट (वैकल्पिक)',
+      voiceHint: 'अधिकतम 60s। 30s से छोटे क्लिप के लिए हिंदी या अंग्रेज़ी चुनने से सटीकता बेहतर हो सकती है।',
+      languageAuto: 'ऑटो (hi-IN + en-IN)',
+      languageHindi: 'हिंदी (hi-IN)',
+      languageEnglish: 'अंग्रेज़ी (en-IN)',
+      recordStart: 'रिकॉर्डिंग शुरू करें',
+      recordStop: 'रिकॉर्डिंग रोकें',
+      recordingLabel: 'रिकॉर्ड हो रहा है...',
+      uploadAudioFallback: 'ऑडियो फ़ाइल अपलोड करें',
+      audioRemove: 'ऑडियो हटाएं',
+      audioTooLarge: 'ऑडियो फ़ाइल 10 MB या उससे छोटी होनी चाहिए।',
+      audioInvalidType: 'कृपया WebM, MP4, M4A, WAV या MP3 फ़ाइल अपलोड करें।',
+      audioUnsupported: 'इस ब्राउज़र में वॉयस रिकॉर्डिंग उपलब्ध नहीं है। कृपया ऑडियो फ़ाइल अपलोड करें।',
+      locationHeading: 'लोकेशन पिन (दिल्ली एनसीआर)',
+      useMyLocation: 'मेरी लोकेशन उपयोग करें',
+      locatingLabel: 'लोकेशन खोज रहे हैं...',
+      gpsFallbackNotice: 'लोकेशन अनुमति अस्वीकृत या अनुपलब्ध है। कनॉट प्लेस डिफ़ॉल्ट चुना गया है।',
+      localitySearchPlaceholder: 'दिल्ली एनसीआर क्षेत्र खोजें...',
+      webglFallbackNotice: 'इंटरैक्टिव मैप उपलब्ध नहीं है। नीचे क्षेत्र चुनें या निर्देशांक दर्ज करें।',
+      manualLatLabel: 'अक्षांश (28.40–28.90)',
+      manualLngLabel: 'देशांतर (76.80–77.60)',
+      jurisdictionPreviewTemplate: 'सलाहकार वार्ड: {ward} · {agency}',
+      analyzeCta: 'AI से विश्लेषण करें',
+      transcribeFirstCta: 'पहले आवाज़ ट्रांसक्राइब करें',
+      statusUploading: 'साक्ष्य सुरक्षित रूप से अपलोड हो रहा है...',
+      statusTranscribing: 'वॉयस नोट ट्रांसक्राइब हो रहा है...',
+      statusTranscriptReady: 'ट्रांसक्रिप्ट समीक्षा के लिए तैयार',
+      statusAnalyzing: 'AI से साक्ष्य का विश्लेषण हो रहा है...',
+      statusReady: 'AI ड्राफ्ट समीक्षा के लिए तैयार',
+      statusFailed: 'प्रक्रिया विफल रही। कृपया पुनः प्रयास करें।',
+      retryCta: 'पुनः प्रयास करें',
+      transcriptGateHeading: 'वॉयस ट्रांसक्रिप्ट की समीक्षा करें',
+      transcriptGateHint: 'AI विश्लेषण चलाने या दोबारा चलाने से पहले गलत सुने गए दिल्ली एनसीआर सड़कों या लैंडमार्क के नाम सुधार लें।',
+      detectedLanguageTemplate: 'पहचानी गई भाषा: {language}',
+      reanalyzeCta: 'पुनः विश्लेषण करें',
+      mismatchBannerTitle: 'फोटो और विवरण अलग समस्याएं बता रहे हैं',
+      mismatchBannerBody: 'जमा करने से पहले कृपया श्रेणी और संलग्न फोटो की जांच कर लें। यह केवल सलाहकार चेतावनी है।',
+      editableFieldsHeading: 'संपादन योग्य AI विवरण',
+      titleEnLabel: 'मानकीकृत शीर्षक (English)',
+      summaryEnLabel: 'मानकीकृत सारांश (English)',
+      originalLanguageLabel: 'मूल भाषा',
+      agencyLabel: 'सुझाई गई एजेंसी (सलाहकार)',
+      advisoryInsightsHeading: 'सलाहकार AI संकेत',
+      subcategoryLabel: 'उप-श्रेणी',
+      urgencyRationaleLabel: 'तात्कालिकता का कारण',
+      landmarksLabel: 'लैंडमार्क संकेत',
+      actionabilityLabel: 'कार्रवाई योग्यता',
+      consistencyLabel: 'फोटो–टेक्स्ट संगति',
+      actionabilityValues: {
+        actionable: 'कार्रवाई योग्य',
+        needs_clarification: 'स्पष्टीकरण आवश्यक',
+        non_actionable: 'कार्रवाई योग्य नहीं',
+      },
+      provenanceVerified: 'AI सत्यापित',
+      provenanceDemoFallback: 'डेमो फ़ॉलबैक',
+      confidenceTemplate: '{percent}% विश्वास स्तर',
+      whyButton: 'क्यों?',
+      provenanceTitle: 'AI स्रोत विवरण',
+      modelIdLabel: 'मॉडल ID',
+      promptVersionLabel: 'प्रॉम्प्ट संस्करण',
+      modeLabel: 'निष्पादन मोड',
+      factorsLabel: 'मुख्य कारण',
+      humanEditedLabel: 'निवासी द्वारा संपादित',
+      noHumanEdits: 'कोई नहीं',
+      reviewSummaryHeading: 'अपनी रिपोर्ट की समीक्षा करें',
+      privacyHeading: 'सार्वजनिक नाम गोपनीयता',
+      hideNameHint: 'सार्वजनिक समस्या पृष्ठों और टाइमलाइन पर आपका नाम छिपा रहेगा जबकि रिपोर्ट सत्यापित रहेगी।',
+      publicPreviewLabel: 'सार्वजनिक रूप से दिखेगा',
+      verifiedResidentLabel: 'सत्यापित निवासी',
+      submitCta: 'नागरिक रिपोर्ट जमा करें',
+      submittingLabel: 'रिपोर्ट जमा हो रही है...',
+      successHeading: 'रिपोर्ट सफलतापूर्वक जमा हो गई',
+      successBody: 'आपका साक्ष्य अब पारदर्शी जवाबदेही टाइमलाइन के साथ एक मुख्य नागरिक रिकॉर्ड से जुड़ गया है।',
+      viewIssueTimelineCta: 'इशू टाइमलाइन देखें',
+      goToDashboardCta: 'डैशबोर्ड पर जाएं',
+      reportAnotherCta: 'दूसरी समस्या रिपोर्ट करें',
     },
   },
 };
