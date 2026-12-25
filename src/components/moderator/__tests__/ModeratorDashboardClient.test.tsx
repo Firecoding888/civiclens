@@ -25,6 +25,7 @@ import { IssueTriageSheet } from '@/components/moderator/IssueTriageSheet';
 import { ModeratorAccessDenied } from '@/components/moderator/ModeratorAccessDenied';
 import { ModeratorDashboardClient } from '@/components/moderator/ModeratorDashboardClient';
 import { SplitIssueDialog } from '@/components/moderator/SplitIssueDialog';
+import { UnmergeDialog } from '@/components/moderator/UnmergeDialog';
 import { ModalScrollLockProvider } from '@/components/providers/ModalScrollLockProvider';
 import { compressAndStripExif } from '@/components/report/media-utils';
 import { Toaster } from '@/components/ui/sonner';
@@ -598,5 +599,123 @@ describe('Phase 9 Moderator Dashboard Components', () => {
 
     // Resolve submit button MUST remain enabled (non-blocking advisory warning, D-11)
     expect(screen.getByTestId('submit-stage-transition')).toBeEnabled();
+  });
+
+  it('displays server payload.message (not error code) for non-409 errors in SplitIssueDialog and UnmergeDialog', async () => {
+    const baseIssue =
+      seededQueue.needsVerification[0] ?? seededQueue.highSeverity[0];
+    expect(baseIssue).toBeDefined();
+    const splittableIssue: ModeratorIssueItem = {
+      ...baseIssue!,
+      evidenceCount: 2,
+      evidenceItems: [
+        {
+          id: 'ev-err-1',
+          mediaType: 'photo',
+          language: 'en',
+          originalText: 'First pothole evidence near gate A',
+          normalizedTextEn: 'First pothole evidence near gate A',
+          publicAssetPath: null,
+          hasPrivatePhoto: false,
+          authorLabel: 'Resident A',
+          createdAtIso: '2026-12-20T06:00:00.000Z',
+        },
+        {
+          id: 'ev-err-2',
+          mediaType: 'text',
+          language: 'en',
+          originalText: 'Second unrelated report near gate B',
+          normalizedTextEn: 'Second unrelated report near gate B',
+          publicAssetPath: null,
+          hasPrivatePhoto: false,
+          authorLabel: 'Resident B',
+          createdAtIso: '2026-12-20T07:00:00.000Z',
+        },
+      ],
+    };
+    const activeMerge = seededQueue.mergedHistory.find((row) => !row.isReversed);
+    expect(activeMerge).toBeDefined();
+
+    const splitErrorMessage = 'At least one evidence item must remain on the original issue.';
+    const unmergeErrorMessage = 'Unmerge operation is temporarily unavailable.';
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/split')) {
+        return new Response(
+          JSON.stringify({
+            error: 'VALIDATION_ERROR',
+            message: splitErrorMessage,
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/unmerge')) {
+        return new Response(
+          JSON.stringify({
+            error: 'UNAVAILABLE',
+            message: unmergeErrorMessage,
+          }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onConflict = vi.fn();
+    const { unmount } = renderWithProviders(
+      <SplitIssueDialog
+        open={true}
+        onOpenChange={() => {}}
+        issue={splittableIssue}
+        onSplitComplete={() => {}}
+        onConflict={onConflict}
+      />,
+    );
+
+    const checkboxes = await screen.findAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]!);
+    fireEvent.change(
+      screen.getByLabelText(en.moderator.splitDialog.newIssueTitleLabel),
+      { target: { value: 'Separate pothole cluster near Gate 4' } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(en.moderator.splitDialog.reasonLabel),
+      { target: { value: 'Evidence belongs to a separate stretch of road.' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: en.moderator.splitDialog.submitCta }),
+    );
+
+    const splitAlert = await screen.findByRole('alert');
+    expect(splitAlert).toHaveTextContent(splitErrorMessage);
+    expect(splitAlert).not.toHaveTextContent('VALIDATION_ERROR');
+    expect(onConflict).not.toHaveBeenCalled();
+
+    unmount();
+
+    renderWithProviders(
+      <UnmergeDialog
+        open={true}
+        onOpenChange={() => {}}
+        mergeRecord={activeMerge!}
+        onUnmerged={() => {}}
+        onConflict={onConflict}
+      />,
+    );
+
+    fireEvent.change(
+      await screen.findByLabelText(en.moderator.unmergeDialog.reasonLabel),
+      { target: { value: 'Reversing merge after verifying field photos.' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: en.moderator.unmergeDialog.submitCta }),
+    );
+
+    const unmergeAlert = await screen.findByRole('alert');
+    expect(unmergeAlert).toHaveTextContent(unmergeErrorMessage);
+    expect(unmergeAlert).not.toHaveTextContent('UNAVAILABLE');
+    expect(onConflict).not.toHaveBeenCalled();
   });
 });

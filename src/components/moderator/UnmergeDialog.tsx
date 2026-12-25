@@ -96,8 +96,13 @@ function UnmergeForm({
       if (!response.ok) {
         let serverError = t.moderator.unmergeDialog.errorFallback;
         try {
-          const payload = (await response.json()) as { error?: unknown };
-          if (typeof payload.error === 'string' && payload.error.trim().length > 0) {
+          const payload = (await response.json()) as {
+            message?: unknown;
+            error?: unknown;
+          };
+          if (typeof payload.message === 'string' && payload.message.trim().length > 0) {
+            serverError = payload.message;
+          } else if (typeof payload.error === 'string' && payload.error.trim().length > 0) {
             serverError = payload.error;
           }
         } catch {
