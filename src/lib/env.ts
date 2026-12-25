@@ -55,6 +55,11 @@ export const EnvSchema = z.object({
   BEDROCK_REGION: optionalTrimmedString,
   BEDROCK_VISION_MODEL_ID: z.string().trim().min(1).default('amazon.nova-lite-v1:0'),
   BEDROCK_EMBED_MODEL_ID: z.string().trim().min(1).default('cohere.embed-multilingual-v3'),
+  BEDROCK_STRICT_TOOLS: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value !== 'false'),
+  AI_PIPELINE_FUNCTION_NAME: optionalTrimmedString,
   AURORA_MIN_ACU: auroraMinAcuSchema,
   AURORA_CLUSTER_ARN: optionalTrimmedString,
   AURORA_SECRET_ARN: optionalTrimmedString,
