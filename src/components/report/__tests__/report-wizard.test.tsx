@@ -18,6 +18,11 @@ import {
 import { ReportLocationPicker } from '@/components/report/ReportLocationPicker';
 import { ReportWizardClient } from '@/components/report/ReportWizardClient';
 import type {
+  CheckDuplicatesResponse,
+  DuplicateCandidatePreview,
+  UnlinkReportResult,
+} from '@/core/domain/duplicate-detection';
+import type {
   AiExtraction,
   AiProvenance,
   ReportJobRecord,
@@ -103,6 +108,42 @@ const SAMPLE_SUBMIT_RESULT: SubmitReportResult = {
   lng: 77.2195,
   status: 'reported',
   createdAtIso: '2026-12-25T07:00:00.000Z',
+};
+
+const EMPTY_DUPLICATES_RESPONSE: CheckDuplicatesResponse = {
+  routingBand: 'new_issue',
+  candidates: [],
+  embeddingModel: 'local-seeded-v1',
+  mode: 'demo_fallback',
+  vectorCheckAvailable: true,
+  borderlineCount: 0,
+  scorerVersion: 'hybrid-v1.0.0',
+};
+
+const SAMPLE_DUPLICATE_CANDIDATE: DuplicateCandidatePreview = {
+  canonicalIssueId: '11111111-1111-4111-8111-111111111111',
+  publicKey: 'CL-2026-0001',
+  title: 'राजीव चौक गेट 4 के पास गहरा गड्ढा',
+  category: 'pothole',
+  workflowStatus: 'reported',
+  open311Status: 'open',
+  severity: 4,
+  wardZone: 'NDMC Central Zone',
+  areaLabel: 'Connaught Place',
+  jurisdiction: 'NDMC',
+  evidenceCount: 3,
+  confirmCount: 8,
+  previewAssetPath: '/seed-evidence/pothole-rajiv-chowk.svg',
+  geoDistanceMeters: 38,
+  vectorSimilarity: 0.82,
+  combinedScore: 0.82,
+  categoryMatch: true,
+  confidenceTier: 'confirm_prompt',
+  embeddingModel: 'local-seeded-v1',
+  vectorExcluded: false,
+  downgradedFromAutoLink: false,
+  factors: ['same_category', '38 m', '82% text match'],
+  updatedAtIso: '2026-12-25T06:00:00.000Z',
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -239,6 +280,9 @@ describe('ReportWizardClient and ReportLocationPicker', () => {
         };
         return jsonResponse(record);
       }
+      if (url === '/api/reports/duplicates/check') {
+        return jsonResponse(EMPTY_DUPLICATES_RESPONSE, 200);
+      }
       if (url === '/api/reports/submit') {
         return jsonResponse(SAMPLE_SUBMIT_RESULT, 201);
       }
@@ -356,6 +400,371 @@ describe('ReportWizardClient and ReportLocationPicker', () => {
     expect(
       screen.getByRole('link', { name: 'Go to Dashboard' }),
     ).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('renders confirm_prompt candidate card with Hindi lang="hi", min-h-12 CTAs, and attaches evidence on confirm', async () => {
+    const confirmResponse: CheckDuplicatesResponse = {
+      routingBand: 'confirm_prompt',
+      candidates: [SAMPLE_DUPLICATE_CANDIDATE],
+      embeddingModel: 'local-seeded-v1',
+      mode: 'demo_fallback',
+      vectorCheckAvailable: true,
+      borderlineCount: 0,
+      scorerVersion: 'hybrid-v1.0.0',
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      void _init;
+      const url = String(input);
+      if (url === '/api/reports/duplicates/check') {
+        return jsonResponse(confirmResponse, 200);
+      }
+      if (url === '/api/reports/submit') {
+        const attached: SubmitReportResult = {
+          ...SAMPLE_SUBMIT_RESULT,
+          canonicalIssueId: SAMPLE_DUPLICATE_CANDIDATE.canonicalIssueId,
+          canonicalPublicKey: SAMPLE_DUPLICATE_CANDIDATE.publicKey,
+          attachedToExisting: true,
+          wasAutoLinked: false,
+          linkedCanonicalIssueId: SAMPLE_DUPLICATE_CANDIDATE.canonicalIssueId,
+          linkedCanonicalPublicKey: SAMPLE_DUPLICATE_CANDIDATE.publicKey,
+          didAddConfirmation: true,
+        };
+        return jsonResponse(attached, 201);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    // Move to Step 2 manually and enter valid title/summary
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Review' }));
+    fireEvent.change(await screen.findByLabelText('Normalized Title (English)'), {
+      target: { value: 'Deep pothole near Rajiv Chowk Gate 4' },
+    });
+    fireEvent.change(
+      screen.getByLabelText('Normalized Summary (English)'),
+      {
+        target: {
+          value: 'Deep pothole outside Rajiv Chowk Metro Gate 4 causing delays.',
+        },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    // Confirm candidate details render safely with lang="hi" and Western numerals
+    const candidateHeading = await screen.findByText(
+      SAMPLE_DUPLICATE_CANDIDATE.title,
+    );
+    expect(candidateHeading).toHaveAttribute('lang', 'hi');
+    expect(candidateHeading.className).toContain('leading-[1.5]');
+    expect(screen.getAllByText(/38 m away/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/82% match/)).toBeInTheDocument();
+    expect(screen.getByText('Same category')).toBeInTheDocument();
+    expect(screen.getByText('82% text match')).toBeInTheDocument();
+
+    const attachBtn = screen.getByRole('button', {
+      name: '+1 Confirm & Attach My Evidence',
+    });
+    const separateBtn = screen.getByRole('button', {
+      name: 'Submit as Separate Issue',
+    });
+    expect(attachBtn.className).toContain('min-h-12');
+    expect(separateBtn.className).toContain('min-h-12');
+
+    fireEvent.click(attachBtn);
+
+    expect(
+      await screen.findByText('Confirmed & evidence attached'),
+    ).toBeInTheDocument();
+
+    const submitCall = fetchMock.mock.calls.find(
+      (call) => call[0] === '/api/reports/submit',
+    );
+    const submitBody = JSON.parse(String(submitCall?.[1]?.body)) as {
+      duplicateDecision: string;
+      targetCanonicalIssueId?: string;
+    };
+    expect(submitBody.duplicateDecision).toBe('attach_existing');
+    expect(submitBody.targetCanonicalIssueId).toBe(
+      SAMPLE_DUPLICATE_CANDIDATE.canonicalIssueId,
+    );
+    expect(
+      screen.getByRole('link', { name: 'View Issue Timeline' }),
+    ).toHaveAttribute('href', `/issues/${SAMPLE_DUPLICATE_CANDIDATE.publicKey}`);
+  });
+
+  it('sends separate_new with rejectedCandidateIds when resident chooses Submit as Separate Issue', async () => {
+    const confirmResponse: CheckDuplicatesResponse = {
+      routingBand: 'confirm_prompt',
+      candidates: [SAMPLE_DUPLICATE_CANDIDATE],
+      embeddingModel: 'local-seeded-v1',
+      mode: 'demo_fallback',
+      vectorCheckAvailable: true,
+      borderlineCount: 0,
+      scorerVersion: 'hybrid-v1.0.0',
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      void _init;
+      const url = String(input);
+      if (url === '/api/reports/duplicates/check') {
+        return jsonResponse(confirmResponse, 200);
+      }
+      if (url === '/api/reports/submit') {
+        return jsonResponse(SAMPLE_SUBMIT_RESULT, 201);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Review' }));
+    fireEvent.change(await screen.findByLabelText('Normalized Title (English)'), {
+      target: { value: 'Separate pothole across Inner Circle' },
+    });
+    fireEvent.change(screen.getByLabelText('Normalized Summary (English)'), {
+      target: {
+        value: 'A different pothole across the inner circle road near Gate 4.',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    const separateBtn = await screen.findByRole('button', {
+      name: 'Submit as Separate Issue',
+    });
+    fireEvent.click(separateBtn);
+    expect(separateBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Civic Report' }));
+    expect(
+      await screen.findByText('Report submitted successfully'),
+    ).toBeInTheDocument();
+
+    const submitCall = fetchMock.mock.calls.find(
+      (call) => call[0] === '/api/reports/submit',
+    );
+    const submitBody = JSON.parse(String(submitCall?.[1]?.body)) as {
+      duplicateDecision: string;
+      rejectedCandidateIds?: string[];
+    };
+    expect(submitBody.duplicateDecision).toBe('separate_new');
+    expect(submitBody.rejectedCandidateIds).toEqual([
+      SAMPLE_DUPLICATE_CANDIDATE.canonicalIssueId,
+    ]);
+  });
+
+  it('shows auto_link notice, auto-links on submit, and supports reversible undo via /unlink', async () => {
+    const autoLinkCandidate: DuplicateCandidatePreview = {
+      ...SAMPLE_DUPLICATE_CANDIDATE,
+      geoDistanceMeters: 14,
+      vectorSimilarity: 0.94,
+      combinedScore: 0.93,
+      confidenceTier: 'auto_link',
+      factors: ['same_category', '14 m', '94% text match'],
+    };
+    const autoLinkResponse: CheckDuplicatesResponse = {
+      routingBand: 'auto_link',
+      candidates: [autoLinkCandidate],
+      embeddingModel: 'local-seeded-v1',
+      mode: 'demo_fallback',
+      vectorCheckAvailable: true,
+      borderlineCount: 0,
+      scorerVersion: 'hybrid-v1.0.0',
+    };
+
+    const unlinkResult: UnlinkReportResult = {
+      reportId: SAMPLE_SUBMIT_RESULT.reportId,
+      previousCanonicalIssueId: autoLinkCandidate.canonicalIssueId,
+      previousCanonicalPublicKey: autoLinkCandidate.publicKey,
+      newCanonicalIssueId: '22222222-2222-4222-8222-222222222222',
+      newCanonicalPublicKey: 'CL-2026-0099',
+      evidenceItemId: SAMPLE_SUBMIT_RESULT.evidenceItemId,
+      didReverseConfirmation: false,
+      previousCanonicalVersion: 3,
+      createdAtIso: '2026-12-25T07:05:00.000Z',
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      void _init;
+      const url = String(input);
+      if (url === '/api/reports/duplicates/check') {
+        return jsonResponse(autoLinkResponse, 200);
+      }
+      if (url === '/api/reports/submit') {
+        const autoLinked: SubmitReportResult = {
+          ...SAMPLE_SUBMIT_RESULT,
+          canonicalIssueId: autoLinkCandidate.canonicalIssueId,
+          canonicalPublicKey: autoLinkCandidate.publicKey,
+          wasAutoLinked: true,
+          attachedToExisting: false,
+          linkedCanonicalIssueId: autoLinkCandidate.canonicalIssueId,
+          linkedCanonicalPublicKey: autoLinkCandidate.publicKey,
+          canonicalVersion: 2,
+        };
+        return jsonResponse(autoLinked, 201);
+      }
+      if (url === `/api/reports/${SAMPLE_SUBMIT_RESULT.reportId}/unlink`) {
+        return jsonResponse(unlinkResult, 200);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Review' }));
+    fireEvent.change(await screen.findByLabelText('Normalized Title (English)'), {
+      target: { value: 'Deep pothole near Rajiv Chowk Gate 4' },
+    });
+    fireEvent.change(screen.getByLabelText('Normalized Summary (English)'), {
+      target: {
+        value: 'Deep road pothole near Rajiv Chowk Metro Gate 4 entrance.',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(
+      await screen.findByText('Likely exact match detected'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Civic Report' }));
+    expect(
+      await screen.findByText('Evidence linked to an existing canonical issue'),
+    ).toBeInTheDocument();
+
+    const submitCall = fetchMock.mock.calls.find(
+      (call) => call[0] === '/api/reports/submit',
+    );
+    const submitBody = JSON.parse(String(submitCall?.[1]?.body)) as {
+      duplicateDecision: string;
+    };
+    expect(submitBody.duplicateDecision).toBe('auto_check');
+
+    const undoBtn = screen.getByRole('button', {
+      name: 'Not the same issue? Submit as Separate Issue',
+    });
+    expect(undoBtn.className).toContain('min-h-12');
+
+    fireEvent.click(undoBtn);
+
+    expect(
+      await screen.findByText('Moved your evidence to a new separate issue.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'View Issue Timeline' }),
+    ).toHaveAttribute('href', '/issues/CL-2026-0099');
+
+    const unlinkCall = fetchMock.mock.calls.find(
+      (call) => call[0] === `/api/reports/${SAMPLE_SUBMIT_RESULT.reportId}/unlink`,
+    );
+    expect(unlinkCall).toBeDefined();
+    const unlinkBody = JSON.parse(String(unlinkCall?.[1]?.body)) as {
+      expectedVersion?: number;
+    };
+    expect(unlinkBody.expectedVersion).toBe(2);
+  });
+
+  it('fails open when duplicate check returns 500 and keeps Submit Civic Report enabled', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/reports/duplicates/check') {
+        return jsonResponse({ error: 'UNAVAILABLE' }, 500);
+      }
+      if (url === '/api/reports/submit') {
+        return jsonResponse(SAMPLE_SUBMIT_RESULT, 201);
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Review' }));
+    fireEvent.change(await screen.findByLabelText('Normalized Title (English)'), {
+      target: { value: 'Broken streetlight near Lajpat Nagar' },
+    });
+    fireEvent.change(screen.getByLabelText('Normalized Summary (English)'), {
+      target: {
+        value: 'Dark stretch near Lajpat Nagar Central Market causing safety risk.',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(
+      await screen.findByText(
+        'Nearby duplicate check is temporarily unavailable. You can still submit your report.',
+      ),
+    ).toBeInTheDocument();
+
+    const submitBtn = screen.getByRole('button', {
+      name: 'Submit Civic Report',
+    });
+    expect(submitBtn).toBeEnabled();
+
+    fireEvent.click(submitBtn);
+    expect(
+      await screen.findByText('Report submitted successfully'),
+    ).toBeInTheDocument();
+  });
+
+  it('skips duplicate check fetch when title or summary is too short (W-04 guard)', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(EMPTY_DUPLICATES_RESPONSE, 200));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Review' }));
+    fireEvent.change(await screen.findByLabelText('Normalized Title (English)'), {
+      target: { value: 'Hi' },
+    });
+    fireEvent.change(screen.getByLabelText('Normalized Summary (English)'), {
+      target: { value: 'Too short' },
+    });
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('renders accessible non-WebGL fallback locality selector and bounded coordinates in ReportLocationPicker', () => {
