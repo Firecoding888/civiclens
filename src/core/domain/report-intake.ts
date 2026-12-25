@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  DuplicateConfidenceTierSchema,
+  DuplicateDecisionSchema,
+} from './duplicate-detection';
 import { DELHI_NCR_LOCALITIES } from './delhi-ncr-localities';
 import {
   IssueCategorySchema,
@@ -604,6 +608,9 @@ export const SubmitReportRequestSchema = z
     extraction: AiExtractionSchema.optional(),
     provenance: AiProvenanceSchema.optional(),
     humanEditedFields: z.array(EditableExtractionFieldSchema).max(6).default([]),
+    duplicateDecision: DuplicateDecisionSchema.default('auto_check'),
+    targetCanonicalIssueId: z.string().uuid().optional(),
+    rejectedCandidateIds: z.array(z.string().uuid()).max(5).optional(),
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -621,6 +628,17 @@ export const SubmitReportRequestSchema = z
         message: 'Invalid scoped audio storage key.',
       });
     }
+    if (
+      val.duplicateDecision === 'attach_existing' &&
+      !val.targetCanonicalIssueId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['targetCanonicalIssueId'],
+        message:
+          'targetCanonicalIssueId is required when duplicateDecision is attach_existing.',
+      });
+    }
   });
 
 export const SubmitReportResultSchema = z
@@ -629,7 +647,7 @@ export const SubmitReportResultSchema = z
     canonicalIssueId: z.string().min(1).max(128),
     canonicalPublicKey: z.string().min(1).max(64),
     evidenceItemId: z.string().min(1).max(128),
-    aiInferenceId: z.string().min(1).max(128),
+    aiInferenceId: z.string().min(1).max(128).nullable(),
     normalizedTitleEn: z.string().min(1).max(160),
     normalizedSummaryEn: z.string().min(1).max(800),
     category: IssueCategorySchema,
@@ -640,6 +658,15 @@ export const SubmitReportResultSchema = z
     lng: z.number().min(DELHI_NCR_LNG_MIN).max(DELHI_NCR_LNG_MAX),
     status: IssueStatusSchema,
     createdAtIso: z.string().datetime(),
+    wasAutoLinked: z.boolean().optional(),
+    attachedToExisting: z.boolean().optional(),
+    linkedCanonicalIssueId: z.string().min(1).max(128).nullable().optional(),
+    linkedCanonicalPublicKey: z.string().min(1).max(64).nullable().optional(),
+    duplicateConfidenceTier: DuplicateConfidenceTierSchema.optional(),
+    duplicateMatchScore: z.number().min(0).max(1).nullable().optional(),
+    didAddConfirmation: z.boolean().optional(),
+    canonicalVersion: z.number().int().min(1).optional(),
+    duplicateCandidateId: z.string().min(1).max(128).nullable().optional(),
   })
   .strict();
 
@@ -664,7 +691,7 @@ export type PresignUploadRequest = z.infer<typeof PresignUploadRequestSchema>;
 export type PresignUploadResponse = z.infer<typeof PresignUploadResponseSchema>;
 export type TranscribeRequest = z.infer<typeof TranscribeRequestSchema>;
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>;
-export type SubmitReportRequest = z.infer<typeof SubmitReportRequestSchema>;
+export type SubmitReportRequest = z.input<typeof SubmitReportRequestSchema>;
 export type SubmitReportResult = z.infer<typeof SubmitReportResultSchema>;
 
 // ---------------------------------------------------------------------------

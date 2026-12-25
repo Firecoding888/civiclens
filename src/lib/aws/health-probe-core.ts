@@ -118,13 +118,14 @@ export function assertTranscribeOptionsSafe(options: {
 export function buildEmbeddingPayload(
   modelId: string,
   text: string,
+  inputType: 'search_document' | 'search_query' = 'search_query',
 ): { body: Record<string, unknown>; family: 'cohere' | 'titan' } {
   if (modelId.startsWith('cohere.')) {
     return {
       family: 'cohere',
       body: {
         texts: [text],
-        input_type: 'search_query',
+        input_type: inputType,
         truncate: 'END',
       },
     };

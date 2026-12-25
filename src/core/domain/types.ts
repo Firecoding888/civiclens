@@ -82,7 +82,9 @@ export type PortErrorCode =
   | 'NOT_IMPLEMENTED'
   | 'NOT_FOUND'
   | 'VALIDATION_ERROR'
-  | 'UNAVAILABLE';
+  | 'UNAVAILABLE'
+  | 'FORBIDDEN'
+  | 'CONFLICT';
 
 export interface PortError {
   code: PortErrorCode;
