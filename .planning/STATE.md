@@ -1,36 +1,36 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: milestone
-status: completed
-stopped_at: All 10 phases approved & closed (v1.0 code complete; live AWS & Chromium E2E runbooks ready)
-last_updated: "2026-12-25T14:52:00.000Z"
-last_activity: 2026-12-25 -- Phase 10 complete & v1.0 milestone reconciled
+milestone: v1.1
+milestone_name: CivicLens Premium UI/UX Polish
+status: planning
+stopped_at: Milestone v1.1 registered; roadmap (Phases 11–15) awaiting user review & approval
+last_updated: "2026-12-25T15:00:00.000Z"
+last_activity: 2026-12-25 -- Registered Milestone v1.1 (CivicLens Premium UI/UX Polish) with Phases 11–15
 progress:
-  total_phases: 10
-  completed_phases: 10
-  total_plans: 36
-  completed_plans: 36
-  percent: 100
+  total_phases: 5
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-24)
+See: .planning/PROJECT.md (updated 2026-12-25)
 
 **Core value:** Multiple resident reports converge into one verified, trackable canonical civic issue with a transparent Evidence-to-Accountability timeline—never lost as isolated duplicates.
-**Current focus:** Milestone v1.0 complete (live AWS deploy & Chromium E2E via runbooks)
+**Current focus:** Milestone v1.1 — CivicLens Premium UI/UX Polish (awaiting roadmap approval before Phase 11)
 
 ## Current Position
 
-Phase: 10 (Testing and Deployment) — COMPLETE
-Plan: 4 of 4
-Status: All 10 phases complete (36/36 plans across Phases 1–10)
-Last activity: 2026-12-25 -- Phase 10 complete & v1.0 milestone reconciled
+Phase: Not started (awaiting roadmap approval for Phases 11–15)
+Plan: —
+Status: Roadmap ready for review (no application files modified)
+Last activity: 2026-12-25 -- Registered Milestone v1.1 (CivicLens Premium UI/UX Polish)
 
-Progress: [██████████] 100%
+Progress: [░░░░░░░░░░] 0% (v1.1 Phases 11–15; v1.0 Phases 1–10 100% complete)
 
 ## Performance Metrics
 
@@ -66,6 +66,8 @@ Recent decisions affecting upcoming work:
 - [Init]: `geography(Point, 4326)` + GiST index, lowercase plural Cognito groups (`residents`, `moderators`, `analysts`), `cohere.embed-multilingual-v3` (fallback `amazon.titan-embed-text-v2:0`).
 - [Init]: Single-RAF Lenis (`autoRaf: false` driven by `gsap.ticker`), explicit `data-lenis-prevent`, `overflow: clip`, `respectReducedMotion: true`, pin `typescript@^5.9.3`.
 - [Init]: 10-phase roadmap in `mvp` mode (`granularity: fine`) aligned to user's build order; 47/47 v1 requirements mapped.
+- [v1.1]: Typography locked to `01-UI-SPEC.md` (`14/16/24/36px`, weights `400/600`) app-wide with **one documented exception**: landing page (`/`) desktop hero `<h1>` may use `40–44px` on `lg+` screens only (responsive mobile, zero EN/HI overflow).
+- [v1.1]: Polish executes incrementally one phase at a time (Phases 11–15), requiring user review & explicit approval between phases; zero backend/API/DB/auth/business-logic changes.
 
 ### Pending Todos
 
@@ -85,6 +87,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-25T14:48:09.543Z
-Stopped at: All 10 phases approved & closed (v1.0 code complete; live AWS & Chromium E2E runbooks ready)
-Resume file: .planning/phases/10-testing-and-deployment/10-VERIFICATION.md
+Last session: 2026-12-25T15:00:00.000Z
+Stopped at: Milestone v1.1 registered; roadmap (Phases 11–15) awaiting user review & approval
+Resume file: .planning/ROADMAP.md

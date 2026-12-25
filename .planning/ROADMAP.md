@@ -1,8 +1,111 @@
 # Roadmap: CivicLens
 
-## Overview
+## Current Milestone: v1.1 — CivicLens Premium UI/UX Polish
 
-CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic intelligence web platform for Delhi NCR built for the **AWS Amplify Your Ideas** hackathon. The roadmap follows the 10-stage build order calibrated to `fine` granularity: locking design tokens, smooth-scroll foundations, and hexagonal Ports & Adapters in Phase 1; burning down live AWS/Amplify/Bedrock/Aurora risks immediately in Phase 2; establishing the non-destructive Evidence-to-Accountability graph, Cognito RBAC, and deterministic Delhi NCR seed in Phase 3; building the shared Resident Dashboard reference (Phase 4) and public MapLibre Intelligence Map + integrated Analyst drawer (Phase 5); layering multimodal AI reporting (Phase 6), hybrid-confidence duplicate convergence (Phase 7), unified Evidence Timeline (Phase 8), and reversible Moderator triage (Phase 9); and closing with parity tests, production Amplify deployment, and hackathon submission artifacts (Phase 10).
+**Milestone Goal:** Refine CivicLens into a cohesive, editorial, demo-ready civic intelligence platform across all seven routes (`/`, `/sign-in`, `/dashboard`, `/map`, `/report`, `/issues/[id]`, `/moderator`)—upgrading design-token hygiene, SVG evidence illustrations, layout rhythm, accessibility, responsive targets, and single-RAF motion polish—while preserving **100%** of v1.0 functionality, APIs, database contracts, authentication, authorization, and business logic.
+
+**Locked Constraints:**
+- **Typography lock & single exception:** Keep `01-UI-SPEC.md` locked at `14px / 16px / 24px / 36px` and weights `400 / 600` app-wide. **Documented exception:** Landing page (`/`) desktop hero `<h1>` may use `40–44px` on `lg+` screens only (`text-[36px] lg:text-[42px]` or `clamp`), with responsive mobile sizing and zero overflow in EN and HI.
+- **Visual identity:** Retain CivicLens light-only white/navy/blue/mint/orange palette, `Fraunces` + `Plus Jakarta Sans` + `Noto Sans Devanagari`, Western numerals (`0–9`), and Devanagari `line-height >= 1.5`.
+- **Scroll/motion safety:** Reuse existing `lenis`, `gsap`, and `@gsap/react` with `SmoothScrollProvider`'s single `gsap.ticker` loop (`autoRaf: false`, `lagSmoothing(0)`, `respectReducedMotion: true`); zero competing RAF loops or new animation libraries.
+- **Incremental approval gate:** Execute **one polish phase at a time**. Stop for user review and explicit approval before advancing to the next phase.
+
+### v1.1 Phases (11–15)
+
+- [ ] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (`overflow-clip`, crisp border/elevation), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`.
+- [ ] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy.
+- [ ] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity.
+- [ ] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`.
+- [ ] **Phase 15: Single-RAF Motion, A11y Sweep & Final Verification** - Centralize `ScrollTrigger` registration, pause/scope hero pulse off-screen, extend restrained reduced-motion-safe entrance transitions across all routes, complete EN/HI responsive & accessibility sweep (`320px–1440px`), and pass all automated gates (`typecheck`, `typecheck:amplify`, `lint`, `npm test`, `npm run build`).
+
+### v1.1 Phase Details
+
+#### Phase 11: Tokens, Primitives & Shell Hygiene
+
+**Goal:** Establish a single source of truth for CivicLens visual tokens, eliminate raw hex drift and dead `dark:` utilities, unify `Card` and `Badge` primitives, and close baseline shell accessibility gaps.
+**Depends on:** v1.0 (Phase 10)
+**Requirements:** POL-TOK-01, POL-TOK-02, POL-TOK-03, POL-A11Y-01
+**Success Criteria:**
+  1. Shared CivicLens style token module backs status/role/severity badges and Recharts chart palette constants via `globals.css` OKLCH variables; raw hex literals in `SignInClient`, `UserSessionPill`, `StepAiReview`, and `AnalystDrawer` are replaced cleanly.
+  2. Dead `dark:` classes are stripped from `src/components/ui/{badge,button,dropdown-menu,input,select,textarea}.tsx`, and duplicated `STATUS_BADGE_STYLES` maps consolidate onto the shared module.
+  3. `Card` uses `border-border`, `shadow-[var(--shadow-card)]`, and `overflow-clip` without breaking any nested focus ring, popover, or sticky rail; `Badge` supports unclipped `14px` / `leading-[1.5]` pills in EN and HI.
+  4. Keyboard users see a skip-to-content link targeting `#main-content` across public and dashboard shells, and `PublicHeader` reflects active routes with `aria-current="page"`.
+  5. `typecheck`, `typecheck:amplify`, `lint`, `npm test`, and `npm run build` pass with zero functional changes.
+
+**Plans:** TBD (awaiting roadmap approval & `/gsd-plan-phase 11`)
+**UI hint**: yes
+
+#### Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)
+
+**Goal:** Elevate CivicLens's first-impression surfaces (`/`, `/sign-in`) and shared evidence preview vectors (`public/seed-evidence/*.svg`) to an editorial civic-intelligence standard.
+**Depends on:** Phase 11 (review & approval required)
+**Requirements:** POL-ASSET-01, POL-LAND-01, POL-LAND-02, POL-AUTH-01
+**Success Criteria:**
+  1. All 5 `public/seed-evidence/*.svg` files share cohesive palette-matched editorial vector styling with accessible `<title>`/`aria-label` attributes and no wireframe `"Local Preview"` footer text.
+  2. Landing hero renders the subtle pure-CSS backdrop, optional eyebrow pill, and approved `lg+` `40–44px` desktop `<h1>` exception while keeping mobile hero sizing responsive with zero EN/HI overflow.
+  3. `HeroConvergencePreview` visibly connects the 3 incoming reports to the canonical mint issue card via a clean connector spine, and `ImpactKpiBand` switches EN↔HI cleanly without resetting numbers to `0`.
+  4. `/sign-in` clearly distinguishes auth form and local demo personas panel with semantic tokens and cohesive persona card hover states.
+  5. All automated gates pass; zero auth/API/data behavior altered.
+
+**Plans:** TBD (pending Phase 11 approval)
+**UI hint**: yes
+
+#### Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)
+
+**Goal:** Harmonize density, visual hierarchy, comparison framing, and mobile tap targets across Resident and Moderator workspaces.
+**Depends on:** Phase 12 (review & approval required)
+**Requirements:** POL-DASH-01, POL-DASH-02, POL-MOD-01
+**Success Criteria:**
+  1. `/dashboard` table distinguishes quiet neutral metadata pills (`Category`, `Jurisdiction`) from semantic `Status` and urgency `Severity` pills; filter toolbar wraps cleanly across `md`/`lg`/`xl`; Activity Feed displays clear visual rhythm.
+  2. Mobile interactive controls on `/dashboard` (sort triggers, `"Inspect issue"` links, action buttons) meet accessible touch heights while preserving bounded `data-lenis-prevent` native scrolling.
+  3. `/moderator` sharpens triage queue tabs/headers and `DuplicateReviewCard` `Source → Target` comparison layout with aligned action footers and harmonized preview image framing across moderator, map, and timeline components.
+  4. All RBAC, `actorRole` guards, and Merge/Unmerge/Split/override logic remain untouched and all tests pass.
+
+**Plans:** TBD (pending Phase 12 approval)
+**UI hint**: yes
+
+#### Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)
+
+**Goal:** Polish CivicLens's three core interactive civic workflows—spatial intelligence, multimodal intake, and transparent accountability timelines.
+**Depends on:** Phase 13 (review & approval required)
+**Requirements:** POL-MAP-01, POL-RPT-01, POL-TIME-01
+**Success Criteria:**
+  1. `/map` displays cohesive frosted floating elevation on `MapFilterBar` and `IssuePreviewCard`, sets map/list toggle to `min-h-12 md:min-h-10`, clears the wrapped filter bar cleanly in `MapFallbackList` at `320px–399px`, and preserves all `AnalystDrawer` responsiveness (`320px–1440px`, `48×48` close button).
+  2. `/report` removes `Card` `pt-2 pb-2` spacing hacks, refines photo dropzone and active audio recording states (reduced-motion safe), and aligns `DuplicateCandidatesCard` footers cleanly across columns.
+  3. `/issues/[id]` renders a continuous vertical timeline spine with semantic node dots aligned to event cards, sharpens `IssueSummaryRail` hierarchy, and frames SVG evidence previews cleanly without distortion.
+  4. Zero changes to MapLibre logic, AI pipeline, uploads, duplicate scoring, or timeline mutations; all tests pass.
+
+**Plans:** TBD (pending Phase 13 approval)
+**UI hint**: yes
+
+#### Phase 15: Single-RAF Motion, A11y Sweep & Final Verification
+
+**Goal:** Complete single-RAF motion polish, cross-route reduced-motion-safe micro-transitions, final responsive/accessibility verification, and full regression gates.
+**Depends on:** Phase 14 (review & approval required)
+**Requirements:** POL-MOT-01, POL-MOT-02, POL-VER-01, POL-VER-02
+**Success Criteria:**
+  1. `gsap.registerPlugin(ScrollTrigger)` is centralized cleanly with `SmoothScrollProvider`'s single `gsap.ticker` loop intact and zero new animation libraries or competing RAF loops.
+  2. Hero pulse pauses off-screen (or uses reduced-motion-safe CSS), `.civic-card` hover lift applies only to interactive cards under `(hover: hover)` and `(prefers-reduced-motion: no-preference)`, and subtle fade+`y` transitions unify `/sign-in`, `/report`, `/issues/[id]`, `/moderator`, and `/map` preview swaps.
+  3. Cross-app EN/HI responsive & accessibility sweep verifies `320px–1440px` layouts, Devanagari matras, Western numerals (`0–9`), focus rings, skip links, `aria-current`, and `data-lenis-prevent`.
+  4. `npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, `npm test`, and `npm run build` all pass cleanly; live browser checks are run if connected (or accurately noted if unavailable).
+
+**Plans:** TBD (pending Phase 14 approval)
+
+### v1.1 Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 11. Tokens, Primitives & Shell Hygiene | 0/TBD | Awaiting approval | — |
+| 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 0/TBD | Pending | — |
+| 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 0/TBD | Pending | — |
+| 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |
+| 15. Single-RAF Motion, A11y Sweep & Final Verification | 0/TBD | Pending | — |
+
+---
+
+## Completed Milestone: v1.0 (Phases 1–10)
+
+CivicLens v1.0 delivered an AI-powered, multilingual (English + Hindi/Hinglish) civic intelligence web platform for Delhi NCR built for the **AWS Amplify Your Ideas** hackathon. The roadmap followed the 10-stage build order calibrated to `fine` granularity: locking design tokens, smooth-scroll foundations, and hexagonal Ports & Adapters in Phase 1; burning down live AWS/Amplify/Bedrock/Aurora risks immediately in Phase 2; establishing the non-destructive Evidence-to-Accountability graph, Cognito RBAC, and deterministic Delhi NCR seed in Phase 3; building the shared Resident Dashboard reference (Phase 4) and public MapLibre Intelligence Map + integrated Analyst drawer (Phase 5); layering multimodal AI reporting (Phase 6), hybrid-confidence duplicate convergence (Phase 7), unified Evidence Timeline (Phase 8), and reversible Moderator triage (Phase 9); and closing with parity tests, production Amplify Hosting config, and hackathon submission artifacts (Phase 10).
 
 ## Phases
 
