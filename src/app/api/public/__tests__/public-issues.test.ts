@@ -14,6 +14,8 @@ const FORBIDDEN_KEYS = new Set([
   's3Key',
   'internalNote',
   'actorUserId',
+  'overrideByUserId',
+  'viewerState',
 ]);
 
 function findForbiddenKeys(value: unknown, trail = '$'): string[] {
@@ -99,6 +101,26 @@ describe('public issues API routes', () => {
     expect(issue.evidenceItems).toHaveLength(3);
     expect(findForbiddenKeys(issue)).toEqual([]);
     expect(JSON.stringify(issue)).not.toContain('INTERNAL-TRIAGE-NOTE-ONLY');
+
+    const provenanceEvent = issue.timelineEvents.find(
+      (event: { aiProvenance?: unknown }) =>
+        event.aiProvenance !== undefined && event.aiProvenance !== null,
+    );
+    expect(provenanceEvent).toBeDefined();
+    expect(provenanceEvent.aiProvenance).toMatchObject({
+      modelId: expect.any(String),
+      promptVersion: expect.any(String),
+      mode: expect.stringMatching(/^(live_aws|demo_fallback)$/),
+      confidence: expect.any(Number),
+      factors: expect.any(Array),
+      isHumanOverridden: expect.any(Boolean),
+    });
+    expect(
+      provenanceEvent.aiProvenance.overrideNote === null ||
+        typeof provenanceEvent.aiProvenance.overrideNote === 'string',
+    ).toBe(true);
+    expect(provenanceEvent.aiProvenance).not.toHaveProperty('overrideByUserId');
+    expect(issue).not.toHaveProperty('viewerState');
 
     const badRes = await getPublicIssueByIdRoute(
       new Request('http://localhost:3000/api/public/issues/bad'),
