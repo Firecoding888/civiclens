@@ -12,6 +12,10 @@ import { StepCapture } from '@/components/report/StepCapture';
 import { StepConfirmSubmit } from '@/components/report/StepConfirmSubmit';
 import type { CompressedPhotoResult } from '@/components/report/media-utils';
 import { useVoiceRecorder } from '@/components/report/useVoiceRecorder';
+import type {
+  CheckDuplicatesResponse,
+  UnlinkReportResult,
+} from '@/core/domain/duplicate-detection';
 import {
   extensionForMime,
   inferWardAndJurisdiction,
@@ -139,6 +143,15 @@ export function ReportWizardClient({
   const [submitResult, setSubmitResult] = useState<SubmitReportResult | null>(
     null,
   );
+  const [isCheckingDuplicates, setIsCheckingDuplicates] = useState(false);
+  const [duplicateCheckError, setDuplicateCheckError] = useState(false);
+  const [duplicateResponse, setDuplicateResponse] =
+    useState<CheckDuplicatesResponse | null>(null);
+  const [selectedSeparate, setSelectedSeparate] = useState(false);
+  const [isUndoingAutoLink, setIsUndoingAutoLink] = useState(false);
+  const [undoSuccessMessage, setUndoSuccessMessage] = useState<string | null>(
+    null,
+  );
 
   // Invalidate cached audioKey/transcript whenever the recorded/uploaded blob changes.
   const prevAudioBlobRef = useRef<Blob | null>(null);
@@ -156,6 +169,82 @@ export function ReportWizardClient({
       abortRef.current?.abort();
     };
   }, []);
+
+  // Fail-open inline duplicate check on Step 3 entry (D-07, W-04 short-input guard).
+  useEffect(() => {
+    const trimmedTitle = fields.normalizedTitleEn.trim();
+    const trimmedSummary = fields.normalizedSummaryEn.trim();
+
+    if (
+      step !== 3 ||
+      submitResult !== null ||
+      trimmedTitle.length < 4 ||
+      trimmedSummary.length < 10
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+
+    void (async () => {
+      setIsCheckingDuplicates(true);
+      setDuplicateCheckError(false);
+      setDuplicateResponse(null);
+      setSelectedSeparate(false);
+
+      try {
+        const res = await fetch('/api/reports/duplicates/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            normalizedTitleEn: trimmedTitle,
+            normalizedSummaryEn: trimmedSummary,
+            category: fields.category,
+            lat: coords.lat,
+            lng: coords.lng,
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          if (active) {
+            setDuplicateCheckError(true);
+          }
+          return;
+        }
+
+        const data = (await res.json()) as CheckDuplicatesResponse;
+        if (active) {
+          setDuplicateResponse(data);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        if (active) {
+          setDuplicateCheckError(true);
+        }
+      } finally {
+        if (active) {
+          setIsCheckingDuplicates(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [
+    step,
+    submitResult,
+    fields.normalizedTitleEn,
+    fields.normalizedSummaryEn,
+    fields.category,
+    coords.lat,
+    coords.lng,
+  ]);
 
   const handlePhotoChange = useCallback((nextPhoto: CompressedPhotoResult | null) => {
     setPhoto(nextPhoto);
@@ -488,119 +577,202 @@ export function ReportWizardClient({
     }
   }, [runAnalyzeFlow, runTranscribeFlow, transcribeResult, voiceRecorder.audioBlob]);
 
-  const handleSubmitReport = useCallback(async () => {
+  const handleSubmitReport = useCallback(
+    async (overrides?: {
+      duplicateDecision?: 'auto_check' | 'attach_existing' | 'separate_new';
+      targetCanonicalIssueId?: string;
+    }) => {
+      setErrorMessage(null);
+      setIsSubmitting(true);
+
+      try {
+        const controller = new AbortController();
+        abortRef.current = controller;
+
+        let currentPhotoKey = photoKey;
+        if (photo && !currentPhotoKey) {
+          currentPhotoKey = await uploadMedia(
+            'photo',
+            photo.file,
+            photo.file.name,
+            photo.contentType,
+            controller.signal,
+          );
+          setPhotoKey(currentPhotoKey);
+        }
+
+        let currentAudioKey = audioKey;
+        if (voiceRecorder.audioBlob && !currentAudioKey) {
+          const mime =
+            voiceRecorder.audioMimeType ||
+            voiceRecorder.audioBlob.type ||
+            'audio/webm';
+          const ext = extensionForMime(mime) ?? 'webm';
+          const fileName =
+            voiceRecorder.audioBlob instanceof File && voiceRecorder.audioBlob.name
+              ? voiceRecorder.audioBlob.name
+              : `voice-note.${ext}`;
+          currentAudioKey = await uploadMedia(
+            'audio',
+            voiceRecorder.audioBlob,
+            fileName,
+            mime,
+            controller.signal,
+          );
+          setAudioKey(currentAudioKey);
+        }
+
+        const duplicateDecision =
+          overrides?.duplicateDecision ??
+          (selectedSeparate ? 'separate_new' : 'auto_check');
+        const targetCanonicalIssueId =
+          duplicateDecision === 'attach_existing'
+            ? overrides?.targetCanonicalIssueId
+            : undefined;
+        const rejectedCandidateIds =
+          duplicateDecision === 'separate_new'
+            ? (duplicateResponse?.candidates.map((c) => c.canonicalIssueId) ??
+              [])
+            : [];
+
+        const trimmedTranscript = editedTranscript.trim();
+        const res = await fetch('/api/reports/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            normalizedTitleEn: fields.normalizedTitleEn.trim(),
+            normalizedSummaryEn: fields.normalizedSummaryEn.trim(),
+            category: fields.category,
+            severity: fields.severity,
+            suggestedAgency: fields.suggestedAgency,
+            originalLanguage: fields.originalLanguage,
+            originalText: descriptionText.trim(),
+            ...(trimmedTranscript.length > 0
+              ? { editedTranscript: trimmedTranscript }
+              : {}),
+            lat: coords.lat,
+            lng: coords.lng,
+            ...(currentPhotoKey ? { photoKey: currentPhotoKey } : {}),
+            ...(currentAudioKey ? { audioKey: currentAudioKey } : {}),
+            ...(jobId ? { jobId } : {}),
+            hideNamePublicly,
+            ...(extraction ? { extraction } : {}),
+            ...(provenance
+              ? {
+                  provenance: {
+                    ...provenance,
+                    humanEditedFields,
+                  },
+                }
+              : {}),
+            humanEditedFields,
+            duplicateDecision,
+            ...(targetCanonicalIssueId ? { targetCanonicalIssueId } : {}),
+            ...(rejectedCandidateIds.length > 0
+              ? { rejectedCandidateIds }
+              : {}),
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok) {
+          throw new Error('SUBMIT_FAILED');
+        }
+
+        const result = (await res.json()) as SubmitReportResult;
+        setSubmitResult(result);
+        setUndoSuccessMessage(null);
+        setJobStatus('ready');
+        toast.success(
+          result.wasAutoLinked
+            ? t.reportWizard.dupAutoLinkedSuccessHeading
+            : result.attachedToExisting
+              ? t.reportWizard.dupAttachedSuccessHeading
+              : t.reportWizard.successHeading,
+        );
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        setErrorMessage(t.reportWizard.statusFailed);
+        toast.error(t.reportWizard.statusFailed);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [
+      audioKey,
+      coords.lat,
+      coords.lng,
+      descriptionText,
+      duplicateResponse,
+      editedTranscript,
+      extraction,
+      fields,
+      hideNamePublicly,
+      humanEditedFields,
+      jobId,
+      photo,
+      photoKey,
+      provenance,
+      selectedSeparate,
+      t.reportWizard.dupAttachedSuccessHeading,
+      t.reportWizard.dupAutoLinkedSuccessHeading,
+      t.reportWizard.statusFailed,
+      t.reportWizard.successHeading,
+      uploadMedia,
+      voiceRecorder.audioBlob,
+      voiceRecorder.audioMimeType,
+    ],
+  );
+
+  const handleUndoAutoLink = useCallback(async () => {
+    if (!submitResult) return;
+
     setErrorMessage(null);
-    setIsSubmitting(true);
-
+    setIsUndoingAutoLink(true);
     try {
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      let currentPhotoKey = photoKey;
-      if (photo && !currentPhotoKey) {
-        currentPhotoKey = await uploadMedia(
-          'photo',
-          photo.file,
-          photo.file.name,
-          photo.contentType,
-          controller.signal,
-        );
-        setPhotoKey(currentPhotoKey);
-      }
-
-      let currentAudioKey = audioKey;
-      if (voiceRecorder.audioBlob && !currentAudioKey) {
-        const mime =
-          voiceRecorder.audioMimeType ||
-          voiceRecorder.audioBlob.type ||
-          'audio/webm';
-        const ext = extensionForMime(mime) ?? 'webm';
-        const fileName =
-          voiceRecorder.audioBlob instanceof File && voiceRecorder.audioBlob.name
-            ? voiceRecorder.audioBlob.name
-            : `voice-note.${ext}`;
-        currentAudioKey = await uploadMedia(
-          'audio',
-          voiceRecorder.audioBlob,
-          fileName,
-          mime,
-          controller.signal,
-        );
-        setAudioKey(currentAudioKey);
-      }
-
-      const trimmedTranscript = editedTranscript.trim();
-      const res = await fetch('/api/reports/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          normalizedTitleEn: fields.normalizedTitleEn.trim(),
-          normalizedSummaryEn: fields.normalizedSummaryEn.trim(),
-          category: fields.category,
-          severity: fields.severity,
-          suggestedAgency: fields.suggestedAgency,
-          originalLanguage: fields.originalLanguage,
-          originalText: descriptionText.trim(),
-          ...(trimmedTranscript.length > 0
-            ? { editedTranscript: trimmedTranscript }
-            : {}),
-          lat: coords.lat,
-          lng: coords.lng,
-          ...(currentPhotoKey ? { photoKey: currentPhotoKey } : {}),
-          ...(currentAudioKey ? { audioKey: currentAudioKey } : {}),
-          ...(jobId ? { jobId } : {}),
-          hideNamePublicly,
-          ...(extraction ? { extraction } : {}),
-          ...(provenance
-            ? {
-                provenance: {
-                  ...provenance,
-                  humanEditedFields,
-                },
-              }
-            : {}),
-          humanEditedFields,
-        }),
-        signal: controller.signal,
-      });
+      const res = await fetch(
+        `/api/reports/${encodeURIComponent(submitResult.reportId)}/unlink`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...(submitResult.canonicalVersion
+              ? { expectedVersion: submitResult.canonicalVersion }
+              : {}),
+          }),
+        },
+      );
 
       if (!res.ok) {
-        throw new Error('SUBMIT_FAILED');
+        throw new Error('UNLINK_FAILED');
       }
 
-      const result = (await res.json()) as SubmitReportResult;
-      setSubmitResult(result);
-      setJobStatus('ready');
-      toast.success(t.reportWizard.successHeading);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return;
-      }
+      const result = (await res.json()) as UnlinkReportResult;
+      setSubmitResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              canonicalIssueId: result.newCanonicalIssueId,
+              canonicalPublicKey: result.newCanonicalPublicKey,
+              wasAutoLinked: false,
+              attachedToExisting: false,
+              linkedCanonicalIssueId: null,
+              linkedCanonicalPublicKey: null,
+              canonicalVersion: 1,
+            }
+          : prev,
+      );
+      setUndoSuccessMessage(t.reportWizard.dupUndoSuccess);
+      toast.success(t.reportWizard.dupUndoSuccess);
+    } catch {
       setErrorMessage(t.reportWizard.statusFailed);
       toast.error(t.reportWizard.statusFailed);
     } finally {
-      setIsSubmitting(false);
+      setIsUndoingAutoLink(false);
     }
-  }, [
-    audioKey,
-    coords.lat,
-    coords.lng,
-    descriptionText,
-    editedTranscript,
-    extraction,
-    fields,
-    hideNamePublicly,
-    humanEditedFields,
-    jobId,
-    photo,
-    photoKey,
-    provenance,
-    t.reportWizard.statusFailed,
-    t.reportWizard.successHeading,
-    uploadMedia,
-    voiceRecorder.audioBlob,
-    voiceRecorder.audioMimeType,
-  ]);
+  }, [submitResult, t.reportWizard.dupUndoSuccess, t.reportWizard.statusFailed]);
 
   const handleResetWizard = useCallback(() => {
     abortRef.current?.abort();
@@ -624,6 +796,12 @@ export function ReportWizardClient({
     setHumanEditedFields([]);
     setHideNamePublicly(initialHideNamePublicly);
     setSubmitResult(null);
+    setIsCheckingDuplicates(false);
+    setDuplicateCheckError(false);
+    setDuplicateResponse(null);
+    setSelectedSeparate(false);
+    setIsUndoingAutoLink(false);
+    setUndoSuccessMessage(null);
   }, [initialHideNamePublicly, voiceRecorder]);
 
   const isBusy =
@@ -781,8 +959,26 @@ export function ReportWizardClient({
           isSubmitting={isSubmitting}
           errorMessage={errorMessage}
           submitResult={submitResult}
+          isCheckingDuplicates={isCheckingDuplicates}
+          duplicateCheckError={duplicateCheckError}
+          duplicateResponse={duplicateResponse}
+          selectedSeparate={selectedSeparate}
+          isUndoingAutoLink={isUndoingAutoLink}
+          undoSuccessMessage={undoSuccessMessage}
+          onConfirmAttach={(canonicalIssueId) => {
+            void handleSubmitReport({
+              duplicateDecision: 'attach_existing',
+              targetCanonicalIssueId: canonicalIssueId,
+            });
+          }}
+          onSelectSeparate={() => setSelectedSeparate(true)}
+          onUndoAutoLink={() => void handleUndoAutoLink()}
           onBack={() => {
             setErrorMessage(null);
+            setIsCheckingDuplicates(false);
+            setDuplicateCheckError(false);
+            setDuplicateResponse(null);
+            setSelectedSeparate(false);
             setStep(2);
           }}
           onSubmit={() => void handleSubmitReport()}

@@ -5,12 +5,15 @@ import {
   CheckCircle2Icon,
   EyeOffIcon,
   FileAudioIcon,
+  Loader2Icon,
   MapPinIcon,
   PlusCircleIcon,
   SendIcon,
+  SplitIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
+import { DuplicateCandidatesCard } from '@/components/report/DuplicateCandidatesCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,6 +23,7 @@ import {
   formatDurationMmSs,
   type CompressedPhotoResult,
 } from '@/components/report/media-utils';
+import type { CheckDuplicatesResponse } from '@/core/domain/duplicate-detection';
 import {
   inferWardAndJurisdiction,
   type SubmitReportResult,
@@ -39,6 +43,15 @@ export interface StepConfirmSubmitProps {
   isSubmitting: boolean;
   errorMessage: string | null;
   submitResult: SubmitReportResult | null;
+  isCheckingDuplicates: boolean;
+  duplicateCheckError: boolean;
+  duplicateResponse: CheckDuplicatesResponse | null;
+  selectedSeparate: boolean;
+  isUndoingAutoLink: boolean;
+  undoSuccessMessage: string | null;
+  onConfirmAttach: (canonicalIssueId: string) => void;
+  onSelectSeparate: () => void;
+  onUndoAutoLink: () => void;
   onBack: () => void;
   onSubmit: () => void;
   onReset: () => void;
@@ -57,11 +70,20 @@ export function StepConfirmSubmit({
   isSubmitting,
   errorMessage,
   submitResult,
+  isCheckingDuplicates,
+  duplicateCheckError,
+  duplicateResponse,
+  selectedSeparate,
+  isUndoingAutoLink,
+  undoSuccessMessage,
+  onConfirmAttach,
+  onSelectSeparate,
+  onUndoAutoLink,
   onBack,
   onSubmit,
   onReset,
 }: StepConfirmSubmitProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const photoPreviewUrl = useMemo(
     () => (photo ? URL.createObjectURL(photo.file) : null),
     [photo],
@@ -83,6 +105,15 @@ export function StepConfirmSubmit({
   );
 
   if (submitResult) {
+    const successHeading = submitResult.wasAutoLinked
+      ? t.reportWizard.dupAutoLinkedSuccessHeading
+      : submitResult.attachedToExisting
+        ? t.reportWizard.dupAttachedSuccessHeading
+        : t.reportWizard.successHeading;
+    const successBody = submitResult.wasAutoLinked
+      ? t.reportWizard.dupAutoLinkedSuccessBody
+      : t.reportWizard.successBody;
+
     return (
       <Card className="min-w-0 max-w-full border border-mint-border bg-mint shadow-[var(--shadow-card)]">
         <CardContent className="space-y-6 p-6 md:p-8">
@@ -91,14 +122,30 @@ export function StepConfirmSubmit({
               <CheckCircle2Icon aria-hidden="true" className="size-6" />
             </div>
             <div className="min-w-0 space-y-1.5">
-              <h2 className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
-                {t.reportWizard.successHeading}
+              <h2
+                lang={locale === 'hi' ? 'hi' : undefined}
+                className="font-display text-[24px] leading-[1.5] font-semibold text-foreground break-words [overflow-wrap:anywhere]"
+              >
+                {successHeading}
               </h2>
-              <p className="text-[16px] leading-[1.6] font-normal text-foreground/85 break-words [overflow-wrap:anywhere]">
-                {t.reportWizard.successBody}
+              <p
+                lang={locale === 'hi' ? 'hi' : undefined}
+                className="text-[16px] leading-[1.6] font-normal text-foreground/85 break-words [overflow-wrap:anywhere]"
+              >
+                {successBody}
               </p>
             </div>
           </div>
+
+          {undoSuccessMessage && (
+            <div
+              role="status"
+              lang={locale === 'hi' ? 'hi' : undefined}
+              className="rounded-xl border border-mint-border bg-card px-4 py-3 text-[14px] leading-[1.5] font-semibold text-mint-ink break-words [overflow-wrap:anywhere]"
+            >
+              {undoSuccessMessage}
+            </div>
+          )}
 
           <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-mint-border bg-card p-4">
             <Badge className="min-h-7 rounded-full border border-mint-border bg-mint px-3 py-1 text-[14px] leading-[1.5] font-semibold text-mint-ink tabular-nums">
@@ -111,6 +158,32 @@ export function StepConfirmSubmit({
               {submitResult.wardZone} · {submitResult.jurisdiction}
             </Badge>
           </div>
+
+          {submitResult.wasAutoLinked && !undoSuccessMessage && (
+            <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-mint-border bg-card/80 p-4">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isUndoingAutoLink}
+                onClick={onUndoAutoLink}
+                className="min-h-12 rounded-xl bg-card px-5 text-[14px] leading-[1.5] font-semibold text-foreground"
+              >
+                {isUndoingAutoLink ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 animate-spin"
+                  />
+                ) : (
+                  <SplitIcon aria-hidden="true" className="size-4 shrink-0" />
+                )}
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                  {isUndoingAutoLink
+                    ? t.reportWizard.dupUndoingLabel
+                    : t.reportWizard.dupUndoPrompt}
+                </span>
+              </Button>
+            </div>
+          )}
 
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <Button
@@ -213,6 +286,46 @@ export function StepConfirmSubmit({
           </div>
         </CardContent>
       </Card>
+
+      {/* Inline Duplicate Detection Review (D-07, D-08) */}
+      {isCheckingDuplicates && (
+        <div
+          role="status"
+          lang={locale === 'hi' ? 'hi' : undefined}
+          className="inline-flex min-h-12 max-w-full items-center gap-2.5 rounded-full border border-mint-border bg-mint px-4 py-2 text-[14px] leading-[1.5] font-semibold text-mint-ink break-words [overflow-wrap:anywhere]"
+        >
+          <Loader2Icon
+            aria-hidden="true"
+            className="size-4 shrink-0 animate-spin"
+          />
+          <span>{t.reportWizard.dupCheckingLabel}</span>
+        </div>
+      )}
+
+      {!isCheckingDuplicates && duplicateCheckError && (
+        <p
+          role="status"
+          lang={locale === 'hi' ? 'hi' : undefined}
+          className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-[14px] leading-[1.5] font-normal text-muted-foreground break-words [overflow-wrap:anywhere]"
+        >
+          {t.reportWizard.dupCheckUnavailable}
+        </p>
+      )}
+
+      {!isCheckingDuplicates &&
+        duplicateResponse &&
+        duplicateResponse.candidates.length > 0 &&
+        (duplicateResponse.routingBand === 'confirm_prompt' ||
+          duplicateResponse.routingBand === 'auto_link') && (
+          <DuplicateCandidatesCard
+            routingBand={duplicateResponse.routingBand}
+            candidates={duplicateResponse.candidates}
+            selectedSeparate={selectedSeparate}
+            isSubmitting={isSubmitting}
+            onConfirmAttach={onConfirmAttach}
+            onSubmitSeparate={onSelectSeparate}
+          />
+        )}
 
       {/* Public Attribution Privacy Switch (D-01, >= 48px mobile hit target) */}
       <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
