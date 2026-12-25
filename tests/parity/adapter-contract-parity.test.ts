@@ -1061,4 +1061,92 @@ describe('adapter contract parity (local vs mocked postgres)', () => {
       ).toBe('new_issue');
     });
   });
+
+  // -------------------------------------------------------------------------
+  // ModerationRepository defense-in-depth actorRole authorization parity
+  // -------------------------------------------------------------------------
+  describe('ModerationRepository actorRole authorization parity', () => {
+    it.each(['residents', 'analysts'] as const)(
+      'rejects %s on all 6 mutating ModerationRepository methods across local and postgres adapters',
+      async (unauthorizedRole) => {
+        const localMod = createLocalModerationRepository();
+        const pgMod = createPostgresModerationRepository();
+        const unauthorizedActor = {
+          actorUserId: 'unauth-user-01',
+          actorDisplayName: 'Unauthorized Actor',
+          actorRole: unauthorizedRole,
+        };
+
+        const storeBefore = JSON.stringify(getLocalStore());
+
+        const cases = [
+          (repo: typeof localMod) =>
+            repo.mergeIssues({
+              sourceIssueId: 'dl-rh-004',
+              targetIssueId: 'dl-wl-003',
+              sourceExpectedVersion: 1,
+              targetExpectedVersion: 1,
+              reason: 'Unauthorized merge attempt for defense-in-depth test.',
+              ...unauthorizedActor,
+            }),
+          (repo: typeof localMod) =>
+            repo.unmergeIssues({
+              mergeId: 'merge-001',
+              expectedTargetVersion: 2,
+              reason: 'Unauthorized unmerge attempt for defense-in-depth test.',
+              ...unauthorizedActor,
+            }),
+          (repo: typeof localMod) =>
+            repo.splitIssue({
+              issueId: 'dl-rd-001',
+              expectedVersion: 1,
+              evidenceItemIds: ['ev-001'],
+              newTitle: 'Unauthorized split title',
+              reason: 'Unauthorized split attempt for defense-in-depth test.',
+              ...unauthorizedActor,
+            }),
+          (repo: typeof localMod) =>
+            repo.dismissDuplicateCandidate({
+              candidateId: 'cand-001',
+              reason: 'Unauthorized dismiss attempt',
+              ...unauthorizedActor,
+            }),
+          (repo: typeof localMod) =>
+            repo.performIssueAction({
+              issueId: 'dl-rd-001',
+              action: 'reject',
+              note: 'Unauthorized reject attempt for defense-in-depth test.',
+              expectedVersion: 1,
+              ...unauthorizedActor,
+            }),
+          (repo: typeof localMod) =>
+            repo.overrideIssueAi({
+              issueId: 'dl-rd-001',
+              expectedVersion: 1,
+              category: 'garbage',
+              overrideNote: 'Unauthorized override note',
+              ...unauthorizedActor,
+            }),
+        ];
+
+        for (const run of cases) {
+          const [localRes, pgRes] = await Promise.all([
+            run(localMod),
+            run(pgMod),
+          ]);
+          expect(localRes.ok).toBe(false);
+          expect(pgRes.ok).toBe(false);
+          if (!localRes.ok && !pgRes.ok) {
+            expect(localRes.error.code).toBe('FORBIDDEN');
+            expect(pgRes.error.code).toBe('FORBIDDEN');
+            expect(localRes.error.message).toBe(pgRes.error.message);
+          }
+        }
+
+        // Neither local state nor Postgres DB was touched or queried.
+        expect(JSON.stringify(getLocalStore())).toBe(storeBefore);
+        expect(stubQueue).toHaveLength(0);
+      },
+    );
+  });
 });

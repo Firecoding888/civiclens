@@ -2618,6 +2618,14 @@ function buildLocalModeratorIssueItem(
   };
 }
 
+const FORBIDDEN_MODERATOR_RESULT = {
+  ok: false,
+  error: {
+    code: 'FORBIDDEN',
+    message: 'Moderator role required for this operation.',
+  },
+} as const;
+
 export function createLocalModerationRepository(): ModerationRepository {
   return {
     async listTriageQueue() {
@@ -2748,6 +2756,9 @@ export function createLocalModerationRepository(): ModerationRepository {
     },
 
     async mergeIssues(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const reason = input.reason.trim();
       if (reason.length < MODERATION_REASON_MIN_LENGTH) {
         return {
@@ -3034,6 +3045,9 @@ export function createLocalModerationRepository(): ModerationRepository {
     },
 
     async unmergeIssues(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const reason = input.reason.trim();
       if (reason.length < MODERATION_REASON_MIN_LENGTH) {
         return {
@@ -3260,6 +3274,9 @@ export function createLocalModerationRepository(): ModerationRepository {
     },
 
     async splitIssue(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const reason = input.reason.trim();
       const newTitle = input.newTitle.trim();
       if (
@@ -3482,6 +3499,9 @@ export function createLocalModerationRepository(): ModerationRepository {
     },
 
     async dismissDuplicateCandidate(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const store = getLocalStore();
       const cand = store.duplicateCandidates.find(
         (c) => c.id === input.candidateId,
@@ -3527,6 +3547,9 @@ export function createLocalModerationRepository(): ModerationRepository {
     },
 
     async performIssueAction(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const store = getLocalStore();
       const issue = findSeedIssue(store, input.issueId);
       if (!issue) {
@@ -3762,6 +3785,9 @@ export function createLocalModerationRepository(): ModerationRepository {
     },
 
     async overrideIssueAi(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const overrideNote = input.overrideNote.trim();
       if (overrideNote.length < MODERATION_OVERRIDE_NOTE_MIN_LENGTH) {
         return {

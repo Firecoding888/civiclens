@@ -3551,6 +3551,14 @@ function safePgPreviewAssetPath(value: string | null): string | null {
   return value;
 }
 
+const FORBIDDEN_MODERATOR_RESULT = {
+  ok: false,
+  error: {
+    code: 'FORBIDDEN',
+    message: 'Moderator role required for this operation.',
+  },
+} as const;
+
 export function createPostgresModerationRepository(): ModerationRepository {
   return {
     async listTriageQueue() {
@@ -3831,6 +3839,9 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async mergeIssues(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const reason = input.reason.trim();
       if (reason.length < MODERATION_REASON_MIN_LENGTH) {
         return {
@@ -4212,6 +4223,9 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async unmergeIssues(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const reason = input.reason.trim();
       if (reason.length < MODERATION_REASON_MIN_LENGTH) {
         return {
@@ -4521,6 +4535,9 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async splitIssue(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const reason = input.reason.trim();
       const newTitle = input.newTitle.trim();
       if (
@@ -4787,6 +4804,9 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async dismissDuplicateCandidate(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const db = getPgDb();
       const now = new Date();
 
@@ -4850,6 +4870,9 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async performIssueAction(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const db = getPgDb();
       const now = new Date();
       const trimmedNote = input.note?.trim() ?? '';
@@ -5149,6 +5172,9 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async overrideIssueAi(input) {
+      if (input.actorRole !== 'moderators') {
+        return FORBIDDEN_MODERATOR_RESULT;
+      }
       const overrideNote = input.overrideNote.trim();
       if (overrideNote.length < MODERATION_OVERRIDE_NOTE_MIN_LENGTH) {
         return {
