@@ -1,0 +1,319 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import type { CivicMapCanvasProps } from '@/components/map/CivicMapCanvas';
+import { MapWorkspaceClient } from '@/components/map/MapWorkspaceClient';
+import { ModalScrollLockProvider } from '@/components/providers/ModalScrollLockProvider';
+import { createLocalIssueRepository } from '@/core/adapters/local';
+import type { PublicMapPayload } from '@/core/domain/map-analytics';
+import { I18nProvider, useI18n } from '@/lib/i18n/I18nProvider';
+
+function MockCivicMapCanvas({
+  featureCollection,
+  selectedIssueId,
+  showHeatmap,
+  flyToTarget,
+  onSelectIssue,
+}: CivicMapCanvasProps) {
+  const rd001 = featureCollection.features.find(
+    (feature) => feature.properties.id === 'dl-rd-001',
+  );
+
+  return (
+    <div
+      data-testid="mock-civic-map"
+      data-feature-count={String(featureCollection.features.length)}
+      data-selected-id={selectedIssueId ?? ''}
+      data-heatmap={String(showHeatmap)}
+      data-flyto={
+        flyToTarget
+          ? `${flyToTarget.lng},${flyToTarget.lat},${flyToTarget.zoom}`
+          : ''
+      }
+    >
+      <button
+        type="button"
+        onClick={() => onSelectIssue(rd001 ?? null)}
+      >
+        Select dl-rd-001
+      </button>
+      <button
+        type="button"
+        onClick={() => onSelectIssue(null)}
+      >
+        Clear selection
+      </button>
+    </div>
+  );
+}
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    refresh: vi.fn(),
+    push: vi.fn(),
+  }),
+}));
+
+vi.mock('next/dynamic', () => ({
+  default: () => MockCivicMapCanvas,
+}));
+
+vi.mock('recharts', () => {
+  const Passthrough = ({ children }: { children?: ReactNode }) => (
+    <div data-testid="recharts-mock">{children}</div>
+  );
+  return {
+    ResponsiveContainer: Passthrough,
+    BarChart: Passthrough,
+    Bar: () => null,
+    Cell: () => null,
+    CartesianGrid: () => null,
+    Tooltip: () => null,
+    XAxis: () => null,
+    YAxis: () => null,
+  };
+});
+
+function LocaleSwitcher() {
+  const { setLocale } = useI18n();
+  return (
+    <div>
+      <button type="button" onClick={() => setLocale('hi')}>
+        Switch to HI
+      </button>
+      <button type="button" onClick={() => setLocale('en')}>
+        Switch to EN
+      </button>
+    </div>
+  );
+}
+
+function renderWorkspace(
+  payload: PublicMapPayload,
+  options?: { isDemoMode?: boolean; forceFallbackList?: boolean },
+) {
+  return render(
+    <I18nProvider initialLocale="en">
+      <ModalScrollLockProvider>
+        <LocaleSwitcher />
+        <MapWorkspaceClient
+          initialPayload={payload}
+          isDemoMode={options?.isDemoMode ?? true}
+          forceFallbackList={options?.forceFallbackList ?? false}
+        />
+      </ModalScrollLockProvider>
+    </I18nProvider>,
+  );
+}
+
+beforeAll(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+
+  if (!Element.prototype.hasPointerCapture) {
+    Element.prototype.hasPointerCapture = () => false;
+  }
+  if (!Element.prototype.setPointerCapture) {
+    Element.prototype.setPointerCapture = () => {};
+  }
+  if (!Element.prototype.releasePointerCapture) {
+    Element.prototype.releasePointerCapture = () => {};
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => {};
+  }
+});
+
+let seedPayload: PublicMapPayload;
+
+beforeEach(async () => {
+  seedPayload = await createLocalIssueRepository().listPublicMapIssues();
+  window.localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('MapWorkspaceClient', () => {
+  it('renders 21 active features with LocalDemoPill when isDemoMode is true and hides it when false', () => {
+    const first = renderWorkspace(seedPayload, { isDemoMode: true });
+
+    expect(screen.getAllByText('21 of 21 issues').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('local-demo-pill')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-feature-count',
+      '21',
+    );
+    expect(
+      seedPayload.features.some((f) => f.properties.id === 'dl-cp-004-merged'),
+    ).toBe(false);
+
+    first.unmount();
+
+    renderWorkspace(seedPayload, { isDemoMode: false });
+    expect(screen.queryByTestId('local-demo-pill')).not.toBeInTheDocument();
+  });
+
+  it('opens IssuePreviewCard for dl-rd-001 with distinct counts, NDMC advisory routing hint, SLA 24h, local SVG preview, and timeline link', () => {
+    renderWorkspace(seedPayload);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select dl-rd-001' }));
+
+    const preview = screen.getByRole('region', {
+      name: 'Deep road pothole near Rajiv Chowk Metro Gate 4',
+    });
+
+    expect(preview).toBeInTheDocument();
+    expect(within(preview).getByText('3')).toBeInTheDocument();
+    expect(within(preview).getByText('8')).toBeInTheDocument();
+    expect(within(preview).getByText('Advisory Routing Hint')).toBeInTheDocument();
+    expect(within(preview).getByText('NDMC')).toBeInTheDocument();
+    expect(within(preview).getByText(/24h/i)).toBeInTheDocument();
+
+    const img = within(preview).getByRole('img', {
+      name: 'Deep road pothole near Rajiv Chowk Metro Gate 4',
+    });
+    expect(img).toHaveAttribute('src', '/seed-evidence/pothole-preview.svg');
+
+    const timelineLink = within(preview).getByRole('link', {
+      name: /View Evidence Timeline/i,
+    });
+    expect(timelineLink).toHaveAttribute('href', '/issues/dl-rd-001');
+  });
+
+  it('filters features accurately and Reset Filters restores all 21 issues', async () => {
+    renderWorkspace(seedPayload);
+
+    const categoryTrigger = screen.getByRole('combobox', { name: 'Category' });
+    fireEvent.keyDown(categoryTrigger, { key: 'ArrowDown' });
+
+    const waterOption = await screen.findByRole('option', {
+      name: 'Water Leakage',
+    });
+    fireEvent.click(waterOption);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+        'data-feature-count',
+        '3',
+      );
+    });
+    expect(screen.getAllByText('3 of 21 issues').length).toBeGreaterThan(0);
+
+    const resetButton = screen.getAllByRole('button', {
+      name: 'Reset Filters',
+    })[0];
+    fireEvent.click(resetButton);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+        'data-feature-count',
+        '21',
+      );
+    });
+    expect(screen.getAllByText('21 of 21 issues').length).toBeGreaterThan(0);
+  });
+
+  it('renders MapFallbackList with working /issues/[id] links when forceFallbackList is true', () => {
+    renderWorkspace(seedPayload, { forceFallbackList: true });
+
+    expect(screen.queryByTestId('mock-civic-map')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/WebGL2 is unavailable in this browser/i),
+    ).toBeInTheDocument();
+
+    const links = screen.getAllByRole('link', {
+      name: /View Evidence Timeline/i,
+    });
+    expect(links).toHaveLength(21);
+    expect(links[0]).toHaveAttribute('href', '/issues/dl-rd-001');
+  });
+
+  it('opens AnalystDrawer with 61% KPI, merged exclusion copy, heatmap switch toggle, and hotspot flyTo', async () => {
+    renderWorkspace(seedPayload);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Analytics' })[0]);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('61%')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        /1 merged shadow cluster\(s\) excluded from active pins/i,
+      ),
+    ).toBeInTheDocument();
+
+    const heatmapSwitch = within(dialog).getByRole('switch');
+    expect(heatmapSwitch).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(heatmapSwitch);
+    expect(heatmapSwitch).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-heatmap',
+      'true',
+    );
+
+    const hotspotBtn = within(dialog).getByRole('button', {
+      name: /Lajpat Nagar/i,
+    });
+    fireEvent.click(hotspotBtn);
+
+    const topHotspot = seedPayload.analytics.hotspots[0];
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-flyto',
+      `${topHotspot.centroid[0]},${topHotspot.centroid[1]},13.8`,
+    );
+  });
+
+  it('switches UI chrome cleanly to Hindi while preserving Western numerals (0-9)', async () => {
+    renderWorkspace(seedPayload);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to HI' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select dl-rd-001' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('सलाहकार रूटिंग संकेत')).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('कुल 21 में से 21 समस्याएं').length).toBeGreaterThan(
+      0,
+    );
+
+    const categoryTrigger = screen.getByRole('combobox', { name: 'श्रेणी' });
+    fireEvent.keyDown(categoryTrigger, { key: 'ArrowDown' });
+    const waterOption = await screen.findByRole('option', {
+      name: 'पानी का रिसाव',
+    });
+    fireEvent.click(waterOption);
+
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('button', { name: 'फ़िल्टर रीसेट करें' }).length,
+      ).toBeGreaterThan(0);
+    });
+  });
+});
