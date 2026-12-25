@@ -1,3 +1,8 @@
+import type {
+  CheckDuplicatesRequest,
+  CheckDuplicatesResponse,
+  UnlinkReportResult,
+} from '@/core/domain/duplicate-detection';
 import type { PublicMapPayload } from '@/core/domain/map-analytics';
 import type { PublicIssueDTO } from '@/core/domain/public-dto';
 import type {
@@ -50,8 +55,26 @@ export interface ReportRepository {
       reporterUserId: string;
       reporterDisplayName: string;
       reporterRole: 'residents' | 'moderators' | 'analysts';
+      queryEmbedding?: { vector: number[]; modelId: string } | null;
+      documentEmbedding?: { vector: number[]; modelId: string } | null;
+      aiMode?: 'live_aws' | 'demo_fallback';
+      now?: Date;
     },
   ): Promise<PortResult<SubmitReportResult>>;
+  findDuplicateCandidates?(
+    input: CheckDuplicatesRequest & {
+      queryEmbedding: { vector: number[]; modelId: string } | null;
+      aiMode: 'live_aws' | 'demo_fallback';
+      now?: Date;
+    },
+  ): Promise<PortResult<CheckDuplicatesResponse>>;
+  unlinkAutoLinkedReport?(input: {
+    reportId: string;
+    actorUserId: string;
+    expectedVersion?: number;
+    reason?: string;
+    documentEmbedding?: { vector: number[]; modelId: string } | null;
+  }): Promise<PortResult<UnlinkReportResult>>;
 }
 
 export interface ModerationRepository {
@@ -86,10 +109,13 @@ export interface AiPipelinePort {
   >;
   generateEmbedding(input: {
     text: string;
+    inputType?: 'search_document' | 'search_query';
+    category?: IssueCategory;
   }): Promise<
     PortResult<{
       vector: number[];
       modelId: string;
+      mode: 'live_aws' | 'demo_fallback';
     }>
   >;
   extractStructuredReport?(input: {
