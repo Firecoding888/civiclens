@@ -52,22 +52,40 @@ export interface MapWorkspaceClientProps {
   initialPayload: PublicMapPayload;
   isDemoMode: boolean;
   forceFallbackList?: boolean;
+  focusIssueId?: string | null;
 }
 
 export function MapWorkspaceClient({
   initialPayload,
   isDemoMode,
   forceFallbackList = false,
+  focusIssueId = null,
 }: MapWorkspaceClientProps) {
   const { locale } = useI18n();
+  const initialFocusFeature = focusIssueId
+    ? initialPayload.features.find(
+        (feature) => feature.properties.id === focusIssueId,
+      ) ?? null
+    : null;
   const [filters, setFilters] = useState<MapFilters>(DEFAULT_MAP_FILTERS);
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
+  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(
+    initialFocusFeature?.properties.id ?? null,
+  );
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
-  const [flyToTarget, setFlyToTarget] = useState<FlyToTarget | null>(null);
+  const [flyToTarget, setFlyToTarget] = useState<FlyToTarget | null>(() =>
+    initialFocusFeature
+      ? {
+          lng: initialFocusFeature.geometry.coordinates[0],
+          lat: initialFocusFeature.geometry.coordinates[1],
+          zoom: 14.5,
+          nonce: 1,
+        }
+      : null,
+  );
   const [listViewOverride, setListViewOverride] = useState(false);
   const [hasTileError, setHasTileError] = useState(false);
-  const flyToNonceRef = useRef(0);
+  const flyToNonceRef = useRef(initialFocusFeature ? 1 : 0);
 
   const filteredFeatures = useMemo(
     () => filterMapFeatures(initialPayload.features, filters),
