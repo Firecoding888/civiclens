@@ -80,7 +80,11 @@ export interface AiPipelineClients {
   s3GetObject: (input: {
     Bucket: string;
     Key: string;
-  }) => Promise<Pick<GetObjectCommandOutput, 'Body' | 'ContentLength' | 'ContentType'>>;
+  }) => Promise<{
+    Body?: GetObjectCommandOutput['Body'] | Uint8Array;
+    ContentLength?: number;
+    ContentType?: string;
+  }>;
   s3PutObject: (input: PutObjectCommandInput) => Promise<unknown>;
   transcribeStart: (input: StartTranscriptionJobCommandInput) => Promise<unknown>;
   transcribeGet: (input: {
