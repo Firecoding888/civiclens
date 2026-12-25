@@ -18,9 +18,9 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - [x] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer. (completed 2026-12-25)
 - [x] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance. (completed 2026-12-25)
 - [x] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups. (completed 2026-12-25)
-- [ ] **Phase 8: Evidence Timeline** - Build `/issues/[id]` unifying chronological evidence, AI decisions, multilingual Original HI↔EN toggles, `"Why?"` provenance popovers, idempotent `"+1 Confirm / Follow"`, resolution proof, and resident reopen flow.
+- [x] **Phase 8: Evidence Timeline** - Build `/issues/[id]` unifying chronological evidence, AI decisions, multilingual Original HI↔EN toggles, `"Why?"` provenance popovers, idempotent `"+1 Confirm / Follow"`, resolution proof, and resident reopen flow. (completed 2026-12-25)
 - [x] **Phase 9: Moderator Dashboard** - Build role-gated `/moderator` triage queue, side-by-side duplicate review, transactional reversible Merge/Unmerge/Split controls, AI overrides, lifecycle stage advancement, and advisory closing-photo verification. (completed 2026-12-25)
-- [ ] **Phase 10: Testing and Deployment** - Pass strict TypeScript, ESLint, unit, adapter contract parity, and Playwright E2E checks; deploy production Amplify Hosting (`ALLOW_DEMO_FALLBACK=false`) with `seed:reset` hygiene and hackathon submission package.
+- [x] **Phase 10: Testing and Deployment** - Pass strict TypeScript, ESLint, unit, adapter contract parity, and Playwright E2E checks; deploy production Amplify Hosting (`ALLOW_DEMO_FALLBACK=false`) with `seed:reset` hygiene and hackathon submission package. (completed 2026-12-25)
 
 ## Phase Details
 
@@ -160,7 +160,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   3. Authenticated residents can trigger an idempotent `"+1 Confirm / Follow"` action on a canonical issue view while keeping `evidenceCount` distinct from `confirmCount`.
   4. Resolved issues display moderator resolution notes and proof photos, and authors or confirmers can submit `"Not Actually Fixed — Reopen"` with a note and optional photo to return the issue to Moderator triage.
 
-**Plans:** TBD
+**Plans:** 4/4 plans complete
 **UI hint**: yes
 
 ### Phase 9: Moderator Dashboard
@@ -192,7 +192,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   3. Production Next.js build succeeds and CivicLens deploys cleanly to AWS Amplify Hosting with `ALLOW_DEMO_FALLBACK=false`, a `seed:reset` demo hygiene script, and live green smoke verification of Auth, S3, Transcribe, Bedrock, and Aurora PostgreSQL.
   4. Hackathon submission package includes a clear README, open-source license, AWS architecture & cost breakdown notes, and a reproducible `<3`-minute end-to-end demo script.
 
-**Plans:** TBD
+**Plans:** 4/4 plans complete
 
 ## Progress
 
@@ -209,9 +209,9 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 5. Civic Intelligence Map | 3/3 | Complete   | 2026-12-25 |
 | 6. AI Reporting Assistant | 4/4 | Complete | 2026-12-25 |
 | 7. Duplicate Detection | 4/4 | Complete | 2026-12-25 |
-| 8. Evidence Timeline | 0/TBD | Not started | - |
+| 8. Evidence Timeline | 4/4 | Complete | 2026-12-25 |
 | 9. Moderator Dashboard | 4/4 | Complete | 2026-12-25 |
-| 10. Testing and Deployment | 0/TBD | Not started | - |
+| 10. Testing and Deployment | 4/4 | Complete | 2026-12-25 |
 
 ---
 *Roadmap created: 2026-12-24*

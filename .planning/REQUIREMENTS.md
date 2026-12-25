@@ -38,18 +38,18 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Resident Dashboard
 
-- [ ] **RES-01**: Authenticated Resident Dashboard establishes the shared visual design reference for all authenticated screens (clean white cards, deep navy editorial typography, blue primary CTAs, mint-green secondary surfaces, orange accents, rounded cards, IST timestamps).
-- [ ] **RES-02**: Resident can view live summary KPI cards (Submitted, Linked/Confirmed, In Progress, Resolved) and a quiet civic impact summary computed from repository data.
-- [ ] **RES-03**: Resident can search, filter, and sort `My Reports` and `Followed / Confirmed Issues` tables inside bounded native-scroll containers with intentional loading, empty, and error states.
-- [ ] **RES-04**: Resident can inspect a recent evidence activity feed, launch the `"Report Issue"` flow via a quick CTA, and navigate directly to any canonical Evidence Timeline.
+- [x] **RES-01**: Authenticated Resident Dashboard establishes the shared visual design reference for all authenticated screens (clean white cards, deep navy editorial typography, blue primary CTAs, mint-green secondary surfaces, orange accents, rounded cards, IST timestamps).
+- [x] **RES-02**: Resident can view live summary KPI cards (Submitted, Linked/Confirmed, In Progress, Resolved) and a quiet civic impact summary computed from repository data.
+- [x] **RES-03**: Resident can search, filter, and sort `My Reports` and `Followed / Confirmed Issues` tables inside bounded native-scroll containers with intentional loading, empty, and error states.
+- [x] **RES-04**: Resident can inspect a recent evidence activity feed, launch the `"Report Issue"` flow via a quick CTA, and navigate directly to any canonical Evidence Timeline.
 
 ### Civic Intelligence Map & Analyst Drawer
 
-- [ ] **MAP-01**: User can explore an interactive MapLibre GL JS map centered on Delhi NCR (loaded via dynamic `ssr: false` client wrapper with proper `map.remove()` cleanup and free OpenFreeMap `positron` tiles, ready for optional S3 `.pmtiles` hosting).
-- [ ] **MAP-02**: User can navigate dense issue markers via native GeoJSON clustering (`clusterProperties` severity/category rollups), zoom-to-expand interactions, and fly-to Delhi NCR neighborhood/ward search.
-- [ ] **MAP-03**: User can filter map issues by category, severity, status, and Delhi NCR jurisdiction, and click any issue pin to preview a summary card linking to its full Evidence Timeline.
-- [ ] **MAP-04**: Each issue displays an advisory Delhi NCR Jurisdiction Routing Hint badge (MCD, PWD, DJB, NDMC, DDA, Noida Authority, or GMDA) with its target SLA window.
-- [ ] **MAP-05**: Civic Analysts and visitors can open an integrated Analytics Drawer on the map containing a severity-weighted heatmap toggle, SLA aging buckets (`<24h`, `1–3d`, `3–7d`, `>7d`), category/agency breakdowns, top hotspot clusters (click-to-fly-to), and the live Duplicate Consolidation / Noise-Reduction KPI.
+- [x] **MAP-01**: User can explore an interactive MapLibre GL JS map centered on Delhi NCR (loaded via dynamic `ssr: false` client wrapper with proper `map.remove()` cleanup and free OpenFreeMap `positron` tiles, ready for optional S3 `.pmtiles` hosting).
+- [x] **MAP-02**: User can navigate dense issue markers via native GeoJSON clustering (`clusterProperties` severity/category rollups), zoom-to-expand interactions, and fly-to Delhi NCR neighborhood/ward search.
+- [x] **MAP-03**: User can filter map issues by category, severity, status, and Delhi NCR jurisdiction, and click any issue pin to preview a summary card linking to its full Evidence Timeline.
+- [x] **MAP-04**: Each issue displays an advisory Delhi NCR Jurisdiction Routing Hint badge (MCD, PWD, DJB, NDMC, DDA, Noida Authority, or GMDA) with its target SLA window.
+- [x] **MAP-05**: Civic Analysts and visitors can open an integrated Analytics Drawer on the map containing a severity-weighted heatmap toggle, SLA aging buckets (`<24h`, `1–3d`, `3–7d`, `>7d`), category/agency breakdowns, top hotspot clusters (click-to-fly-to), and the live Duplicate Consolidation / Noise-Reduction KPI.
 
 ### AI Reporting Assistant
 
@@ -68,10 +68,10 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Evidence-to-Accountability Timeline
 
-- [ ] **TIME-01**: User can inspect a unified chronological Evidence-to-Accountability Timeline per canonical issue combining resident evidence submissions, AI classification/deduplication nodes, confirmations, and moderator/agency stage transitions, filterable by `All`, `Evidence`, `AI Decisions`, and `Accountability Actions`.
-- [ ] **TIME-02**: Multilingual voice and text evidence cards provide a side-by-side `"Original HI/Hinglish"` vs `"Normalized EN"` toggle and an expandable `"Why?"` AI provenance popover.
-- [ ] **TIME-03**: Authenticated resident can click an idempotent `"+1 Confirm / Follow"` action on a canonical issue view, keeping `evidenceCount` distinct from `confirmCount`.
-- [ ] **TIME-04**: Resolved issues display moderator resolution notes and proof photos, and authors/confirmers can trigger `"Not Actually Fixed — Reopen"` with a note and optional photo to return the issue to Moderator triage.
+- [x] **TIME-01**: User can inspect a unified chronological Evidence-to-Accountability Timeline per canonical issue combining resident evidence submissions, AI classification/deduplication nodes, confirmations, and moderator/agency stage transitions, filterable by `All`, `Evidence`, `AI Decisions`, and `Accountability Actions`.
+- [x] **TIME-02**: Multilingual voice and text evidence cards provide a side-by-side `"Original HI/Hinglish"` vs `"Normalized EN"` toggle and an expandable `"Why?"` AI provenance popover.
+- [x] **TIME-03**: Authenticated resident can click an idempotent `"+1 Confirm / Follow"` action on a canonical issue view, keeping `evidenceCount` distinct from `confirmCount`.
+- [x] **TIME-04**: Resolved issues display moderator resolution notes and proof photos, and authors/confirmers can trigger `"Not Actually Fixed — Reopen"` with a note and optional photo to return the issue to Moderator triage.
 
 ### Moderator Dashboard
 
@@ -82,10 +82,10 @@ Requirements for the AWS Amplify Your Ideas hackathon release (Delhi NCR, Englis
 
 ### Testing & Deployment
 
-- [ ] **TEST-01**: Project passes strict TypeScript checks (`tsc --noEmit`), ESLint, and automated unit tests covering geo/cosine duplicate scoring, 3-band routing, merge/unmerge/split reversibility, Open311 status mapping, and Zod DTO validation.
-- [ ] **TEST-02**: Adapter contract parity suite confirms consistent behavior across `local` and `aws` repositories, and Playwright E2E smoke tests cover public map/timeline, Resident submit/confirm/reopen, Moderator merge/split/resolve, Analyst drawer, nested native scroll, and `prefers-reduced-motion`.
-- [ ] **DEP-01**: Production Next.js build succeeds and CivicLens deploys cleanly to AWS Amplify Hosting with `ALLOW_DEMO_FALLBACK=false`, a `seed:reset` demo hygiene script, and live smoke verification of Auth, S3, Transcribe, Bedrock, and Aurora PostgreSQL.
-- [ ] **DEP-02**: Hackathon submission package includes README, open-source license, AWS architecture & cost breakdown notes, and a reproducible <3-minute end-to-end demo script.
+- [x] **TEST-01**: Project passes strict TypeScript checks (`tsc --noEmit`), ESLint, and automated unit tests covering geo/cosine duplicate scoring, 3-band routing, merge/unmerge/split reversibility, Open311 status mapping, and Zod DTO validation.
+- [x] **TEST-02**: Adapter contract parity suite confirms consistent behavior across `local` and `aws` repositories, and Playwright E2E smoke tests cover public map/timeline, Resident submit/confirm/reopen, Moderator merge/split/resolve, Analyst drawer, nested native scroll, and `prefers-reduced-motion`.
+- [x] **DEP-01**: Production Next.js build succeeds and CivicLens deploys cleanly to AWS Amplify Hosting with `ALLOW_DEMO_FALLBACK=false`, a `seed:reset` demo hygiene script, and live smoke verification of Auth, S3, Transcribe, Bedrock, and Aurora PostgreSQL.
+- [x] **DEP-02**: Hackathon submission package includes README, open-source license, AWS architecture & cost breakdown notes, and a reproducible <3-minute end-to-end demo script.
 
 ## v2 Requirements
 
@@ -149,15 +149,15 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | DATA-01 | Phase 3 | Complete |
 | DATA-02 | Phase 3 | Complete |
 | DATA-03 | Phase 3 | Complete |
-| RES-01 | Phase 4 | Pending |
-| RES-02 | Phase 4 | Pending |
-| RES-03 | Phase 4 | Pending |
-| RES-04 | Phase 4 | Pending |
-| MAP-01 | Phase 5 | Pending |
-| MAP-02 | Phase 5 | Pending |
-| MAP-03 | Phase 5 | Pending |
-| MAP-04 | Phase 5 | Pending |
-| MAP-05 | Phase 5 | Pending |
+| RES-01 | Phase 4 | Complete |
+| RES-02 | Phase 4 | Complete |
+| RES-03 | Phase 4 | Complete |
+| RES-04 | Phase 4 | Complete |
+| MAP-01 | Phase 5 | Complete |
+| MAP-02 | Phase 5 | Complete |
+| MAP-03 | Phase 5 | Complete |
+| MAP-04 | Phase 5 | Complete |
+| MAP-05 | Phase 5 | Complete |
 | AI-01 | Phase 6 | Complete |
 | AI-02 | Phase 6 | Complete |
 | AI-03 | Phase 6 | Complete |
@@ -167,18 +167,18 @@ Which phases cover which requirements. Every v1 requirement maps to exactly one 
 | DEDUP-02 | Phase 7 | Complete |
 | DEDUP-03 | Phase 7 | Complete |
 | DEDUP-04 | Phase 7 | Complete |
-| TIME-01 | Phase 8 | Pending |
-| TIME-02 | Phase 8 | Pending |
-| TIME-03 | Phase 8 | Pending |
-| TIME-04 | Phase 8 | Pending |
+| TIME-01 | Phase 8 | Complete |
+| TIME-02 | Phase 8 | Complete |
+| TIME-03 | Phase 8 | Complete |
+| TIME-04 | Phase 8 | Complete |
 | MOD-01 | Phase 9 | Complete |
 | MOD-02 | Phase 9 | Complete |
 | MOD-03 | Phase 9 | Complete |
 | MOD-04 | Phase 9 | Complete |
-| TEST-01 | Phase 10 | Pending |
-| TEST-02 | Phase 10 | Pending |
-| DEP-01 | Phase 10 | Pending |
-| DEP-02 | Phase 10 | Pending |
+| TEST-01 | Phase 10 | Complete |
+| TEST-02 | Phase 10 | Complete |
+| DEP-01 | Phase 10 | Complete |
+| DEP-02 | Phase 10 | Complete |
 
 **Coverage:**
 
