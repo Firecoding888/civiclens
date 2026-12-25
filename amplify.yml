@@ -15,8 +15,12 @@ frontend:
             DATA_SOURCE AI_MODE STORAGE_MODE AUTH_MODE ALLOW_DEMO_FALLBACK \
             AWS_REGION BEDROCK_REGION \
             BEDROCK_VISION_MODEL_ID BEDROCK_EMBED_MODEL_ID \
+            AI_PIPELINE_FUNCTION_NAME BEDROCK_STRICT_TOOLS \
             AURORA_DATABASE_NAME AURORA_MIN_ACU \
-            EVIDENCE_BUCKET_NAME ALLOWED_CORS_ORIGINS; do
+            EVIDENCE_BUCKET_NAME ALLOWED_CORS_ORIGINS \
+            NEXT_PUBLIC_MAP_STYLE_URL \
+            NEXT_PUBLIC_COGNITO_USER_POOL_ID NEXT_PUBLIC_COGNITO_CLIENT_ID \
+            NEXT_PUBLIC_COGNITO_REGION; do
             val="${!key-}"
             if [ -n "$val" ]; then
               printf '%s=%s\n' "$key" "$val" >> .env.production
