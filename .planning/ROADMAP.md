@@ -14,7 +14,7 @@
 ### v1.1 Phases (11–15)
 
 - [x] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (unclipped main `Card`, clipping only on media wrappers), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`. (verified 2026-12-25; awaiting approval for Phase 12)
-- [ ] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy.
+- [x] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy. (verified 2026-12-25; awaiting approval for Phase 13)
 - [ ] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity.
 - [ ] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`.
 - [ ] **Phase 15: Single-RAF Motion, A11y Sweep & Final Verification** - Centralize `ScrollTrigger` registration, prefer CSS for simple transitions (`transform`/`opacity`), pause off-screen animations, complete EN/HI `320px–1440px` A11y sweep, run all automated gates, and perform explicit Chromium-based visual verification with screenshots (reporting `human_needed` if Chromium is unavailable).
@@ -48,7 +48,7 @@
   4. `/sign-in` clearly distinguishes auth form and local demo personas panel with semantic tokens and cohesive persona card hover states.
   5. All automated gates pass; zero auth/API/data behavior altered.
 
-**Plans:** 12-01 (drafted in `.planning/phases/12-editorial-assets-landing-and-sign-in/12-PLAN.md` — awaiting review & approval)
+**Plans:** 1/1 plan complete (`12-PLAN.md`, `12-VERIFICATION.md` — awaiting review & approval before Phase 13)
 **UI hint**: yes
 
 #### Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)
@@ -98,7 +98,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 11. Tokens, Primitives & Shell Hygiene | 1/1 | Complete (awaiting approval) | 2026-12-25 |
-| 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 0/1 | Planned (awaiting approval) | — |
+| 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 0/TBD | Pending | — |
 | 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |
 | 15. Single-RAF Motion, A11y Sweep & Final Verification | 0/TBD | Pending | — |

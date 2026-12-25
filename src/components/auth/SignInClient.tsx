@@ -284,7 +284,12 @@ export function SignInClient({
         isLocalMode ? 'grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2' : 'max-w-md',
       )}
     >
-      <section className="rounded-2xl border border-border bg-card p-6 md:p-8 shadow-[var(--shadow-card)]">
+      <section
+        className={cn(
+          'rounded-2xl border border-border bg-card p-6 md:p-8 shadow-[var(--shadow-card-hover)]',
+          isLocalMode && 'bg-card/90',
+        )}
+      >
         <div className="mb-6 space-y-2">
           <h1
             className={cn(
@@ -410,7 +415,10 @@ export function SignInClient({
             </TabsList>
 
             <TabsContent value="sign-in">
-              <form onSubmit={handleCognitoSignIn} className="space-y-4">
+              <form
+                onSubmit={handleCognitoSignIn}
+                className={cn('space-y-4', isLocalMode && 'opacity-70')}
+              >
                 <div className="space-y-2">
                   <label
                     htmlFor="signin-email"
@@ -468,7 +476,10 @@ export function SignInClient({
             </TabsContent>
 
             <TabsContent value="sign-up">
-              <form onSubmit={handleCognitoSignUp} className="space-y-4">
+              <form
+                onSubmit={handleCognitoSignUp}
+                className={cn('space-y-4', isLocalMode && 'opacity-70')}
+              >
                 <div className="space-y-2">
                   <label
                     htmlFor="signup-name"
@@ -553,7 +564,7 @@ export function SignInClient({
         <section
           aria-labelledby="demo-personas-heading"
           data-testid="demo-personas-panel"
-          className="rounded-2xl border border-[var(--mint-border)] bg-[var(--mint)]/60 p-6 md:p-8 shadow-[var(--shadow-card)]"
+          className="rounded-2xl border border-[var(--mint-border)] bg-gradient-to-b from-[var(--mint)]/85 to-[var(--mint)]/45 p-6 md:p-8 shadow-[var(--shadow-card-hover)]"
         >
           <div className="mb-6 space-y-3">
             <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--civic-orange)]">
@@ -593,7 +604,7 @@ export function SignInClient({
                     handlePersonaSignIn(persona.key, persona.defaultRedirect)
                   }
                   data-testid={`persona-card-${persona.key}`}
-                  className="group flex min-h-12 w-full flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-70"
+                  className="group flex min-h-12 w-full flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-left shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)] motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-70"
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">

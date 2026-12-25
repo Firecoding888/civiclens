@@ -21,10 +21,10 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 ### Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) (Phase 12)
 
-- [ ] **POL-ASSET-01**: All 5 local SVG seed evidence previews in `public/seed-evidence/*.svg` are upgraded into cohesive CivicLens editorial vector illustrations aligned to the OKLCH palette (removing wireframe `"Local Preview"` footer styling) with accessible `<title>`/`aria-label` preserved.
-- [ ] **POL-LAND-01**: Landing page (`/`) hero receives a subtle pure-CSS editorial backdrop wash/grid, optional eyebrow pill, and the **single approved `lg+` desktop hero `<h1>` exception (`40–44px`)** with responsive mobile sizing and zero EN/HI overflow; step and sample issue cards share cohesive footer alignment and hover feedback.
-- [ ] **POL-LAND-02**: `HeroConvergencePreview` displays a crisp visual connector spine linking the 3 incoming multilingual reports to the canonical mint issue card, and `ImpactKpiBand` keeps numbers formatted cleanly during EN↔HI language switches without flashing `0` or re-running the count-up tween.
-- [ ] **POL-AUTH-01**: Sign-In (`/sign-in`) split-card layout elevates visual separation between the auth form and local demo personas panel using semantic mint/navy/blue tokens, cohesive persona card hover states, and clear disabled-Cognito vs instant-persona framing.
+- [x] **POL-ASSET-01**: All 5 local SVG seed evidence previews in `public/seed-evidence/*.svg` are upgraded into cohesive CivicLens editorial vector illustrations aligned to the OKLCH palette (removing wireframe `"Local Preview"` footer styling) with accessible `<title>`/`aria-label` preserved.
+- [x] **POL-LAND-01**: Landing page (`/`) hero receives a subtle pure-CSS editorial backdrop wash/grid, optional eyebrow pill, and the **single approved `lg+` desktop hero `<h1>` exception (`40–44px`)** with responsive mobile sizing and zero EN/HI overflow; step and sample issue cards share cohesive footer alignment and hover feedback.
+- [x] **POL-LAND-02**: `HeroConvergencePreview` displays a crisp visual connector spine linking the 3 incoming multilingual reports to the canonical mint issue card, and `ImpactKpiBand` keeps numbers formatted cleanly during EN↔HI language switches without flashing `0` or re-running the count-up tween.
+- [x] **POL-AUTH-01**: Sign-In (`/sign-in`) split-card layout elevates visual separation between the auth form and local demo personas panel using semantic mint/navy/blue tokens, cohesive persona card hover states, and clear disabled-Cognito vs instant-persona framing.
 
 ### Authenticated Workspaces (`/dashboard` & `/moderator`) (Phase 13)
 
@@ -69,10 +69,10 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 | POL-TOK-02 | Phase 11 | Complete |
 | POL-TOK-03 | Phase 11 | Complete |
 | POL-A11Y-01 | Phase 11 | Complete |
-| POL-ASSET-01 | Phase 12 | Pending |
-| POL-LAND-01 | Phase 12 | Pending |
-| POL-LAND-02 | Phase 12 | Pending |
-| POL-AUTH-01 | Phase 12 | Pending |
+| POL-ASSET-01 | Phase 12 | Complete |
+| POL-LAND-01 | Phase 12 | Complete |
+| POL-LAND-02 | Phase 12 | Complete |
+| POL-AUTH-01 | Phase 12 | Complete |
 | POL-DASH-01 | Phase 13 | Pending |
 | POL-DASH-02 | Phase 13 | Pending |
 | POL-MOD-01 | Phase 13 | Pending |

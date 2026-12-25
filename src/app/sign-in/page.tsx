@@ -24,7 +24,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
       <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-10 md:px-6 md:py-16 lg:px-8 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="civic-hero-backdrop flex-1 px-4 py-10 md:px-6 md:py-16 lg:px-8 focus:outline-none">
         <SignInClient
           authMode={authMode}
           publicCognitoConfig={publicCognitoConfig}

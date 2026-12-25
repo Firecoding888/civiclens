@@ -22,6 +22,7 @@ export interface Dictionary {
     brandWordmark: string;
   };
   hero: {
+    eyebrow: string;
     h1: string;
     subtitle: string;
     primaryCta: string;
@@ -770,6 +771,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       brandWordmark: 'CivicLens',
     },
     hero: {
+      eyebrow: 'Delhi NCR · Evidence-to-Accountability',
       h1: 'Every report strengthens one verified civic record.',
       subtitle:
         'Report Delhi NCR infrastructure issues by photo, voice, or text. CivicLens connects duplicate submissions into a single, trackable Evidence-to-Accountability timeline.',
@@ -1619,6 +1621,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       brandWordmark: 'CivicLens',
     },
     hero: {
+      eyebrow: 'दिल्ली एनसीआर · साक्ष्य से जवाबदेही',
       h1: 'हर रिपोर्ट एक सत्यापित नागरिक रिकॉर्ड को मजबूत बनाती है।',
       subtitle:
         'दिल्ली एनसीआर की बुनियादी ढांचे की समस्याएं फोटो, आवाज़ या टेक्स्ट से दर्ज करें। CivicLens डुप्लिकेट रिपोर्ट को एक ट्रैक करने योग्य साक्ष्य-से-जवाबदेही टाइमलाइन में जोड़ता है।',

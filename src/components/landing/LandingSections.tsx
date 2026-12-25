@@ -113,37 +113,46 @@ export function LandingSections({
   return (
     <div ref={rootRef} className="w-full">
       {/* Section 1: Split Hero */}
-      <section className="mx-auto max-w-7xl px-4 py-12 md:px-6 md:py-16 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-          <div className="space-y-6 lg:col-span-6">
-            <h1 className="font-display text-[36px] leading-[1.2] font-semibold tracking-tight text-foreground">
-              {t.hero.h1}
-            </h1>
-            <p className="max-w-xl text-[16px] leading-[1.6] text-muted-foreground">
-              {t.hero.subtitle}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button
-                asChild
-                className="min-h-12 md:min-h-11 rounded-xl bg-primary px-6 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
-              >
-                <Link href="/map">
-                  <span>{t.hero.primaryCta}</span>
-                  <ArrowRightIcon aria-hidden="true" className="ml-2 size-4" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="min-h-12 md:min-h-11 rounded-xl px-6 text-[14px] leading-[1.5] font-semibold text-foreground"
-              >
-                <Link href="/sign-in">{t.hero.secondaryCta}</Link>
-              </Button>
+      <section className="civic-hero-backdrop relative overflow-x-clip border-b border-border/60">
+        <div className="mx-auto max-w-7xl px-4 py-12 md:px-6 md:py-16 lg:px-8 lg:py-20">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="min-w-0 space-y-6 lg:col-span-6">
+              <span className="inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-[var(--mint-border)] bg-[var(--mint)]/90 px-3.5 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)] shadow-[var(--shadow-card)]">
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full bg-[var(--mint-ink)]"
+                />
+                <span className="break-words">{t.hero.eyebrow}</span>
+              </span>
+              <h1 className="font-display text-[36px] leading-[1.2] font-semibold tracking-tight text-foreground break-words lg:text-[42px]">
+                {t.hero.h1}
+              </h1>
+              <p className="max-w-xl text-[16px] leading-[1.6] text-muted-foreground">
+                {t.hero.subtitle}
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button
+                  asChild
+                  className="min-h-12 md:min-h-11 rounded-xl bg-primary px-6 text-[14px] leading-[1.5] font-semibold text-primary-foreground transition-[background-color,box-shadow,transform] hover:bg-primary-hover hover:shadow-[var(--shadow-card)] motion-safe:active:scale-[0.99]"
+                >
+                  <Link href="/map">
+                    <span>{t.hero.primaryCta}</span>
+                    <ArrowRightIcon aria-hidden="true" className="ml-2 size-4" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="min-h-12 md:min-h-11 rounded-xl bg-card/90 px-6 text-[14px] leading-[1.5] font-semibold text-foreground transition-[background-color,border-color,box-shadow] hover:bg-card hover:shadow-[var(--shadow-card)]"
+                >
+                  <Link href="/sign-in">{t.hero.secondaryCta}</Link>
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <div className="lg:col-span-6">
-            <HeroConvergencePreview issue={convergenceIssue} />
+            <div className="min-w-0 lg:col-span-6">
+              <HeroConvergencePreview issue={convergenceIssue} />
+            </div>
           </div>
         </div>
       </section>
@@ -170,7 +179,7 @@ export function LandingSections({
           {steps.map((step) => {
             const Icon = step.icon;
             return (
-              <article key={step.num} className="landing-step-card civic-card flex flex-col gap-4 p-6">
+              <article key={step.num} className="landing-step-card civic-card flex h-full flex-col gap-4 p-6 transition-[border-color,box-shadow] hover:border-[var(--mint-border)]">
                 <div className="flex items-center justify-between gap-3">
                   <span className="inline-flex size-10 items-center justify-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] text-[14px] leading-[1.5] font-semibold tabular-nums text-[var(--mint-ink)]">
                     {formatNumber(Number(step.num))}
@@ -230,11 +239,11 @@ export function LandingSections({
               {sampleIssues.map((issue) => (
                 <article
                   key={issue.id}
-                  className="landing-sample-card civic-card flex flex-col justify-between gap-5 p-6"
+                  className="landing-sample-card civic-card flex h-full flex-col gap-5 p-6 transition-[border-color,box-shadow,transform] hover:border-primary/25 motion-safe:hover:-translate-y-0.5"
                 >
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded-full border border-border bg-[var(--status-neutral-bg)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--status-neutral-ink)]">
+                      <span className="inline-flex items-center rounded-full border border-border bg-muted/60 px-3 py-1 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
                         {t.categories[issue.category]}
                       </span>
                       <span
@@ -262,13 +271,13 @@ export function LandingSections({
                         <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />
                         <span>{issue.areaLabel}</span>
                       </span>
-                      <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-foreground">
+                      <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
                         {issue.jurisdiction}
                       </span>
                     </div>
                   </div>
 
-                  <div className="space-y-4 border-t border-border pt-4">
+                  <div className="mt-auto space-y-4 border-t border-border pt-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <p className="text-[14px] leading-[1.5] font-semibold text-muted-foreground">

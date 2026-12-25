@@ -5,10 +5,12 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AlertCircleIcon, RefreshCwIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import type { ImpactStats } from '@/core/domain/types';
+import { CALLOUT_BANNER_STYLES } from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { cn } from '@/lib/utils';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -21,15 +23,28 @@ export function ImpactKpiBand({ stats, errorMessage }: ImpactKpiBandProps) {
   const { t, formatNumber } = useI18n();
   const router = useRouter();
   const containerRef = useRef<HTMLElement>(null);
+  const formatNumberRef = useRef(formatNumber);
+  const animatedStatsKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    formatNumberRef.current = formatNumber;
+  }, [formatNumber]);
+
+  const statsKey = stats
+    ? `${stats.canonicalIssues}:${stats.totalEvidenceReports}:${stats.noiseReductionPercent}:${stats.activeWards}`
+    : null;
 
   useGSAP(
     () => {
-      if (!stats || errorMessage || typeof window === 'undefined') return;
+      if (!stats || !statsKey || errorMessage || typeof window === 'undefined') return;
+      if (animatedStatsKeyRef.current === statsKey) return;
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (prefersReducedMotion) return;
 
       const nodes = containerRef.current?.querySelectorAll<HTMLElement>('[data-kpi-target]');
       if (!nodes || nodes.length === 0) return;
+
+      animatedStatsKeyRef.current = statsKey;
 
       nodes.forEach((node) => {
         const target = Number(node.dataset.kpiTarget ?? '0');
@@ -46,15 +61,15 @@ export function ImpactKpiBand({ stats, errorMessage }: ImpactKpiBandProps) {
             once: true,
           },
           onUpdate: () => {
-            node.textContent = `${formatNumber(Math.round(counter.value))}${suffix}`;
+            node.textContent = `${formatNumberRef.current(Math.round(counter.value))}${suffix}`;
           },
           onComplete: () => {
-            node.textContent = `${formatNumber(target)}${suffix}`;
+            node.textContent = `${formatNumberRef.current(target)}${suffix}`;
           },
         });
       });
     },
-    { scope: containerRef, dependencies: [stats, errorMessage, formatNumber] },
+    { scope: containerRef, dependencies: [statsKey, errorMessage] },
   );
 
   const items = stats
@@ -106,7 +121,10 @@ export function ImpactKpiBand({ stats, errorMessage }: ImpactKpiBandProps) {
         {errorMessage || !stats ? (
           <div
             role="alert"
-            className="flex flex-col gap-4 rounded-2xl border border-destructive/25 bg-[var(--status-error-bg)] p-6 sm:flex-row sm:items-center sm:justify-between"
+            className={cn(
+              'flex flex-col gap-4 rounded-2xl border p-6 sm:flex-row sm:items-center sm:justify-between',
+              CALLOUT_BANNER_STYLES.error,
+            )}
           >
             <div className="flex items-start gap-3">
               <AlertCircleIcon
@@ -130,7 +148,7 @@ export function ImpactKpiBand({ stats, errorMessage }: ImpactKpiBandProps) {
             {items.map((item) => (
               <div
                 key={item.key}
-                className="rounded-2xl border border-[var(--mint-border)] bg-card p-6"
+                className="rounded-2xl border border-[var(--mint-border)] bg-card p-6 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-[var(--mint-ink)]/30 hover:shadow-[var(--shadow-card-hover)]"
               >
                 <dd
                   data-kpi-target={item.value}

@@ -1,19 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Water pipeline leakage evidence preview">
-  <title>Water Leakage Evidence Preview</title>
-  <rect x="0" y="0" width="480" height="300" rx="16" fill="#F8FAFC"/>
-  <rect x="16" y="16" width="448" height="268" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
-  <rect x="36" y="76" width="408" height="156" rx="12" fill="#EFF6FF"/>
-  <rect x="64" y="128" width="352" height="22" rx="11" fill="#0F1E3A"/>
-  <rect x="218" y="122" width="44" height="34" rx="6" fill="#334155"/>
-  <path d="M240 156 C222 180, 218 192, 240 198 C262 192, 258 180, 240 156 Z" fill="#1D4ED8"/>
-  <path d="M206 164 C196 178, 198 186, 208 188 C218 186, 216 178, 206 164 Z" fill="#1D4ED8" fill-opacity="0.72"/>
-  <path d="M274 164 C264 178, 266 186, 276 188 C286 186, 284 178, 274 164 Z" fill="#1D4ED8" fill-opacity="0.72"/>
-  <ellipse cx="240" cy="206" rx="118" ry="14" fill="#1D4ED8" fill-opacity="0.24"/>
-  <ellipse cx="240" cy="206" rx="74" ry="8" fill="#1D4ED8" fill-opacity="0.38"/>
-  <rect x="36" y="34" width="136" height="28" rx="14" fill="#EFF6FF"/>
-  <text x="52" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#1D4ED8">WATER SUPPLY</text>
-  <rect x="348" y="34" width="96" height="28" rx="14" fill="#EAF7F2"/>
-  <text x="368" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#115E48">EVIDENCE</text>
-  <text x="36" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#0F1E3A">Water Leakage / Pipe Burst</text>
-  <text x="444" y="258" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Local Preview</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Water pipeline leakage illustration">
+  <title>Water Leakage / Pipe Burst</title>
+  <defs>
+    <linearGradient id="wl-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="wl-pipe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#0F1E3A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="wl-puddle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#1D4ED8" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0.28"/>
+    </linearGradient>
+    <pattern id="wl-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#BFDBFE" stroke-width="0.65" stroke-opacity="0.5"/>
+    </pattern>
+  </defs>
+  <rect width="480" height="300" fill="url(#wl-bg)"/>
+  <rect width="480" height="300" fill="url(#wl-grid)"/>
+  <!-- Ground plane -->
+  <rect x="0" y="218" width="480" height="82" fill="#E2E8F0"/>
+  <!-- Expanding surface water puddle -->
+  <ellipse cx="240" cy="240" rx="164" ry="22" fill="url(#wl-puddle)"/>
+  <ellipse cx="240" cy="240" rx="112" ry="13" fill="#1D4ED8" fill-opacity="0.24"/>
+  <ellipse cx="240" cy="240" rx="56" ry="6" fill="#EFF6FF" fill-opacity="0.65"/>
+  <!-- Main horizontal supply pipeline -->
+  <rect x="0" y="96" width="480" height="28" fill="url(#wl-pipe)"/>
+  <!-- Metallic highlight stripe -->
+  <rect x="0" y="102" width="480" height="4" fill="#94A3B8" fill-opacity="0.35"/>
+  <!-- Flanged joint collar with crack -->
+  <rect x="208" y="88" width="64" height="44" rx="8" fill="#334155"/>
+  <rect x="204" y="88" width="10" height="44" rx="4" fill="#475569"/>
+  <rect x="266" y="88" width="10" height="44" rx="4" fill="#475569"/>
+  <path d="M234 114 L242 122 L238 132" stroke="#BFDBFE" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Water spray & falling droplets -->
+  <path d="M240 132 C216 168, 210 194, 240 202 C270 194, 264 168, 240 132 Z" fill="#1D4ED8"/>
+  <path d="M234 156 C228 172, 228 184, 236 190" stroke="#BFDBFE" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M196 146 C182 168, 182 182, 198 186 C212 182, 210 168, 196 146 Z" fill="#1D4ED8" fill-opacity="0.72"/>
+  <path d="M284 146 C270 168, 270 182, 286 186 C300 182, 298 168, 284 146 Z" fill="#1D4ED8" fill-opacity="0.72"/>
+  <circle cx="240" cy="218" r="5" fill="#1D4ED8" fill-opacity="0.8"/>
+  <circle cx="212" cy="208" r="3.5" fill="#60A5FA"/>
+  <circle cx="268" cy="210" r="3.5" fill="#60A5FA"/>
 </svg>

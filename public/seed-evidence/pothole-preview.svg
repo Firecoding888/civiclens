@@ -1,17 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Pothole road surface evidence preview">
-  <title>Pothole Evidence Preview</title>
-  <rect x="0" y="0" width="480" height="300" rx="16" fill="#F8FAFC"/>
-  <rect x="16" y="16" width="448" height="268" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
-  <rect x="36" y="76" width="408" height="156" rx="12" fill="#E2E8F0"/>
-  <path d="M36 144 H444" stroke="#F8FAFC" stroke-width="4" stroke-dasharray="18 14"/>
-  <ellipse cx="242" cy="166" rx="92" ry="42" fill="#0F1E3A" fill-opacity="0.18"/>
-  <path d="M168 164 C178 134, 224 126, 268 134 C308 142, 326 164, 304 184 C282 204, 212 206, 178 188 Z" fill="#0F1E3A"/>
-  <path d="M188 162 C204 146, 248 142, 282 152 C298 158, 298 176, 276 184 C244 196, 202 190, 188 174 Z" fill="#334155"/>
-  <path d="M214 158 L244 152 L270 162" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-  <rect x="36" y="34" width="136" height="28" rx="14" fill="#FFF7ED"/>
-  <text x="52" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#C2410C">ROAD SURFACE</text>
-  <rect x="348" y="34" width="96" height="28" rx="14" fill="#EAF7F2"/>
-  <text x="368" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#115E48">EVIDENCE</text>
-  <text x="36" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#0F1E3A">Pothole / Damaged Carriageway</text>
-  <text x="444" y="258" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Local Preview</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Pothole road surface damage illustration">
+  <title>Pothole / Damaged Carriageway</title>
+  <defs>
+    <linearGradient id="ph-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="ph-road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F1E3A"/>
+    </linearGradient>
+    <linearGradient id="ph-water" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#1D4ED8" stop-opacity="0.45"/>
+    </linearGradient>
+    <pattern id="ph-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#CBD5E1" stroke-width="0.6" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+  <rect width="480" height="300" fill="url(#ph-bg)"/>
+  <rect width="480" height="300" fill="url(#ph-grid)"/>
+  <!-- Perspective road surface -->
+  <polygon points="0,84 480,84 480,264 0,264" fill="url(#ph-road)"/>
+  <rect x="0" y="76" width="480" height="10" fill="#CBD5E1"/>
+  <rect x="0" y="262" width="480" height="10" fill="#CBD5E1"/>
+  <!-- Road shoulder ticks -->
+  <path d="M0 102 H480" stroke="#F8FAFC" stroke-width="2" stroke-opacity="0.22"/>
+  <path d="M0 246 H480" stroke="#F8FAFC" stroke-width="2" stroke-opacity="0.22"/>
+  <!-- Dashed center lane line -->
+  <path d="M0 174 H120 M360 174 H480" stroke="#F8FAFC" stroke-width="5" stroke-dasharray="26 18" stroke-linecap="round" stroke-opacity="0.78"/>
+  <!-- Subtle fracture lines radiating from pothole -->
+  <g stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-opacity="0.5" fill="none">
+    <path d="M148 164 L118 148 L96 154"/>
+    <path d="M164 206 L138 228 L112 224"/>
+    <path d="M324 152 L356 138 L378 144"/>
+    <path d="M312 204 L344 222 L370 218"/>
+  </g>
+  <!-- Outer cracked rim -->
+  <path d="M146 172 C156 128, 224 114, 286 126 C336 136, 358 168, 330 202 C298 236, 198 236, 158 206 C142 194, 142 184, 146 172 Z" fill="#1E293B"/>
+  <path d="M158 172 C168 138, 228 124, 282 134 C324 142, 342 168, 318 194 C290 222, 206 222, 170 198 C156 188, 154 180, 158 172 Z" fill="#0F1E3A"/>
+  <!-- Depth ledge & standing rainwater reflection -->
+  <path d="M174 176 C192 152, 246 144, 290 156 C312 162, 318 184, 294 198 C258 214, 198 210, 178 192 Z" fill="url(#ph-water)"/>
+  <path d="M204 172 Q242 162 280 170" stroke="#EFF6FF" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7" fill="none"/>
+  <path d="M222 186 Q252 180 278 186" stroke="#EFF6FF" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.5" fill="none"/>
+  <!-- Subtle civic hazard cone marker beside crater -->
+  <g transform="translate(352, 114)">
+    <ellipse cx="22" cy="52" rx="22" ry="6" fill="#0F1E3A" fill-opacity="0.45"/>
+    <path d="M8 48 L18 10 Q22 4 26 10 L36 48 Z" fill="#C2410C"/>
+    <polygon points="14,26 30,26 32,33 12,33" fill="#FFF7ED"/>
+    <polygon points="17,14 27,14 28.5,20 15.5,20" fill="#FFF7ED"/>
+    <rect x="4" y="46" width="36" height="6" rx="3" fill="#9A3412"/>
+  </g>
 </svg>

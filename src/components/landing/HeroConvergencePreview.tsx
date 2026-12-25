@@ -82,75 +82,81 @@ export function HeroConvergencePreview({ issue }: HeroConvergencePreviewProps) {
         </span>
       </div>
 
-      <div className="flex flex-col gap-3">
-        {snippets.map((snippet, index) => {
-          const isActive = index === activeIndex;
-          return (
-            <button
-              key={snippet.id}
-              type="button"
-              onClick={() => setActiveIndex(index)}
-              onMouseEnter={() => setActiveIndex(index)}
-              aria-pressed={isActive}
-              className={cn(
-                'group relative w-full rounded-xl border p-3.5 text-left transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-                isActive
-                  ? 'border-[var(--mint-border)] bg-[var(--mint)]/45'
-                  : 'border-border bg-card hover:border-[var(--mint-border)] hover:bg-muted/40',
-              )}
-            >
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold',
-                      isActive
-                        ? 'border-[var(--mint-border)] bg-card text-[var(--mint-ink)]'
-                        : 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-                    )}
+      <div className="relative pl-5">
+        {/* Continuous vertical convergence rail linking the 3 resident reports */}
+        <span
+          aria-hidden="true"
+          className="absolute top-4 bottom-0 left-[7px] w-px bg-gradient-to-b from-border via-[var(--mint-border)] to-[var(--mint-ink)]/60"
+        />
+        <div className="flex flex-col gap-3">
+          {snippets.map((snippet, index) => {
+            const isActive = index === activeIndex;
+            return (
+              <div key={snippet.id} className="relative">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute top-1/2 -left-[17px] size-2.5 -translate-y-1/2 rounded-full border-2 transition-colors duration-200',
+                    isActive
+                      ? 'border-[var(--mint-ink)] bg-[var(--mint-ink)]'
+                      : 'border-[var(--mint-border)] bg-card',
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex(index)}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  aria-pressed={isActive}
+                  className={cn(
+                    'group relative w-full min-w-0 rounded-xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-200',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    isActive
+                      ? 'border-[var(--mint-border)] bg-[var(--mint)]/55 shadow-[var(--shadow-card)]'
+                      : 'border-border bg-card hover:border-[var(--mint-border)] hover:bg-muted/40',
+                  )}
+                >
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold transition-colors',
+                          isActive
+                            ? 'border-[var(--mint-border)] bg-card text-[var(--mint-ink)]'
+                            : 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
+                        )}
+                      >
+                        {LANGUAGE_BADGE_LABELS[snippet.language]}
+                      </span>
+                      <span className="text-[14px] leading-[1.5] font-semibold text-foreground">
+                        {snippet.authorLabel}
+                      </span>
+                    </div>
+                    <span className="tabular-nums text-[14px] leading-[1.5] text-muted-foreground">
+                      {snippet.submittedAgoLabel}
+                    </span>
+                  </div>
+                  <p
+                    lang={snippet.language === 'hi' ? 'hi' : undefined}
+                    className="text-[16px] leading-[1.5] text-foreground break-words"
                   >
-                    {LANGUAGE_BADGE_LABELS[snippet.language]}
-                  </span>
-                  <span className="text-[14px] leading-[1.5] font-semibold text-foreground">
-                    {snippet.authorLabel}
-                  </span>
-                </div>
-                <span className="tabular-nums text-[14px] leading-[1.5] text-muted-foreground">
-                  {snippet.submittedAgoLabel}
-                </span>
+                    {snippet.text}
+                  </p>
+                </button>
               </div>
-              <p
-                lang={snippet.language === 'hi' ? 'hi' : undefined}
-                className="text-[16px] leading-[1.5] text-foreground"
-              >
-                {snippet.text}
-              </p>
-            </button>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      <div className="flex flex-col items-center gap-1" aria-hidden="true">
-        <div className="grid w-full grid-cols-3 items-center px-8">
-          {snippets.slice(0, 3).map((snippet, index) => (
-            <div key={snippet.id} className="flex flex-col items-center">
-              <span
-                className={cn(
-                  'h-4 w-px transition-colors',
-                  index === activeIndex ? 'bg-[var(--mint-ink)]' : 'bg-border',
-                )}
-              />
-            </div>
-          ))}
+      <div className="flex items-center gap-3" aria-hidden="true">
+        <div className="flex w-4 shrink-0 justify-center">
+          <span className="h-4 w-px bg-[var(--mint-ink)]/60" />
         </div>
-        <div className="flex w-full items-center gap-3">
-          <div className="h-px flex-1 bg-[var(--mint-border)]" />
-          <span className="inline-flex size-8 items-center justify-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]">
-            <ArrowDownIcon className="size-4" />
-          </span>
-          <div className="h-px flex-1 bg-[var(--mint-border)]" />
-        </div>
+        <div className="h-px flex-1 bg-gradient-to-r from-[var(--mint-ink)]/50 to-[var(--mint-border)]" />
+        <span className="inline-flex size-8 items-center justify-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)] shadow-[var(--shadow-card)]">
+          <ArrowDownIcon className="size-4" />
+        </span>
+        <div className="h-px flex-1 bg-[var(--mint-border)]" />
       </div>
 
       <div className="rounded-2xl border border-[var(--mint-border)] bg-[var(--mint)] p-4 md:p-5">
