@@ -101,8 +101,9 @@ export function MapFilterBar({
   const [localityQuery, setLocalityQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-  const listboxId = useId();
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
+  const baseListboxId = useId();
 
   useModalScrollLock(mobileSheetOpen);
 
@@ -116,10 +117,10 @@ export function MapFilterBar({
 
   useEffect(() => {
     function handleOutsidePointer(event: PointerEvent) {
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const inDesktop = desktopSearchRef.current?.contains(target) ?? false;
+      const inMobile = mobileSearchRef.current?.contains(target) ?? false;
+      if (!inDesktop && !inMobile) {
         setDropdownOpen(false);
       }
     }
@@ -175,97 +176,106 @@ export function MapFilterBar({
     total: formatNumber(totalCount),
   });
 
-  const localitySearchControl = (
-    <div ref={searchContainerRef} className="relative min-w-0 flex-1 md:max-w-[260px]">
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
-        type="text"
-        value={localityQuery}
-        onChange={(event) => {
-          setLocalityQuery(event.target.value);
-          setDropdownOpen(true);
-        }}
-        onFocus={() => setDropdownOpen(true)}
-        onKeyDown={handleSearchKeyDown}
-        placeholder={t.map.localityPlaceholder}
-        aria-label={t.map.localityLabel}
-        aria-expanded={dropdownOpen}
-        aria-controls={listboxId}
-        role="combobox"
-        autoComplete="off"
-        className="h-12 w-full rounded-xl border-border bg-card pr-9 pl-9 text-base leading-[1.5] text-foreground md:h-10 md:text-sm"
-      />
-      {localityQuery.length > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            setLocalityQuery('');
+  function renderLocalitySearch(variant: 'desktop' | 'mobile') {
+    const isMobile = variant === 'mobile';
+    const listboxId = `${baseListboxId}-${variant}`;
+    const containerRef = isMobile ? mobileSearchRef : desktopSearchRef;
+
+    return (
+      <div
+        ref={containerRef}
+        className="relative min-w-0 flex-1 md:max-w-[260px]"
+      >
+        <SearchIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="text"
+          value={localityQuery}
+          onChange={(event) => {
+            setLocalityQuery(event.target.value);
             setDropdownOpen(true);
           }}
-          aria-label={t.map.clearLocalitySearch}
-          className="absolute top-1/2 right-2 flex min-h-9 min-w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:min-h-7 md:min-w-7"
-        >
-          <XIcon className="size-4" aria-hidden="true" />
-        </button>
-      )}
-
-      {dropdownOpen && (
-        <div
-          id={listboxId}
-          role="listbox"
+          onFocus={() => setDropdownOpen(true)}
+          onKeyDown={handleSearchKeyDown}
+          placeholder={t.map.localityPlaceholder}
           aria-label={t.map.localityLabel}
-          data-lenis-prevent
-          className="absolute top-full left-0 z-50 mt-2 max-h-64 w-full min-w-[260px] overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-[var(--shadow-card-hover)]"
-        >
-          {localityMatches.length === 0 ? (
-            <p className="px-3 py-3 text-sm font-normal leading-[1.5] text-muted-foreground">
-              {t.map.noLocalitiesMatch}
-            </p>
-          ) : (
-            localityMatches.map((locality) => {
-              const primaryLabel =
-                locale === 'hi' ? locality.nameHi : locality.nameEn;
-              const secondaryLabel =
-                locale === 'hi' ? locality.nameEn : locality.nameHi;
+          aria-expanded={dropdownOpen}
+          aria-controls={listboxId}
+          role="combobox"
+          autoComplete="off"
+          className="h-12 w-full rounded-xl border-border bg-card pr-11 pl-9 text-base leading-[1.5] text-foreground md:h-10 md:pr-9 md:text-sm"
+        />
+        {localityQuery.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setLocalityQuery('');
+              setDropdownOpen(true);
+            }}
+            aria-label={t.map.clearLocalitySearch}
+            className="absolute top-1/2 right-1 flex min-h-12 min-w-12 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:right-2 md:min-h-7 md:min-w-7"
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </button>
+        )}
 
-              return (
-                <button
-                  key={locality.id}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  onClick={() => handleSelectLocalityItem(locality)}
-                  className="flex min-h-12 w-full items-start gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:min-h-10"
-                >
-                  <MapPinIcon
-                    aria-hidden="true"
-                    className="mt-1 size-4 shrink-0 text-primary"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span
-                      lang={locale === 'hi' ? 'hi' : undefined}
-                      className="block truncate text-sm font-semibold leading-[1.5] text-foreground"
-                    >
-                      {primaryLabel}
+        {dropdownOpen && (
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-label={t.map.localityLabel}
+            data-lenis-prevent
+            className="absolute top-full left-0 z-50 mt-2 max-h-64 w-full min-w-[260px] overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-[var(--shadow-card-hover)]"
+          >
+            {localityMatches.length === 0 ? (
+              <p className="px-3 py-3 text-sm font-normal leading-[1.5] text-muted-foreground">
+                {t.map.noLocalitiesMatch}
+              </p>
+            ) : (
+              localityMatches.map((locality) => {
+                const primaryLabel =
+                  locale === 'hi' ? locality.nameHi : locality.nameEn;
+                const secondaryLabel =
+                  locale === 'hi' ? locality.nameEn : locality.nameHi;
+
+                return (
+                  <button
+                    key={locality.id}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => handleSelectLocalityItem(locality)}
+                    className="flex min-h-12 w-full items-start gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:min-h-10"
+                  >
+                    <MapPinIcon
+                      aria-hidden="true"
+                      className="mt-1 size-4 shrink-0 text-primary"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        lang={locale === 'hi' ? 'hi' : undefined}
+                        className="block truncate text-sm font-semibold leading-[1.5] text-foreground"
+                      >
+                        {primaryLabel}
+                      </span>
+                      <span
+                        lang={locale === 'hi' ? undefined : 'hi'}
+                        className="block truncate text-sm font-normal leading-[1.5] text-muted-foreground"
+                      >
+                        {secondaryLabel}
+                      </span>
                     </span>
-                    <span
-                      lang={locale === 'hi' ? undefined : 'hi'}
-                      className="block truncate text-sm font-normal leading-[1.5] text-muted-foreground"
-                    >
-                      {secondaryLabel}
-                    </span>
-                  </span>
-                </button>
-              );
-            })
-          )}
-        </div>
-      )}
-    </div>
-  );
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   function renderSelectControls(isMobile: boolean) {
     const triggerClass = cn(
@@ -374,7 +384,7 @@ export function MapFilterBar({
     >
       {/* Desktop floating filter strip */}
       <div className="hidden flex-wrap items-center gap-2 md:flex">
-        {localitySearchControl}
+        {renderLocalitySearch('desktop')}
 
         {renderSelectControls(false)}
 
@@ -416,7 +426,7 @@ export function MapFilterBar({
       {/* Mobile compact filter bar */}
       <div className="flex flex-col gap-2 md:hidden">
         <div className="flex items-center gap-2">
-          {localitySearchControl}
+          {renderLocalitySearch('mobile')}
 
           <Button
             type="button"
@@ -459,7 +469,7 @@ export function MapFilterBar({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2 text-sm font-semibold leading-[1.5] text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              className="inline-flex min-h-12 items-center gap-1 rounded-xl px-3 text-sm font-semibold leading-[1.5] text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
             >
               <FilterXIcon className="size-4" aria-hidden="true" />
               {t.map.resetFilters}

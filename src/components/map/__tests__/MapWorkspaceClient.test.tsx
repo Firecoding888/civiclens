@@ -316,4 +316,39 @@ describe('MapWorkspaceClient', () => {
       ).toBeGreaterThan(0);
     });
   });
+
+  it('keeps distinct desktop/mobile locality listbox IDs and triggers flyTo on desktop pointerdown + click', () => {
+    renderWorkspace(seedPayload);
+
+    const [desktopInput] = screen.getAllByRole('combobox', {
+      name: 'Jump to locality',
+    });
+    const desktopControls = desktopInput.getAttribute('aria-controls');
+    const [, mobileInput] = screen.getAllByRole('combobox', {
+      name: 'Jump to locality',
+    });
+    const mobileControls = mobileInput.getAttribute('aria-controls');
+
+    expect(desktopControls).toBeTruthy();
+    expect(mobileControls).toBeTruthy();
+    expect(desktopControls).not.toBe(mobileControls);
+
+    fireEvent.focus(desktopInput);
+    fireEvent.change(desktopInput, { target: { value: 'Connaught' } });
+
+    const desktopListbox = document.getElementById(desktopControls!);
+    expect(desktopListbox).toBeInTheDocument();
+
+    const option = within(desktopListbox!).getByRole('option', {
+      name: /Connaught Place/i,
+    });
+    // Simulate real browser pointerdown -> click sequence that previously closed desktop listbox prematurely
+    fireEvent.pointerDown(option);
+    fireEvent.click(option);
+
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-flyto',
+      '77.2195,28.6328,14.5',
+    );
+  });
 });
