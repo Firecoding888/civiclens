@@ -184,7 +184,10 @@ export function MapFilterBar({
     return (
       <div
         ref={containerRef}
-        className="relative min-w-0 flex-1 md:max-w-[260px]"
+        className={cn(
+          'relative min-w-0 flex-1 md:max-w-[260px]',
+          isMobile && 'basis-full min-[400px]:basis-auto',
+        )}
       >
         <SearchIcon
           aria-hidden="true"
@@ -425,7 +428,7 @@ export function MapFilterBar({
 
       {/* Mobile compact filter bar */}
       <div className="flex flex-col gap-2 md:hidden">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-[400px]:flex-nowrap">
           {renderLocalitySearch('mobile')}
 
           <Button

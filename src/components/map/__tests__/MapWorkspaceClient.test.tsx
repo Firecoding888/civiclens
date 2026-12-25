@@ -351,4 +351,33 @@ describe('MapWorkspaceClient', () => {
       '77.2195,28.6328,14.5',
     );
   });
+
+  it('uses fluid full-width responsive layout classes and 48x48 close button in AnalystDrawer', async () => {
+    renderWorkspace(seedPayload);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to HI' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'विश्लेषण' })[0]);
+    const dialog = await screen.findByRole('dialog');
+
+    expect(dialog.className).toContain('data-[side=right]:w-full');
+    expect(dialog.className).toContain('data-[side=right]:sm:max-w-[440px]');
+
+    const closeBtn = within(dialog).getByRole('button', {
+      name: 'विश्लेषण ड्रॉअर बंद करें',
+    });
+    expect(closeBtn.className).toContain('min-h-12');
+    expect(closeBtn.className).toContain('min-w-12');
+    expect(closeBtn.className).not.toContain('md:min-h-10');
+    expect(closeBtn.className).not.toContain('md:min-w-10');
+
+    expect(dialog.innerHTML).not.toContain('grid-cols-3');
+    expect(dialog.innerHTML).not.toContain('grid-cols-4');
+    expect(dialog.innerHTML).toContain('minmax(min(100%,116px),1fr)');
+    expect(dialog.innerHTML).toContain('minmax(min(100%,72px),1fr)');
+
+    await waitFor(() => {
+      expect(within(dialog).getByText('डुप्लिकेट शोर में कमी')).toBeInTheDocument();
+      expect(within(dialog).getByText('एकीकृत डुप्लिकेट')).toBeInTheDocument();
+    });
+  });
 });

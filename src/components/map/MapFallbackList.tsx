@@ -125,7 +125,7 @@ export function MapFallbackList({
               return (
                 <article
                   key={properties.id}
-                  className="civic-card flex h-full flex-col gap-3 p-4"
+                  className="civic-card flex h-full min-w-0 flex-col gap-3 p-4"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-sm font-semibold leading-[1.5] text-foreground">
@@ -154,23 +154,23 @@ export function MapFallbackList({
                   <button
                     type="button"
                     onClick={() => onSelectIssue(feature)}
-                    className="min-h-12 text-left transition-colors hover:text-primary focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:min-h-0"
+                    className="min-h-12 min-w-0 text-left transition-colors hover:text-primary focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none md:min-h-0"
                   >
                     <h3
                       lang={titleIsHindi ? 'hi' : undefined}
-                      className="text-base font-semibold leading-[1.5] text-foreground"
+                      className="break-words [overflow-wrap:anywhere] text-base font-semibold leading-[1.5] text-foreground"
                     >
                       {properties.title}
                     </h3>
-                    <p className="mt-1 flex items-center gap-1.5 text-sm font-normal leading-[1.5] text-muted-foreground">
-                      <MapPinIcon className="size-4 shrink-0" aria-hidden="true" />
-                      <span>
+                    <p className="mt-1 flex items-start gap-1.5 break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
+                      <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0">
                         {properties.areaLabel} · {properties.wardZone}
                       </span>
                     </p>
                   </button>
 
-                  <div className="flex items-center gap-4 text-sm font-normal leading-[1.5] text-muted-foreground tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-normal leading-[1.5] text-muted-foreground tabular-nums">
                     <span>
                       <span className="font-semibold text-foreground">
                         {formatNumber(properties.evidenceCount)}
@@ -185,29 +185,29 @@ export function MapFallbackList({
                     </span>
                   </div>
 
-                  <div className="rounded-xl border border-border bg-muted/60 p-3">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold leading-[1.5] text-foreground">
+                  <div className="min-w-0 rounded-xl border border-border bg-muted/60 p-3">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold leading-[1.5] text-foreground">
                       <Building2Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
                       <span>{routingHint.code}</span>
                       <span className="text-muted-foreground">·</span>
-                      <span className="text-muted-foreground tabular-nums">
+                      <span className="break-words text-muted-foreground tabular-nums">
                         {fillTemplate(t.map.targetSlaTemplate, { window: slaWindow })}
                       </span>
                     </div>
                     <p
                       lang={locale === 'hi' ? 'hi' : undefined}
-                      className="mt-0.5 text-sm font-normal leading-[1.5] text-muted-foreground"
+                      className="mt-0.5 break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground"
                     >
                       {locale === 'hi' ? routingHint.nameHi : routingHint.nameEn}
                     </p>
-                    <p className="mt-1 text-sm font-normal leading-[1.5] text-muted-foreground">
+                    <p className="mt-1 break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
                       {t.map.advisoryRoutingLabel}
                     </p>
                   </div>
 
-                  <p className="flex items-center gap-1.5 text-sm font-normal leading-[1.5] text-muted-foreground tabular-nums">
-                    <ClockIcon className="size-4 shrink-0" aria-hidden="true" />
-                    <span>
+                  <p className="flex items-start gap-1.5 break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground tabular-nums">
+                    <ClockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">
                       {t.map.updatedIstLabel}: {formatIstDateTime(properties.updatedAtIso)}
                     </span>
                   </p>

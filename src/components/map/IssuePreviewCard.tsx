@@ -157,32 +157,32 @@ export function IssuePreviewCard({
           </span>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h3
             lang={titleIsHindi ? 'hi' : undefined}
-            className="text-base font-semibold leading-[1.5] text-foreground"
+            className="break-words [overflow-wrap:anywhere] text-base font-semibold leading-[1.5] text-foreground"
           >
             {properties.title}
           </h3>
-          <p className="mt-1 flex items-center gap-1.5 text-sm font-normal leading-[1.5] text-muted-foreground">
-            <MapPinIcon className="size-4 shrink-0" aria-hidden="true" />
-            <span>
+          <p className="mt-1 flex items-start gap-1.5 break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
+            <MapPinIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
               {properties.areaLabel} · {properties.wardZone}
             </span>
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-border bg-background px-3 py-2">
-            <p className="text-sm font-normal leading-[1.5] text-muted-foreground">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,116px),1fr))] gap-2">
+          <div className="min-w-0 rounded-xl border border-border bg-background px-3 py-2">
+            <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
               {t.map.evidenceCountLabel}
             </p>
             <p className="text-base font-semibold leading-[1.5] text-foreground tabular-nums">
               {formatNumber(properties.evidenceCount)}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-background px-3 py-2">
-            <p className="text-sm font-normal leading-[1.5] text-muted-foreground">
+          <div className="min-w-0 rounded-xl border border-border bg-background px-3 py-2">
+            <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
               {t.map.confirmCountLabel}
             </p>
             <p className="text-base font-semibold leading-[1.5] text-foreground tabular-nums">
@@ -191,39 +191,39 @@ export function IssuePreviewCard({
           </div>
         </div>
 
-        <p className="flex items-center gap-1.5 text-sm font-normal leading-[1.5] text-muted-foreground tabular-nums">
-          <ClockIcon className="size-4 shrink-0" aria-hidden="true" />
-          <span>
+        <p className="flex items-start gap-1.5 break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground tabular-nums">
+          <ClockIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">
             {t.map.updatedIstLabel}: {formatIstDateTime(properties.updatedAtIso)}
           </span>
         </p>
 
-        <div className="space-y-1.5 rounded-xl border border-border bg-muted/60 p-3">
+        <div className="min-w-0 space-y-1.5 rounded-xl border border-border bg-muted/60 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold leading-[1.5] text-foreground">
+            <span className="inline-flex min-w-0 items-center gap-1.5 break-words text-sm font-semibold leading-[1.5] text-foreground">
               <Building2Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-              {t.map.advisoryRoutingLabel}
+              <span className="min-w-0">{t.map.advisoryRoutingLabel}</span>
             </span>
-            <span className="rounded-full border border-border bg-card px-2 py-0.5 text-sm font-semibold leading-[1.5] text-foreground tabular-nums">
+            <span className="max-w-full break-words rounded-full border border-border bg-card px-2 py-0.5 text-sm font-semibold leading-[1.5] text-foreground tabular-nums">
               {routingHint.code}
             </span>
           </div>
           <p
             lang={locale === 'hi' ? 'hi' : undefined}
-            className="text-sm font-semibold leading-[1.5] text-foreground"
+            className="break-words [overflow-wrap:anywhere] text-sm font-semibold leading-[1.5] text-foreground"
           >
             {locale === 'hi' ? routingHint.nameHi : routingHint.nameEn}
           </p>
-          <p className="text-sm font-semibold leading-[1.5] text-primary tabular-nums">
+          <p className="break-words text-sm font-semibold leading-[1.5] text-primary tabular-nums">
             {fillTemplate(t.map.targetSlaTemplate, { window: slaWindow })}
           </p>
           <p
             lang={locale === 'hi' ? 'hi' : undefined}
-            className="text-sm font-normal leading-[1.5] text-muted-foreground"
+            className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground"
           >
             {locale === 'hi' ? routingHint.scopeHi : routingHint.scopeEn}
           </p>
-          <p className="text-sm font-normal leading-[1.5] text-muted-foreground">
+          <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
             {t.map.advisoryRoutingNote}
           </p>
         </div>
