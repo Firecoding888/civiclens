@@ -15,7 +15,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
 - [x] **Phase 2: AWS Amplify Infrastructure** - Provision Amplify Gen 2 Auth/Storage/Functions, Hosting SSR config, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`) with RDS Data API, and live `/api/health` smoke checks in `ap-south-1`. (completed 2026-12-24)
 - [x] **Phase 3: Authentication and Database** - Implement Cognito RBAC + local demo personas, `"Hide Name Publicly"` privacy masking, non-destructive Evidence Graph PostgreSQL schema, deterministic Delhi NCR seed dataset, and PII-stripped public DTOs. (completed 2026-12-24)
 - [x] **Phase 4: Resident Dashboard** - Build `/dashboard` as the primary authenticated visual reference with live KPI cards, civic impact summary, native-scroll tracking tables, recent evidence activity feed, and quick reporting navigation. (completed 2026-12-24)
-- [ ] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer.
+- [x] **Phase 5: Civic Intelligence Map** - Build the public read-only MapLibre GL JS Delhi NCR map with native clustering, filters, Delhi NCR Jurisdiction Routing Hints, and the integrated Civic Analyst Analytics Drawer. (completed 2026-12-25)
 - [ ] **Phase 6: AI Reporting Assistant** - Build the mobile-first `/report` multimodal capture flow with direct-to-S3 uploads, async Lambda orchestration, Amazon Transcribe Batch (`en-IN`/`hi-IN`), Bedrock `ConverseCommand` pre-fill, and persisted AI provenance.
 - [ ] **Phase 7: Duplicate Detection** - Implement GiST spatial CTE + `vector(1024)` cosine duplicate scoring (with local parity), 3-band confidence routing, resident `"+1 Confirm & Attach My Evidence"` prompt, and automatic canonical metric rollups.
 - [ ] **Phase 8: Evidence Timeline** - Build `/issues/[id]` unifying chronological evidence, AI decisions, multilingual Original HI↔EN toggles, `"Why?"` provenance popovers, idempotent `"+1 Confirm / Follow"`, resolution proof, and resident reopen flow.
@@ -105,7 +105,7 @@ CivicLens delivers an AI-powered, multilingual (English + Hindi/Hinglish) civic 
   4. Every issue preview displays an advisory Delhi NCR Jurisdiction Routing Hint badge (MCD, PWD, DJB, NDMC, DDA, Noida Authority, or GMDA) alongside its target SLA window.
   5. Civic Analysts and visitors can toggle the integrated Analytics Drawer to inspect a severity-weighted heatmap layer, SLA aging buckets (`<24h`, `1–3d`, `3–7d`, `>7d`), category/agency breakdowns, click-to-fly-to hotspot clusters, and the live Duplicate Consolidation / Noise-Reduction KPI.
 
-**Plans:** TBD
+**Plans:** 3/3 plans complete
 **UI hint**: yes
 
 *Research flag:* Verify OpenFreeMap `positron` Delhi NCR street detail/latency (vs optional S3-hosted Protomaps `.pmtiles` fallback) and any AWS Location Service trade-off for hackathon scoring during `/gsd-plan-phase 5`.
@@ -206,7 +206,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 2. AWS Amplify Infrastructure | 3/3 | Complete   | 2026-12-24 |
 | 3. Authentication and Database | 4/4 | Complete    | 2026-12-24 |
 | 4. Resident Dashboard | 2/2 | Complete   | 2026-12-24 |
-| 5. Civic Intelligence Map | 0/TBD | Not started | - |
+| 5. Civic Intelligence Map | 3/3 | Complete   | 2026-12-25 |
 | 6. AI Reporting Assistant | 0/TBD | Not started | - |
 | 7. Duplicate Detection | 0/TBD | Not started | - |
 | 8. Evidence Timeline | 0/TBD | Not started | - |
