@@ -16,7 +16,8 @@
     "seed": "tsx scripts/seed.ts",
     "seed:reset": "tsx scripts/seed.ts --reset",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@aws-amplify/adapter-nextjs": "1.8.2",
@@ -51,6 +52,7 @@
   "devDependencies": {
     "@aws-amplify/backend": "1.25.1",
     "@aws-amplify/backend-cli": "1.10.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
