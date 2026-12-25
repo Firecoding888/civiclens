@@ -3,6 +3,7 @@ import 'server-only';
 import {
   BedrockRuntimeClient,
   ConverseCommand,
+  InvokeModelCommand,
 } from '@aws-sdk/client-bedrock-runtime';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import {
@@ -21,6 +22,7 @@ import {
   type AiProvenance,
   type ReportJobRecord,
 } from '@/core/domain/report-intake';
+import type { PortResult } from '@/core/domain/types';
 import type { AiPipelinePort, StoragePort } from '@/core/ports';
 import {
   buildConverseExtractInput,
@@ -28,8 +30,138 @@ import {
   runAiPipelineJob,
   type AiPipelineJobEvent,
 } from '@/lib/aws/ai-pipeline-core';
-import { sanitizeErrorCode } from '@/lib/aws/health-probe-core';
+import {
+  buildEmbeddingPayload,
+  extractEmbeddingVector,
+  sanitizeErrorCode,
+} from '@/lib/aws/health-probe-core';
 import { parseAppEnv, resolveBedrockRegion } from '@/lib/env';
+
+export const TITAN_EMBED_FALLBACK_MODEL_ID = 'amazon.titan-embed-text-v2:0';
+
+const EMBEDDING_FALLBACK_ERROR_CODES = new Set([
+  'AccessDeniedException',
+  'ResourceNotFoundException',
+  'ValidationException',
+]);
+
+const MAX_EMBEDDING_INPUT_CHARS = 1500;
+
+async function invokeSingleEmbeddingModel(
+  modelId: string,
+  clippedText: string,
+  inputType: 'search_document' | 'search_query',
+  send: (command: InvokeModelCommand) => Promise<{ body?: Uint8Array }>,
+): Promise<number[]> {
+  const { body, family } = buildEmbeddingPayload(modelId, clippedText, inputType);
+  const response = await send(
+    new InvokeModelCommand({
+      modelId,
+      contentType: 'application/json',
+      accept: 'application/json',
+      body: new TextEncoder().encode(JSON.stringify(body)),
+    }),
+  );
+
+  if (!(response.body instanceof Uint8Array)) {
+    const emptyError = new Error('Bedrock InvokeModel returned an empty body.');
+    emptyError.name = 'EmptyEmbeddingResponse';
+    throw emptyError;
+  }
+
+  const decoded = new TextDecoder().decode(response.body);
+  const parsed: unknown = JSON.parse(decoded);
+  return extractEmbeddingVector(family, parsed);
+}
+
+/**
+ * Pure testable Bedrock embedding helper (D-09, D-10).
+ * Uses InvokeModelCommand strictly (never ConverseCommand) with
+ * Cohere Embed Multilingual v3 primary and Titan Text Embeddings v2 fallback.
+ * Always returns the actual succeeded modelId and never falls back to mock vectors.
+ */
+export async function generateBedrockEmbeddingWithClient(input: {
+  text: string;
+  inputType?: 'search_document' | 'search_query';
+  primaryModelId: string;
+  send: (command: InvokeModelCommand) => Promise<{ body?: Uint8Array }>;
+}): Promise<
+  PortResult<{
+    vector: number[];
+    modelId: string;
+    mode: 'live_aws' | 'demo_fallback';
+  }>
+> {
+  const clippedText = input.text.trim().slice(0, MAX_EMBEDDING_INPUT_CHARS).trim();
+  if (!clippedText) {
+    return {
+      ok: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Embedding text cannot be empty.',
+      },
+    };
+  }
+
+  const inputType = input.inputType ?? 'search_query';
+
+  try {
+    const vector = await invokeSingleEmbeddingModel(
+      input.primaryModelId,
+      clippedText,
+      inputType,
+      input.send,
+    );
+    return {
+      ok: true,
+      data: {
+        vector,
+        modelId: input.primaryModelId,
+        mode: 'live_aws',
+      },
+    };
+  } catch (primaryError) {
+    const primaryCode = sanitizeErrorCode(primaryError);
+
+    if (
+      EMBEDDING_FALLBACK_ERROR_CODES.has(primaryCode) &&
+      input.primaryModelId !== TITAN_EMBED_FALLBACK_MODEL_ID
+    ) {
+      try {
+        const vector = await invokeSingleEmbeddingModel(
+          TITAN_EMBED_FALLBACK_MODEL_ID,
+          clippedText,
+          inputType,
+          input.send,
+        );
+        return {
+          ok: true,
+          data: {
+            vector,
+            modelId: TITAN_EMBED_FALLBACK_MODEL_ID,
+            mode: 'live_aws',
+          },
+        };
+      } catch (fallbackError) {
+        return {
+          ok: false,
+          error: {
+            code: 'UNAVAILABLE',
+            message: `Bedrock embedding failed (${sanitizeErrorCode(fallbackError)}).`,
+          },
+        };
+      }
+    }
+
+    return {
+      ok: false,
+      error: {
+        code: 'UNAVAILABLE',
+        message: `Bedrock embedding failed (${primaryCode}).`,
+      },
+    };
+  }
+}
 
 function buildDirectAwsClients(awsRegion: string, bedrockRegion: string) {
   const s3 = new S3Client({ region: awsRegion });
@@ -128,16 +260,17 @@ export function createBedrockAiPipelinePort(
       };
     },
 
-    async generateEmbedding() {
-      return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 7,
-          message:
-            'Cross-lingual embedding generation ships in Phase 7 (Deduplication Engine).',
-        },
-      };
+    async generateEmbedding(input) {
+      const env = parseAppEnv();
+      const bedrock = new BedrockRuntimeClient({
+        region: resolveBedrockRegion(env),
+      });
+      return generateBedrockEmbeddingWithClient({
+        text: input.text,
+        inputType: input.inputType,
+        primaryModelId: env.BEDROCK_EMBED_MODEL_ID,
+        send: (command) => bedrock.send(command),
+      });
     },
 
     async extractStructuredReport(input) {

@@ -1,6 +1,10 @@
 import 'server-only';
 
 import {
+  createSemanticEmbedding,
+  SEED_EMBEDDING_MODEL,
+} from '@/core/domain/duplicate-detection';
+import {
   inferWardAndJurisdiction,
   LOCAL_CLASSIFIER_MODEL_ID,
   LOCAL_TRANSCRIBE_MODEL_ID,
@@ -342,14 +346,24 @@ export function createLocalAiPipelinePort(
       };
     },
 
-    async generateEmbedding() {
+    async generateEmbedding(input) {
+      const trimmed = input.text.trim();
+      if (!trimmed) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Embedding text cannot be empty.',
+          },
+        };
+      }
+      const vector = createSemanticEmbedding(trimmed, input.category);
       return {
-        ok: false,
-        error: {
-          code: 'NOT_IMPLEMENTED',
-          ownerPhase: 7,
-          message:
-            'Cross-lingual embedding generation ships in Phase 7 (Deduplication Engine).',
+        ok: true,
+        data: {
+          vector,
+          modelId: SEED_EMBEDDING_MODEL,
+          mode: 'demo_fallback',
         },
       };
     },
