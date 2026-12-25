@@ -22,6 +22,7 @@ import {
   vi,
 } from 'vitest';
 import { IssueTriageSheet } from '@/components/moderator/IssueTriageSheet';
+import { MergeIssueDialog } from '@/components/moderator/MergeIssueDialog';
 import { ModeratorAccessDenied } from '@/components/moderator/ModeratorAccessDenied';
 import { ModeratorDashboardClient } from '@/components/moderator/ModeratorDashboardClient';
 import { SplitIssueDialog } from '@/components/moderator/SplitIssueDialog';
@@ -716,6 +717,61 @@ describe('Phase 9 Moderator Dashboard Components', () => {
     const unmergeAlert = await screen.findByRole('alert');
     expect(unmergeAlert).toHaveTextContent(unmergeErrorMessage);
     expect(unmergeAlert).not.toHaveTextContent('UNAVAILABLE');
+    expect(onConflict).not.toHaveBeenCalled();
+  });
+
+  it('displays server payload.message (not error code) for non-409 errors in MergeIssueDialog', async () => {
+    const queueCandidates = [
+      ...seededQueue.needsVerification,
+      ...seededQueue.reopened,
+      ...seededQueue.highSeverity,
+    ].filter(
+      (item, index, arr) =>
+        item.workflowStatus !== 'merged' &&
+        item.workflowStatus !== 'rejected' &&
+        arr.findIndex((other) => other.id === item.id) === index,
+    );
+    const sourceIssue = queueCandidates[0];
+    const targetIssue = queueCandidates[1];
+    expect(sourceIssue).toBeDefined();
+    expect(targetIssue).toBeDefined();
+
+    const mergeErrorMessage = 'Human readable merge error detail.';
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: 'CONFLICT_OR_ERROR_CODE',
+            message: mergeErrorMessage,
+          }),
+          { status: 422, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onConflict = vi.fn();
+    renderWithProviders(
+      <MergeIssueDialog
+        open={true}
+        onOpenChange={() => {}}
+        sourceIssue={sourceIssue!}
+        targetIssue={targetIssue!}
+        onMerged={() => {}}
+        onConflict={onConflict}
+      />,
+    );
+
+    fireEvent.change(
+      await screen.findByLabelText(en.moderator.mergeDialog.reasonLabel),
+      { target: { value: 'Consolidating duplicate reports at the same junction.' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: en.moderator.mergeDialog.submitCta }),
+    );
+
+    const mergeAlert = await screen.findByRole('alert');
+    expect(mergeAlert).toHaveTextContent(mergeErrorMessage);
+    expect(mergeAlert).not.toHaveTextContent('CONFLICT_OR_ERROR_CODE');
     expect(onConflict).not.toHaveBeenCalled();
   });
 });
