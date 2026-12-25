@@ -1,15 +1,38 @@
 import 'server-only';
 
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 
+import {
+  BORDERLINE_FLOOR_SCORE,
+  buildDuplicateFactorChips,
+  CheckDuplicatesResponseSchema,
+  computeHybridDuplicateScore,
+  DUPLICATE_SCORER_VERSION,
+  DuplicateCandidatePreviewSchema,
+  effectiveSearchRadiusMeters,
+  haversineDistanceMeters,
+  isValidEmbeddingVector,
+  MAX_DUPLICATE_PROMPT_CANDIDATES,
+  MAX_SEARCH_RADIUS_METERS,
+  routeDuplicateMatch,
+  UnlinkReportResultSchema,
+  type CheckDuplicatesRequest,
+  type CheckDuplicatesResponse,
+  type DuplicateCandidatePreview,
+  type DuplicateConfidenceTier,
+} from '@/core/domain/duplicate-detection';
 import {
   computeMapAnalytics,
   PublicMapPayloadSchema,
   type MapFeature,
   type PublicMapPayload,
 } from '@/core/domain/map-analytics';
-import { computeImpactStats } from '@/core/domain/metrics';
+import {
+  computeImpactStats,
+  recomputeCanonicalMetrics,
+  recomputeMetricsFromRows,
+} from '@/core/domain/metrics';
 import {
   mapWorkflowToSampleStatus,
   maskAuthorName,
@@ -44,6 +67,7 @@ import * as schema from '@/db/schema';
 import {
   aiInferences,
   canonicalIssues,
+  duplicateCandidates,
   evidenceItems,
   issueConfirmations,
   issueTimelineEvents,
@@ -984,9 +1008,341 @@ export function createPostgresProfileOps(): Pick<
   };
 }
 
+const SAFE_SEED_ASSET_RE = /^\/seed-evidence\/[a-zA-Z0-9_-]+\.svg$/;
+
+function sanitizePreviewAssetPath(
+  value: string | null | undefined,
+): string | null {
+  if (!value || !SAFE_SEED_ASSET_RE.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+function parseDbNumber(value: unknown, fallback = 0): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return fallback;
+}
+
+function parseDbTimestampIso(value: unknown): string {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    return value.toISOString();
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const raw = value.trim();
+    const normalized = raw.includes('T')
+      ? raw
+      : `${raw.replace(' ', 'T')}${raw.endsWith('Z') ? '' : 'Z'}`;
+    const parsed = new Date(normalized);
+    if (Number.isFinite(parsed.getTime())) {
+      return parsed.toISOString();
+    }
+  }
+  return new Date(0).toISOString();
+}
+
+function serializeVectorLiteral(vector: unknown): string | null {
+  if (!isValidEmbeddingVector(vector)) {
+    return null;
+  }
+  return JSON.stringify(vector);
+}
+
+interface SpatialCandidateRowMeta {
+  id: string;
+  publicKey: string;
+  category: 'pothole' | 'garbage' | 'water_leakage' | 'streetlight' | 'drainage';
+  workflowStatus:
+    | 'reported'
+    | 'in_progress'
+    | 'needs_review'
+    | 'reopened'
+    | 'resolved'
+    | 'merged'
+    | 'rejected';
+  severity: number;
+  wardZone: string;
+  jurisdiction:
+    | 'MCD'
+    | 'PWD'
+    | 'DJB'
+    | 'NDMC'
+    | 'DDA'
+    | 'Noida Authority'
+    | 'GMDA';
+  confirmCount: number;
+  version: number;
+}
+
+interface ScoredPostgresCandidate {
+  preview: DuplicateCandidatePreview;
+  meta: SpatialCandidateRowMeta;
+  isBorderlineQueue: boolean;
+}
+
+interface PostgresCandidateScoringResult {
+  routingBand: DuplicateConfidenceTier;
+  topCandidates: ScoredPostgresCandidate[];
+  borderlineCandidates: ScoredPostgresCandidate[];
+  allScored: ScoredPostgresCandidate[];
+  activeModelId: string;
+  vectorCheckAvailable: boolean;
+}
+
+async function querySpatialCandidates(
+  executor: Pick<AnyCivicPgDb, 'execute'>,
+  input: CheckDuplicatesRequest & {
+    queryEmbedding: { vector: number[]; modelId: string } | null;
+    now?: Date;
+  },
+): Promise<PostgresCandidateScoringResult> {
+  const now = input.now ?? new Date();
+  const nowIso = now.toISOString();
+  const vectorLiteral = input.queryEmbedding
+    ? serializeVectorLiteral(input.queryEmbedding.vector)
+    : null;
+  const hasValidVector = vectorLiteral !== null;
+  const activeModelId = hasValidVector
+    ? input.queryEmbedding!.modelId
+    : 'embedding-unavailable';
+
+  // Explicit ::vector and ::geography casts for dual RDS Data API + node-postgres safety.
+  const vectorSimilarityExpr = hasValidVector
+    ? sql`CASE
+            WHEN ci.embedding IS NOT NULL
+              AND ci.embedding_model = ${activeModelId}
+            THEN GREATEST(0, LEAST(1, 1 - (ci.embedding <=> ${vectorLiteral}::vector)))
+            ELSE NULL
+          END AS vector_similarity`
+    : sql`NULL::double precision AS vector_similarity`;
+
+  const rawResult = await executor.execute(sql`
+    WITH spatial_candidates AS (
+      SELECT
+        ci.id,
+        ci.public_key,
+        ci.title,
+        ci.summary_en,
+        ci.language,
+        ci.category,
+        ci.open311_status,
+        ci.workflow_status,
+        ci.severity,
+        ci.ward_zone,
+        ci.area_label,
+        ci.jurisdiction,
+        ci.lat,
+        ci.lng,
+        ci.embedding_model,
+        ci.evidence_count,
+        ci.confirm_count,
+        ci.version,
+        ci.updated_at,
+        ST_Distance(
+          ci.location,
+          ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography
+        ) AS geo_distance_meters,
+        ${vectorSimilarityExpr},
+        (
+          SELECT ei.public_asset_path
+          FROM evidence_items ei
+          WHERE ei.canonical_issue_id = ci.id
+            AND ei.public_asset_path IS NOT NULL
+          ORDER BY ei.created_at ASC
+          LIMIT 1
+        ) AS preview_asset_path
+      FROM canonical_issues ci
+      WHERE ci.workflow_status NOT IN ('merged', 'rejected')
+        AND (
+          ci.workflow_status <> 'resolved'
+          OR ci.updated_at >= (${nowIso}::timestamptz - interval '7 days')
+        )
+        AND ST_DWithin(
+          ci.location,
+          ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography,
+          ${MAX_SEARCH_RADIUS_METERS}
+        )
+      ORDER BY geo_distance_meters ASC
+      LIMIT 25
+    )
+    SELECT * FROM spatial_candidates
+  `);
+
+  const rawRows = Array.isArray(rawResult)
+    ? (rawResult as Array<Record<string, unknown>>)
+    : ((rawResult as { rows?: Array<Record<string, unknown>> }).rows ?? []);
+
+  const scored: ScoredPostgresCandidate[] = [];
+
+  for (const row of rawRows) {
+    const candidateCategory = String(row.category) as SpatialCandidateRowMeta['category'];
+    const workflowStatus = String(
+      row.workflow_status,
+    ) as SpatialCandidateRowMeta['workflowStatus'];
+    const geoDistanceMeters = parseDbNumber(row.geo_distance_meters, 0);
+    const effectiveRadius = effectiveSearchRadiusMeters(
+      input.category,
+      candidateCategory,
+    );
+    if (geoDistanceMeters > effectiveRadius) {
+      continue;
+    }
+
+    const rawVectorSim =
+      row.vector_similarity === null || row.vector_similarity === undefined
+        ? null
+        : parseDbNumber(row.vector_similarity, Number.NaN);
+    const rowEmbeddingModel = String(row.embedding_model ?? 'embedding-unavailable');
+    const vectorMatchesModel = Boolean(
+      hasValidVector &&
+        rowEmbeddingModel === activeModelId &&
+        rawVectorSim !== null &&
+        Number.isFinite(rawVectorSim),
+    );
+    const updatedAtIso = parseDbTimestampIso(row.updated_at);
+
+    const score = computeHybridDuplicateScore({
+      queryCategory: input.category,
+      candidateCategory,
+      geoDistanceMeters,
+      vectorSimilarity: vectorMatchesModel ? rawVectorSim : null,
+      vectorMatchesModel,
+      updatedAtIso,
+      now,
+    });
+
+    const routing = routeDuplicateMatch({
+      combinedScore: score.combinedScore,
+      categoryMatch: score.categoryMatch,
+      geoDistanceMeters,
+      queryCategory: input.category,
+      candidateWorkflowStatus: workflowStatus,
+      vectorMatchesModel,
+    });
+
+    const factors = buildDuplicateFactorChips({
+      categoryMatch: score.categoryMatch,
+      geoDistanceMeters,
+      vectorSimilarity: score.vectorScore,
+      vectorExcluded: score.vectorExcluded,
+      workflowStatus,
+    });
+
+    const jurisdiction = String(
+      row.jurisdiction,
+    ) as SpatialCandidateRowMeta['jurisdiction'];
+    const severity = Math.min(5, Math.max(1, Math.trunc(parseDbNumber(row.severity, 3))));
+    const wardZone = String(row.ward_zone ?? 'Delhi NCR');
+    const confirmCount = Math.max(0, Math.trunc(parseDbNumber(row.confirm_count, 0)));
+    const evidenceCount = Math.max(0, Math.trunc(parseDbNumber(row.evidence_count, 0)));
+    const version = Math.max(1, Math.trunc(parseDbNumber(row.version, 1)));
+    const id = String(row.id);
+    const publicKey = String(row.public_key);
+
+    const preview = DuplicateCandidatePreviewSchema.parse({
+      canonicalIssueId: id,
+      publicKey,
+      title: String(row.title),
+      category: candidateCategory,
+      workflowStatus,
+      open311Status: String(row.open311_status) as 'open' | 'closed',
+      severity,
+      wardZone,
+      areaLabel: String(row.area_label ?? wardZone),
+      jurisdiction,
+      evidenceCount,
+      confirmCount,
+      previewAssetPath: sanitizePreviewAssetPath(
+        typeof row.preview_asset_path === 'string' ? row.preview_asset_path : null,
+      ),
+      geoDistanceMeters: Number(geoDistanceMeters.toFixed(1)),
+      vectorSimilarity: score.vectorScore,
+      combinedScore: score.combinedScore,
+      categoryMatch: score.categoryMatch,
+      confidenceTier: routing.confidenceTier,
+      embeddingModel: rowEmbeddingModel,
+      vectorExcluded: score.vectorExcluded,
+      downgradedFromAutoLink: routing.downgradedFromAutoLink,
+      factors,
+      updatedAtIso,
+    });
+
+    scored.push({
+      preview,
+      meta: {
+        id,
+        publicKey,
+        category: candidateCategory,
+        workflowStatus,
+        severity,
+        wardZone,
+        jurisdiction,
+        confirmCount,
+        version,
+      },
+      isBorderlineQueue:
+        routing.isBorderlineQueue &&
+        score.combinedScore >= BORDERLINE_FLOOR_SCORE,
+    });
+  }
+
+  scored.sort((a, b) => {
+    if (b.preview.combinedScore !== a.preview.combinedScore) {
+      return b.preview.combinedScore - a.preview.combinedScore;
+    }
+    return a.preview.geoDistanceMeters - b.preview.geoDistanceMeters;
+  });
+
+  const autoLinkMatches = scored.filter(
+    (item) => item.preview.confidenceTier === 'auto_link',
+  );
+  const confirmMatches = scored.filter(
+    (item) => item.preview.confidenceTier === 'confirm_prompt',
+  );
+  const borderlineCandidates = scored.filter((item) => item.isBorderlineQueue);
+
+  let routingBand: DuplicateConfidenceTier = 'new_issue';
+  let topCandidates: ScoredPostgresCandidate[] = [];
+
+  if (autoLinkMatches.length > 0) {
+    routingBand = 'auto_link';
+    const primary = autoLinkMatches[0];
+    topCandidates = [
+      primary,
+      ...scored.filter(
+        (item) =>
+          item.preview.canonicalIssueId !== primary.preview.canonicalIssueId &&
+          (item.preview.confidenceTier === 'auto_link' ||
+            item.preview.confidenceTier === 'confirm_prompt'),
+      ),
+    ].slice(0, MAX_DUPLICATE_PROMPT_CANDIDATES);
+  } else if (confirmMatches.length > 0) {
+    routingBand = 'confirm_prompt';
+    topCandidates = confirmMatches.slice(0, MAX_DUPLICATE_PROMPT_CANDIDATES);
+  }
+
+  return {
+    routingBand,
+    topCandidates,
+    borderlineCandidates,
+    allScored: scored,
+    activeModelId,
+    vectorCheckAvailable: hasValidVector,
+  };
+}
+
 /**
  * Transactional Drizzle PostgreSQL ReportRepository (DATA_SOURCE=aws).
- * Uses longitude-first geographyPoint4326({ lng, lat }) and leaves
+ * Uses longitude-first geographyPoint4326({ lng, lat }), explicit ::vector
+ * and ::geography casts for RDS Data API safety, and leaves
  * ai_inferences.overrideByUserId null for Phase 9 moderators (D-12).
  */
 export function createPostgresReportRepository(): ReportRepository {
@@ -1014,11 +1370,41 @@ export function createPostgresReportRepository(): ReportRepository {
       };
     },
 
+    async findDuplicateCandidates(input) {
+      const db = getPgDb();
+      const scored = await querySpatialCandidates(db, {
+        normalizedTitleEn: input.normalizedTitleEn,
+        normalizedSummaryEn: input.normalizedSummaryEn,
+        category: input.category,
+        lat: input.lat,
+        lng: input.lng,
+        queryEmbedding: input.queryEmbedding,
+        now: input.now,
+      });
+
+      const response: CheckDuplicatesResponse =
+        CheckDuplicatesResponseSchema.parse({
+          routingBand: scored.routingBand,
+          candidates: scored.topCandidates.map((item) => item.preview),
+          embeddingModel: scored.activeModelId,
+          mode: input.aiMode,
+          vectorCheckAvailable: scored.vectorCheckAvailable,
+          borderlineCount: scored.borderlineCandidates.length,
+          scorerVersion: DUPLICATE_SCORER_VERSION,
+        });
+
+      return { ok: true, data: response };
+    },
+
     async submitReport(input) {
       const {
         reporterUserId,
         reporterDisplayName,
         reporterRole,
+        queryEmbedding: inputQueryEmbedding,
+        documentEmbedding: inputDocumentEmbedding,
+        aiMode: inputAiMode,
+        now: inputNow,
         ...payload
       } = input;
 
@@ -1037,14 +1423,43 @@ export function createPostgresReportRepository(): ReportRepository {
 
       const data = parsed.data;
       const db = getPgDb();
-      const now = new Date();
+      const now = inputNow ?? new Date();
       const location = inferWardAndJurisdiction(
         data.lat,
         data.lng,
         data.suggestedAgency,
       );
 
-      const saved = await db.transaction(async (tx) => {
+      const docVectorLiteral = inputDocumentEmbedding
+        ? serializeVectorLiteral(inputDocumentEmbedding.vector)
+        : null;
+      const docEmbeddingValue = docVectorLiteral
+        ? sql`${docVectorLiteral}::vector`
+        : null;
+      const docEmbeddingModel = docVectorLiteral
+        ? inputDocumentEmbedding!.modelId
+        : 'embedding-unavailable';
+
+      const queryEmbedding =
+        inputQueryEmbedding !== undefined
+          ? inputQueryEmbedding
+          : docVectorLiteral
+            ? inputDocumentEmbedding!
+            : null;
+      const effectiveAiMode: 'live_aws' | 'demo_fallback' =
+        inputAiMode ?? data.provenance?.mode ?? 'live_aws';
+      const duplicateDecision = data.duplicateDecision ?? 'auto_check';
+      const hasAiMetadata = Boolean(data.provenance || data.extraction);
+      const rawText =
+        data.originalText || data.editedTranscript || data.normalizedSummaryEn;
+      const mediaType = data.photoKey
+        ? 'photo'
+        : data.audioKey
+          ? 'audio'
+          : 'text';
+      const point = { lng: data.lng, lat: data.lat };
+
+      return db.transaction(async (tx) => {
         const profileCondition = UUID_RE.test(reporterUserId)
           ? or(
               eq(userProfiles.id, reporterUserId),
@@ -1092,94 +1507,16 @@ export function createPostgresReportRepository(): ReportRepository {
           displayName = upserted.displayName;
         }
 
-        const canonicalIssueId = crypto.randomUUID();
-        const reportId = crypto.randomUUID();
-        const evidenceItemId = crypto.randomUUID();
-        const aiInferenceId = crypto.randomUUID();
-        const canonicalPublicKey = `usr-rpt-${reportId.slice(0, 8)}`;
-        const point = { lng: data.lng, lat: data.lat };
-
-        await tx.insert(canonicalIssues).values({
-          id: canonicalIssueId,
-          publicKey: canonicalPublicKey,
-          title: data.normalizedTitleEn,
-          summaryEn: data.normalizedSummaryEn,
-          language: data.originalLanguage,
-          category: data.category,
-          open311Status: 'open',
-          workflowStatus: 'reported',
-          severity: data.severity,
-          wardZone: location.wardZone,
-          areaLabel: location.areaLabel,
-          jurisdiction: location.jurisdiction,
-          location: point,
-          lat: data.lat,
-          lng: data.lng,
-          embedding: null,
-          embeddingModel: 'pending-phase-7',
-          evidenceCount: 1,
-          confirmCount: 0,
-          uniqueReporters: 1,
-          corroborationScore: 1,
-          priorityIndex: data.severity * 20,
-          isCanonicalHighlight: false,
-          mergedIntoIssueId: null,
-          resolutionNote: null,
-          version: 1,
-          createdAt: now,
-          updatedAt: now,
-        });
-
-        await tx.insert(reports).values({
-          id: reportId,
-          reporterId: profileId,
-          canonicalIssueId,
-          rawText:
-            data.originalText || data.editedTranscript || data.normalizedSummaryEn,
-          normalizedTitleEn: data.normalizedTitleEn,
-          normalizedSummaryEn: data.normalizedSummaryEn,
-          language: data.originalLanguage,
-          category: data.category,
-          severity: data.severity,
-          location: point,
-          lat: data.lat,
-          lng: data.lng,
-          hideNamePublicly: data.hideNamePublicly,
-          status: 'reported',
-          internalNote: null,
-          createdAt: now,
-        });
-
-        const mediaType = data.photoKey
-          ? 'photo'
-          : data.audioKey
-            ? 'audio'
-            : 'text';
-        await tx.insert(evidenceItems).values({
-          id: evidenceItemId,
-          publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
-          reportId,
-          canonicalIssueId,
-          reporterId: profileId,
-          mediaType,
-          language: data.originalLanguage,
-          originalText:
-            data.originalText || data.editedTranscript || data.normalizedTitleEn,
-          normalizedTextEn: data.normalizedSummaryEn,
-          s3Key: data.photoKey ?? data.audioKey ?? null,
-          publicAssetPath: null,
-          transcriptText: data.editedTranscript ?? null,
-          embedding: null,
-          embeddingModel: 'pending-phase-7',
-          hideNamePublicly: data.hideNamePublicly,
-          isOriginalEvidence: true,
-          createdAt: now,
-        });
-
-        const hasAiMetadata = Boolean(data.provenance || data.extraction);
-        if (hasAiMetadata) {
+        const persistIntakeInference = async (
+          reportId: string,
+          canonicalIssueId: string,
+        ): Promise<string | null> => {
+          if (!hasAiMetadata) {
+            return null;
+          }
+          const inferenceId = crypto.randomUUID();
           await tx.insert(aiInferences).values({
-            id: aiInferenceId,
+            id: inferenceId,
             reportId,
             canonicalIssueId,
             taskType: 'report_intake_extract',
@@ -1204,6 +1541,673 @@ export function createPostgresReportRepository(): ReportRepository {
             overrideNote: null,
             createdAt: now,
           });
+          return inferenceId;
+        };
+
+        const scored = await querySpatialCandidates(tx, {
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          category: data.category,
+          lat: data.lat,
+          lng: data.lng,
+          queryEmbedding,
+          now,
+        });
+
+        // Branch A: Explicit resident confirm & attach to existing canonical issue
+        if (duplicateDecision === 'attach_existing') {
+          const targetId = data.targetCanonicalIssueId;
+          if (!targetId) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'VALIDATION_ERROR' as const,
+                message:
+                  'targetCanonicalIssueId is required when duplicateDecision is attach_existing.',
+              },
+            };
+          }
+
+          const [target] = await tx
+            .select({
+              id: canonicalIssues.id,
+              publicKey: canonicalIssues.publicKey,
+              category: canonicalIssues.category,
+              workflowStatus: canonicalIssues.workflowStatus,
+              severity: canonicalIssues.severity,
+              jurisdiction: canonicalIssues.jurisdiction,
+              wardZone: canonicalIssues.wardZone,
+              lat: canonicalIssues.lat,
+              lng: canonicalIssues.lng,
+              confirmCount: canonicalIssues.confirmCount,
+              version: canonicalIssues.version,
+              updatedAt: canonicalIssues.updatedAt,
+            })
+            .from(canonicalIssues)
+            .where(eq(canonicalIssues.id, targetId))
+            .limit(1);
+
+          if (!target) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'NOT_FOUND' as const,
+                message: 'Target canonical issue not found.',
+              },
+            };
+          }
+          if (
+            target.workflowStatus === 'merged' ||
+            target.workflowStatus === 'rejected'
+          ) {
+            return {
+              ok: false as const,
+              error: {
+                code: 'CONFLICT' as const,
+                message:
+                  'Cannot attach evidence to a merged or rejected canonical issue.',
+              },
+            };
+          }
+
+          const reportId = crypto.randomUUID();
+          const evidenceItemId = crypto.randomUUID();
+          const duplicateCandidateId = crypto.randomUUID();
+
+          await tx.insert(reports).values({
+            id: reportId,
+            reporterId: profileId,
+            canonicalIssueId: target.id,
+            rawText,
+            normalizedTitleEn: data.normalizedTitleEn,
+            normalizedSummaryEn: data.normalizedSummaryEn,
+            language: data.originalLanguage,
+            category: data.category,
+            severity: data.severity,
+            location: point,
+            lat: data.lat,
+            lng: data.lng,
+            hideNamePublicly: data.hideNamePublicly,
+            status: 'reported',
+            internalNote: null,
+            createdAt: now,
+          });
+
+          await tx.insert(evidenceItems).values({
+            id: evidenceItemId,
+            publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+            reportId,
+            canonicalIssueId: target.id,
+            reporterId: profileId,
+            mediaType,
+            language: data.originalLanguage,
+            originalText:
+              data.originalText || data.editedTranscript || data.normalizedTitleEn,
+            normalizedTextEn: data.normalizedSummaryEn,
+            s3Key: data.photoKey ?? data.audioKey ?? null,
+            publicAssetPath: null,
+            transcriptText: data.editedTranscript ?? null,
+            embedding: docEmbeddingValue,
+            embeddingModel: docEmbeddingModel,
+            hideNamePublicly: data.hideNamePublicly,
+            isOriginalEvidence: false,
+            createdAt: now,
+          });
+
+          // Delta-safe idempotent confirmation (never overwrites seeded confirmCount with COUNT(*))
+          const insertedConfirm = await tx
+            .insert(issueConfirmations)
+            .values({
+              userId: profileId,
+              canonicalIssueId: target.id,
+              createdAt: now,
+            })
+            .onConflictDoNothing({
+              target: [
+                issueConfirmations.userId,
+                issueConfirmations.canonicalIssueId,
+              ],
+            })
+            .returning({ id: issueConfirmations.id });
+          const didAddConfirmation = insertedConfirm.length > 0;
+
+          const targetEvidenceRows = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, target.id));
+
+          const metrics = recomputeMetricsFromRows({
+            severity: target.severity,
+            evidenceRows: targetEvidenceRows,
+            confirmCount:
+              parseDbNumber(target.confirmCount, 0) +
+              (didAddConfirmation ? 1 : 0),
+          });
+          const nextVersion = parseDbNumber(target.version, 1) + 1;
+
+          await tx
+            .update(canonicalIssues)
+            .set({
+              evidenceCount: metrics.evidenceCount,
+              confirmCount: metrics.confirmCount,
+              uniqueReporters: metrics.uniqueReporters,
+              corroborationScore: metrics.corroborationScore,
+              priorityIndex: metrics.priorityIndex,
+              version: nextVersion,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, target.id));
+
+          const matched = scored.allScored.find(
+            (item) => item.meta.id === target.id,
+          )?.preview;
+          const dist =
+            matched?.geoDistanceMeters ??
+            Number(
+              haversineDistanceMeters(
+                data.lat,
+                data.lng,
+                parseDbNumber(target.lat, data.lat),
+                parseDbNumber(target.lng, data.lng),
+              ).toFixed(1),
+            );
+          const fallbackScore = matched
+            ? null
+            : computeHybridDuplicateScore({
+                queryCategory: data.category,
+                candidateCategory: target.category,
+                geoDistanceMeters: dist,
+                vectorSimilarity: null,
+                vectorMatchesModel: false,
+                updatedAtIso: parseDbTimestampIso(target.updatedAt),
+                now,
+              });
+
+          await tx.insert(duplicateCandidates).values({
+            id: duplicateCandidateId,
+            sourceReportId: reportId,
+            sourceIssueId: null,
+            candidateIssueId: target.id,
+            geoDistanceMeters: dist,
+            vectorSimilarity: matched?.vectorSimilarity ?? 0,
+            categoryMatch:
+              matched?.categoryMatch ??
+              fallbackScore?.categoryMatch ??
+              data.category === target.category,
+            combinedScore:
+              matched?.combinedScore ?? fallbackScore?.combinedScore ?? 0,
+            confidenceTier: matched?.confidenceTier ?? 'confirm_prompt',
+            embeddingModel: scored.activeModelId,
+            residentDecision: 'confirmed_attached',
+            moderatorDecision: 'pending',
+            rationaleJson: {
+              didAddConfirmation,
+              vectorExcluded: matched?.vectorExcluded ?? true,
+              factors: matched?.factors ?? [],
+              scorerVersion: DUPLICATE_SCORER_VERSION,
+            },
+            createdAt: now,
+            resolvedAt: now,
+          });
+
+          const intakeInferenceId = await persistIntakeInference(
+            reportId,
+            target.id,
+          );
+
+          await tx.insert(issueTimelineEvents).values({
+            canonicalIssueId: target.id,
+            eventType: 'evidence_added',
+            visibility: 'public',
+            actorUserId: profileId,
+            actorLabel: displayName,
+            hideActorName: data.hideNamePublicly,
+            summary: didAddConfirmation
+              ? 'Resident confirmed this issue and attached supporting evidence.'
+              : 'Resident attached additional supporting evidence.',
+            originalText: data.originalText || data.editedTranscript || null,
+            normalizedTextEn: data.normalizedSummaryEn,
+            language: data.originalLanguage,
+            payloadJson: {
+              reportId,
+              evidenceItemId,
+              duplicateCandidateId,
+              didAddConfirmation,
+              aiInferenceId: intakeInferenceId,
+              jobId: data.jobId ?? null,
+            },
+            statusFrom: target.workflowStatus,
+            statusTo: target.workflowStatus,
+            statusNotes: null,
+            createdAt: now,
+          });
+
+          return {
+            ok: true as const,
+            data: SubmitReportResultSchema.parse({
+              reportId,
+              canonicalIssueId: target.id,
+              canonicalPublicKey: target.publicKey,
+              evidenceItemId,
+              aiInferenceId: intakeInferenceId,
+              normalizedTitleEn: data.normalizedTitleEn,
+              normalizedSummaryEn: data.normalizedSummaryEn,
+              category: data.category,
+              severity: data.severity,
+              jurisdiction: target.jurisdiction,
+              wardZone: target.wardZone,
+              lat: data.lat,
+              lng: data.lng,
+              status: 'reported',
+              createdAtIso: now.toISOString(),
+              wasAutoLinked: false,
+              attachedToExisting: true,
+              linkedCanonicalIssueId: target.id,
+              linkedCanonicalPublicKey: target.publicKey,
+              duplicateConfidenceTier:
+                matched?.confidenceTier ?? 'confirm_prompt',
+              duplicateMatchScore:
+                matched?.combinedScore ?? fallbackScore?.combinedScore ?? 0,
+              didAddConfirmation,
+              canonicalVersion: nextVersion,
+              duplicateCandidateId,
+            }),
+          };
+        }
+
+        // Branch B: High-confidence auto_link on auto_check
+        if (
+          duplicateDecision === 'auto_check' &&
+          scored.routingBand === 'auto_link' &&
+          scored.topCandidates.length > 0
+        ) {
+          const top = scored.topCandidates[0];
+          const target = top.meta;
+          const previousVersion = target.version;
+          const nextVersion = previousVersion + 1;
+          const reportId = crypto.randomUUID();
+          const evidenceItemId = crypto.randomUUID();
+          const duplicateCandidateId = crypto.randomUUID();
+          const duplicateMatchInferenceId = crypto.randomUUID();
+
+          await tx.insert(reports).values({
+            id: reportId,
+            reporterId: profileId,
+            canonicalIssueId: target.id,
+            rawText,
+            normalizedTitleEn: data.normalizedTitleEn,
+            normalizedSummaryEn: data.normalizedSummaryEn,
+            language: data.originalLanguage,
+            category: data.category,
+            severity: data.severity,
+            location: point,
+            lat: data.lat,
+            lng: data.lng,
+            hideNamePublicly: data.hideNamePublicly,
+            status: 'reported',
+            internalNote: null,
+            createdAt: now,
+          });
+
+          await tx.insert(evidenceItems).values({
+            id: evidenceItemId,
+            publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+            reportId,
+            canonicalIssueId: target.id,
+            reporterId: profileId,
+            mediaType,
+            language: data.originalLanguage,
+            originalText:
+              data.originalText || data.editedTranscript || data.normalizedTitleEn,
+            normalizedTextEn: data.normalizedSummaryEn,
+            s3Key: data.photoKey ?? data.audioKey ?? null,
+            publicAssetPath: null,
+            transcriptText: data.editedTranscript ?? null,
+            embedding: docEmbeddingValue,
+            embeddingModel: docEmbeddingModel,
+            hideNamePublicly: data.hideNamePublicly,
+            isOriginalEvidence: false,
+            createdAt: now,
+          });
+
+          const targetEvidenceRows = await tx
+            .select({ reporterId: evidenceItems.reporterId })
+            .from(evidenceItems)
+            .where(eq(evidenceItems.canonicalIssueId, target.id));
+
+          const metrics = recomputeMetricsFromRows({
+            severity: target.severity,
+            evidenceRows: targetEvidenceRows,
+            confirmCount: target.confirmCount,
+          });
+
+          await tx
+            .update(canonicalIssues)
+            .set({
+              evidenceCount: metrics.evidenceCount,
+              confirmCount: metrics.confirmCount,
+              uniqueReporters: metrics.uniqueReporters,
+              corroborationScore: metrics.corroborationScore,
+              priorityIndex: metrics.priorityIndex,
+              version: nextVersion,
+              updatedAt: now,
+            })
+            .where(eq(canonicalIssues.id, target.id));
+
+          await tx.insert(duplicateCandidates).values({
+            id: duplicateCandidateId,
+            sourceReportId: reportId,
+            sourceIssueId: null,
+            candidateIssueId: target.id,
+            geoDistanceMeters: top.preview.geoDistanceMeters,
+            vectorSimilarity: top.preview.vectorSimilarity ?? 0,
+            categoryMatch: top.preview.categoryMatch,
+            combinedScore: top.preview.combinedScore,
+            confidenceTier: 'auto_link',
+            embeddingModel: scored.activeModelId,
+            residentDecision: 'auto_linked',
+            moderatorDecision: 'pending',
+            rationaleJson: {
+              factors: top.preview.factors,
+              vectorExcluded: top.preview.vectorExcluded,
+              didAddConfirmation: false,
+              previousVersion,
+              scorerVersion: DUPLICATE_SCORER_VERSION,
+            },
+            createdAt: now,
+            resolvedAt: null,
+          });
+
+          const intakeInferenceId = await persistIntakeInference(
+            reportId,
+            target.id,
+          );
+
+          await tx.insert(aiInferences).values({
+            id: duplicateMatchInferenceId,
+            reportId,
+            canonicalIssueId: target.id,
+            taskType: 'duplicate_match',
+            modelId: scored.activeModelId,
+            promptVersion: DUPLICATE_SCORER_VERSION,
+            mode: effectiveAiMode,
+            confidence: top.preview.combinedScore,
+            factorsJson: {
+              factors: top.preview.factors,
+              geoDistanceMeters: top.preview.geoDistanceMeters,
+              vectorSimilarity: top.preview.vectorSimilarity,
+              vectorExcluded: top.preview.vectorExcluded,
+              categoryMatch: top.preview.categoryMatch,
+              candidatePublicKey: target.publicKey,
+              scorerVersion: DUPLICATE_SCORER_VERSION,
+            },
+            outputJson: {
+              confidenceTier: 'auto_link',
+              combinedScore: top.preview.combinedScore,
+              linkedCanonicalIssueId: target.id,
+              linkedCanonicalPublicKey: target.publicKey,
+            },
+            overrideByUserId: null,
+            overrideNote: null,
+            createdAt: now,
+          });
+
+          await tx.insert(issueTimelineEvents).values({
+            canonicalIssueId: target.id,
+            eventType: 'ai_auto_linked',
+            visibility: 'public',
+            actorUserId: profileId,
+            actorLabel: displayName,
+            hideActorName: data.hideNamePublicly,
+            summary: `AI auto-linked supporting evidence (${Math.round(top.preview.combinedScore * 100)}% match, ${Math.round(top.preview.geoDistanceMeters)} m away).`,
+            originalText: null,
+            normalizedTextEn: data.normalizedSummaryEn,
+            language: data.originalLanguage,
+            payloadJson: {
+              reportId,
+              evidenceItemId,
+              duplicateCandidateId,
+              aiInferenceId: duplicateMatchInferenceId,
+              combinedScore: top.preview.combinedScore,
+              geoDistanceMeters: top.preview.geoDistanceMeters,
+              factors: top.preview.factors,
+              scorerVersion: DUPLICATE_SCORER_VERSION,
+            },
+            statusFrom: target.workflowStatus,
+            statusTo: target.workflowStatus,
+            statusNotes: null,
+            createdAt: now,
+          });
+
+          return {
+            ok: true as const,
+            data: SubmitReportResultSchema.parse({
+              reportId,
+              canonicalIssueId: target.id,
+              canonicalPublicKey: target.publicKey,
+              evidenceItemId,
+              aiInferenceId: intakeInferenceId ?? duplicateMatchInferenceId,
+              normalizedTitleEn: data.normalizedTitleEn,
+              normalizedSummaryEn: data.normalizedSummaryEn,
+              category: data.category,
+              severity: data.severity,
+              jurisdiction: target.jurisdiction,
+              wardZone: target.wardZone,
+              lat: data.lat,
+              lng: data.lng,
+              status: 'reported',
+              createdAtIso: now.toISOString(),
+              wasAutoLinked: true,
+              attachedToExisting: false,
+              linkedCanonicalIssueId: target.id,
+              linkedCanonicalPublicKey: target.publicKey,
+              duplicateConfidenceTier: 'auto_link',
+              duplicateMatchScore: top.preview.combinedScore,
+              didAddConfirmation: false,
+              canonicalVersion: nextVersion,
+              duplicateCandidateId,
+            }),
+          };
+        }
+
+        // Branch C: Create a new canonical issue (+ rejected_separate / borderline queueing)
+        const canonicalIssueId = crypto.randomUUID();
+        const reportId = crypto.randomUUID();
+        const evidenceItemId = crypto.randomUUID();
+        const canonicalPublicKey = `usr-rpt-${reportId.slice(0, 8)}`;
+
+        const initialMetrics = recomputeCanonicalMetrics({
+          severity: data.severity,
+          evidenceCount: 1,
+          uniqueReporters: 1,
+          confirmCount: 0,
+        });
+
+        await tx.insert(canonicalIssues).values({
+          id: canonicalIssueId,
+          publicKey: canonicalPublicKey,
+          title: data.normalizedTitleEn,
+          summaryEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          category: data.category,
+          open311Status: 'open',
+          workflowStatus: 'reported',
+          severity: data.severity,
+          wardZone: location.wardZone,
+          areaLabel: location.areaLabel,
+          jurisdiction: location.jurisdiction,
+          location: point,
+          lat: data.lat,
+          lng: data.lng,
+          embedding: docEmbeddingValue,
+          embeddingModel: docEmbeddingModel,
+          evidenceCount: initialMetrics.evidenceCount,
+          confirmCount: initialMetrics.confirmCount,
+          uniqueReporters: initialMetrics.uniqueReporters,
+          corroborationScore: initialMetrics.corroborationScore,
+          priorityIndex: initialMetrics.priorityIndex,
+          isCanonicalHighlight: false,
+          mergedIntoIssueId: null,
+          resolutionNote: null,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        await tx.insert(reports).values({
+          id: reportId,
+          reporterId: profileId,
+          canonicalIssueId,
+          rawText,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          category: data.category,
+          severity: data.severity,
+          location: point,
+          lat: data.lat,
+          lng: data.lng,
+          hideNamePublicly: data.hideNamePublicly,
+          status: 'reported',
+          internalNote: null,
+          createdAt: now,
+        });
+
+        await tx.insert(evidenceItems).values({
+          id: evidenceItemId,
+          publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+          reportId,
+          canonicalIssueId,
+          reporterId: profileId,
+          mediaType,
+          language: data.originalLanguage,
+          originalText:
+            data.originalText || data.editedTranscript || data.normalizedTitleEn,
+          normalizedTextEn: data.normalizedSummaryEn,
+          s3Key: data.photoKey ?? data.audioKey ?? null,
+          publicAssetPath: null,
+          transcriptText: data.editedTranscript ?? null,
+          embedding: docEmbeddingValue,
+          embeddingModel: docEmbeddingModel,
+          hideNamePublicly: data.hideNamePublicly,
+          isOriginalEvidence: true,
+          createdAt: now,
+        });
+
+        const intakeInferenceId = await persistIntakeInference(
+          reportId,
+          canonicalIssueId,
+        );
+
+        const recordedCandidateIds = new Set<string>();
+        if (
+          duplicateDecision === 'separate_new' &&
+          data.rejectedCandidateIds &&
+          data.rejectedCandidateIds.length > 0
+        ) {
+          for (const candidateId of data.rejectedCandidateIds.slice(0, 5)) {
+            if (recordedCandidateIds.has(candidateId)) {
+              continue;
+            }
+            const matched = scored.allScored.find(
+              (item) => item.meta.id === candidateId,
+            )?.preview;
+            let dist = matched?.geoDistanceMeters ?? 0;
+            let categoryMatch = matched?.categoryMatch ?? false;
+            let combinedScore = matched?.combinedScore ?? 0;
+            let confidenceTier = matched?.confidenceTier ?? ('confirm_prompt' as const);
+            let vectorSimilarity = matched?.vectorSimilarity ?? 0;
+            let vectorExcluded = matched?.vectorExcluded ?? true;
+
+            if (!matched) {
+              const [existingCand] = await tx
+                .select({
+                  id: canonicalIssues.id,
+                  category: canonicalIssues.category,
+                  lat: canonicalIssues.lat,
+                  lng: canonicalIssues.lng,
+                  updatedAt: canonicalIssues.updatedAt,
+                })
+                .from(canonicalIssues)
+                .where(eq(canonicalIssues.id, candidateId))
+                .limit(1);
+              if (!existingCand) {
+                continue;
+              }
+              dist = Number(
+                haversineDistanceMeters(
+                  data.lat,
+                  data.lng,
+                  parseDbNumber(existingCand.lat, data.lat),
+                  parseDbNumber(existingCand.lng, data.lng),
+                ).toFixed(1),
+              );
+              const fallback = computeHybridDuplicateScore({
+                queryCategory: data.category,
+                candidateCategory: existingCand.category,
+                geoDistanceMeters: dist,
+                vectorSimilarity: null,
+                vectorMatchesModel: false,
+                updatedAtIso: parseDbTimestampIso(existingCand.updatedAt),
+                now,
+              });
+              categoryMatch = fallback.categoryMatch;
+              combinedScore = fallback.combinedScore;
+              vectorSimilarity = 0;
+              vectorExcluded = true;
+              confidenceTier = 'confirm_prompt';
+            }
+
+            recordedCandidateIds.add(candidateId);
+            await tx.insert(duplicateCandidates).values({
+              sourceReportId: reportId,
+              sourceIssueId: canonicalIssueId,
+              candidateIssueId: candidateId,
+              geoDistanceMeters: dist,
+              vectorSimilarity,
+              categoryMatch,
+              combinedScore,
+              confidenceTier,
+              embeddingModel: scored.activeModelId,
+              residentDecision: 'rejected_separate',
+              moderatorDecision: 'pending',
+              rationaleJson: {
+                vectorExcluded,
+                factors: matched?.factors ?? [],
+                scorerVersion: DUPLICATE_SCORER_VERSION,
+              },
+              createdAt: now,
+              resolvedAt: null,
+            });
+          }
+        }
+
+        for (const borderline of scored.borderlineCandidates.slice(0, 5)) {
+          if (recordedCandidateIds.has(borderline.meta.id)) {
+            continue;
+          }
+          recordedCandidateIds.add(borderline.meta.id);
+          await tx.insert(duplicateCandidates).values({
+            sourceReportId: reportId,
+            sourceIssueId: canonicalIssueId,
+            candidateIssueId: borderline.meta.id,
+            geoDistanceMeters: borderline.preview.geoDistanceMeters,
+            vectorSimilarity: borderline.preview.vectorSimilarity ?? 0,
+            categoryMatch: borderline.preview.categoryMatch,
+            combinedScore: borderline.preview.combinedScore,
+            confidenceTier: 'new_issue',
+            embeddingModel: scored.activeModelId,
+            residentDecision: 'pending',
+            moderatorDecision: 'pending',
+            rationaleJson: {
+              vectorExcluded: borderline.preview.vectorExcluded,
+              factors: borderline.preview.factors,
+              borderlineQueue: true,
+              scorerVersion: DUPLICATE_SCORER_VERSION,
+            },
+            createdAt: now,
+            resolvedAt: null,
+          });
         }
 
         await tx.insert(issueTimelineEvents).values({
@@ -1220,7 +2224,7 @@ export function createPostgresReportRepository(): ReportRepository {
           payloadJson: {
             reportId,
             evidenceItemId,
-            aiInferenceId: hasAiMetadata ? aiInferenceId : null,
+            aiInferenceId: intakeInferenceId,
             jobId: data.jobId ?? null,
           },
           statusFrom: null,
@@ -1229,26 +2233,413 @@ export function createPostgresReportRepository(): ReportRepository {
           createdAt: now,
         });
 
-        return SubmitReportResultSchema.parse({
-          reportId,
-          canonicalIssueId,
-          canonicalPublicKey,
-          evidenceItemId,
-          aiInferenceId,
-          normalizedTitleEn: data.normalizedTitleEn,
-          normalizedSummaryEn: data.normalizedSummaryEn,
-          category: data.category,
-          severity: data.severity,
-          jurisdiction: location.jurisdiction,
-          wardZone: location.wardZone,
-          lat: data.lat,
-          lng: data.lng,
-          status: 'reported',
-          createdAtIso: now.toISOString(),
-        });
+        return {
+          ok: true as const,
+          data: SubmitReportResultSchema.parse({
+            reportId,
+            canonicalIssueId,
+            canonicalPublicKey,
+            evidenceItemId,
+            aiInferenceId: intakeInferenceId,
+            normalizedTitleEn: data.normalizedTitleEn,
+            normalizedSummaryEn: data.normalizedSummaryEn,
+            category: data.category,
+            severity: data.severity,
+            jurisdiction: location.jurisdiction,
+            wardZone: location.wardZone,
+            lat: data.lat,
+            lng: data.lng,
+            status: 'reported',
+            createdAtIso: now.toISOString(),
+            wasAutoLinked: false,
+            attachedToExisting: false,
+            linkedCanonicalIssueId: null,
+            linkedCanonicalPublicKey: null,
+            duplicateConfidenceTier:
+              duplicateDecision === 'separate_new'
+                ? 'new_issue'
+                : scored.routingBand,
+            duplicateMatchScore:
+              scored.topCandidates[0]?.preview.combinedScore ?? null,
+            didAddConfirmation: false,
+            canonicalVersion: 1,
+            duplicateCandidateId: null,
+          }),
+        };
       });
+    },
 
-      return { ok: true, data: saved };
+    async unlinkAutoLinkedReport(input) {
+      const db = getPgDb();
+      const now = new Date();
+
+      return db.transaction(async (tx) => {
+        const [report] = await tx
+          .select({
+            id: reports.id,
+            reporterId: reports.reporterId,
+            canonicalIssueId: reports.canonicalIssueId,
+            rawText: reports.rawText,
+            normalizedTitleEn: reports.normalizedTitleEn,
+            normalizedSummaryEn: reports.normalizedSummaryEn,
+            language: reports.language,
+            category: reports.category,
+            severity: reports.severity,
+            lat: reports.lat,
+            lng: reports.lng,
+            hideNamePublicly: reports.hideNamePublicly,
+          })
+          .from(reports)
+          .where(eq(reports.id, input.reportId))
+          .limit(1);
+
+        if (!report) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'NOT_FOUND' as const,
+              message: 'Report not found.',
+            },
+          };
+        }
+
+        const actorCondition = UUID_RE.test(input.actorUserId)
+          ? or(
+              eq(userProfiles.id, input.actorUserId),
+              eq(userProfiles.cognitoSub, input.actorUserId),
+            )
+          : eq(userProfiles.cognitoSub, input.actorUserId);
+
+        const [actorProfile] = await tx
+          .select({
+            id: userProfiles.id,
+            displayName: userProfiles.displayName,
+          })
+          .from(userProfiles)
+          .where(actorCondition)
+          .limit(1);
+
+        if (!actorProfile || report.reporterId !== actorProfile.id) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'FORBIDDEN' as const,
+              message:
+                'Only the report author can unlink an auto-linked report.',
+            },
+          };
+        }
+
+        const [dupCandidate] = await tx
+          .select({
+            id: duplicateCandidates.id,
+            rationaleJson: duplicateCandidates.rationaleJson,
+          })
+          .from(duplicateCandidates)
+          .where(
+            and(
+              eq(duplicateCandidates.sourceReportId, report.id),
+              eq(duplicateCandidates.confidenceTier, 'auto_link'),
+              eq(duplicateCandidates.residentDecision, 'auto_linked'),
+            ),
+          )
+          .limit(1);
+
+        if (!dupCandidate || !report.canonicalIssueId) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message:
+                'Report is not actively auto-linked or has already been unlinked.',
+            },
+          };
+        }
+
+        const [sourceIssue] = await tx
+          .select({
+            id: canonicalIssues.id,
+            publicKey: canonicalIssues.publicKey,
+            workflowStatus: canonicalIssues.workflowStatus,
+            severity: canonicalIssues.severity,
+            confirmCount: canonicalIssues.confirmCount,
+            version: canonicalIssues.version,
+          })
+          .from(canonicalIssues)
+          .where(eq(canonicalIssues.id, report.canonicalIssueId))
+          .limit(1);
+
+        if (!sourceIssue) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'NOT_FOUND' as const,
+              message: 'Linked canonical issue not found.',
+            },
+          };
+        }
+
+        const currentVersion = parseDbNumber(sourceIssue.version, 1);
+        if (
+          input.expectedVersion !== undefined &&
+          currentVersion !== input.expectedVersion
+        ) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message:
+                'Canonical issue version changed concurrently. Refresh and try again.',
+            },
+          };
+        }
+
+        const [evidenceItem] = await tx
+          .select({
+            id: evidenceItems.id,
+            embeddingModel: evidenceItems.embeddingModel,
+          })
+          .from(evidenceItems)
+          .where(eq(evidenceItems.reportId, report.id))
+          .limit(1);
+
+        if (!evidenceItem) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'NOT_FOUND' as const,
+              message: 'Evidence item for this report not found.',
+            },
+          };
+        }
+
+        // Optimistic-lock guard before performing any mutations
+        const nextVersion = currentVersion + 1;
+        const locked = await tx
+          .update(canonicalIssues)
+          .set({ version: nextVersion, updatedAt: now })
+          .where(
+            and(
+              eq(canonicalIssues.id, sourceIssue.id),
+              eq(canonicalIssues.version, currentVersion),
+            ),
+          )
+          .returning({ id: canonicalIssues.id });
+
+        if (locked.length === 0) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message:
+                'Canonical issue was updated concurrently. Refresh and try again.',
+            },
+          };
+        }
+
+        // Read existing embedding as text for safe RDS Data API copy
+        const providedVectorLiteral = input.documentEmbedding
+          ? serializeVectorLiteral(input.documentEmbedding.vector)
+          : null;
+        let newEmbeddingValue = providedVectorLiteral
+          ? sql`${providedVectorLiteral}::vector`
+          : null;
+        let newEmbeddingModel = providedVectorLiteral
+          ? input.documentEmbedding!.modelId
+          : evidenceItem.embeddingModel || 'embedding-unavailable';
+
+        if (!providedVectorLiteral) {
+          const embRes = await tx.execute(sql`
+            SELECT embedding::text AS embedding_text
+            FROM evidence_items
+            WHERE id = ${evidenceItem.id}
+            LIMIT 1
+          `);
+          const embRows = Array.isArray(embRes)
+            ? (embRes as Array<Record<string, unknown>>)
+            : ((embRes as { rows?: Array<Record<string, unknown>> }).rows ?? []);
+          const embText = embRows[0]?.embedding_text;
+          if (typeof embText === 'string' && embText.startsWith('[')) {
+            newEmbeddingValue = sql`${embText}::vector`;
+          } else {
+            newEmbeddingValue = null;
+            newEmbeddingModel = 'embedding-unavailable';
+          }
+        }
+
+        const newCanonicalIssueId = crypto.randomUUID();
+        const newCanonicalPublicKey = `usr-rpt-${report.id.slice(0, 8)}`;
+        const reportLat = parseDbNumber(report.lat, 0);
+        const reportLng = parseDbNumber(report.lng, 0);
+        const location = inferWardAndJurisdiction(reportLat, reportLng);
+        const newMetrics = recomputeCanonicalMetrics({
+          severity: parseDbNumber(report.severity, 3),
+          evidenceCount: 1,
+          uniqueReporters: 1,
+          confirmCount: 0,
+        });
+
+        await tx.insert(canonicalIssues).values({
+          id: newCanonicalIssueId,
+          publicKey: newCanonicalPublicKey,
+          title: report.normalizedTitleEn,
+          summaryEn: report.normalizedSummaryEn,
+          language: report.language,
+          category: report.category,
+          open311Status: 'open',
+          workflowStatus: 'reported',
+          severity: parseDbNumber(report.severity, 3),
+          wardZone: location.wardZone,
+          areaLabel: location.areaLabel,
+          jurisdiction: location.jurisdiction,
+          location: { lng: reportLng, lat: reportLat },
+          lat: reportLat,
+          lng: reportLng,
+          embedding: newEmbeddingValue,
+          embeddingModel: newEmbeddingModel,
+          evidenceCount: newMetrics.evidenceCount,
+          confirmCount: newMetrics.confirmCount,
+          uniqueReporters: newMetrics.uniqueReporters,
+          corroborationScore: newMetrics.corroborationScore,
+          priorityIndex: newMetrics.priorityIndex,
+          isCanonicalHighlight: false,
+          mergedIntoIssueId: null,
+          resolutionNote: null,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        await tx
+          .update(evidenceItems)
+          .set({
+            canonicalIssueId: newCanonicalIssueId,
+            isOriginalEvidence: true,
+          })
+          .where(eq(evidenceItems.id, evidenceItem.id));
+
+        await tx
+          .update(reports)
+          .set({ canonicalIssueId: newCanonicalIssueId })
+          .where(eq(reports.id, report.id));
+
+        // Reverse confirmation strictly if this auto-link created it
+        let didReverseConfirmation = false;
+        let nextConfirmCount = parseDbNumber(sourceIssue.confirmCount, 0);
+        if (dupCandidate.rationaleJson?.didAddConfirmation === true) {
+          const deleted = await tx
+            .delete(issueConfirmations)
+            .where(
+              and(
+                eq(issueConfirmations.userId, actorProfile.id),
+                eq(issueConfirmations.canonicalIssueId, sourceIssue.id),
+              ),
+            )
+            .returning({ id: issueConfirmations.id });
+          if (deleted.length > 0) {
+            nextConfirmCount = Math.max(0, nextConfirmCount - 1);
+            didReverseConfirmation = true;
+          }
+        }
+
+        const remainingRows = await tx
+          .select({ reporterId: evidenceItems.reporterId })
+          .from(evidenceItems)
+          .where(eq(evidenceItems.canonicalIssueId, sourceIssue.id));
+        const sourceMetrics = recomputeMetricsFromRows({
+          severity: parseDbNumber(sourceIssue.severity, 3),
+          evidenceRows: remainingRows,
+          confirmCount: nextConfirmCount,
+        });
+
+        await tx
+          .update(canonicalIssues)
+          .set({
+            evidenceCount: sourceMetrics.evidenceCount,
+            confirmCount: sourceMetrics.confirmCount,
+            uniqueReporters: sourceMetrics.uniqueReporters,
+            corroborationScore: sourceMetrics.corroborationScore,
+            priorityIndex: sourceMetrics.priorityIndex,
+            updatedAt: now,
+          })
+          .where(eq(canonicalIssues.id, sourceIssue.id));
+
+        await tx
+          .update(duplicateCandidates)
+          .set({
+            residentDecision: 'undone_separate',
+            sourceIssueId: newCanonicalIssueId,
+            resolvedAt: now,
+          })
+          .where(eq(duplicateCandidates.id, dupCandidate.id));
+
+        await tx.insert(issueTimelineEvents).values([
+          {
+            canonicalIssueId: sourceIssue.id,
+            eventType: 'ai_auto_link_undone',
+            visibility: 'public',
+            actorUserId: actorProfile.id,
+            actorLabel: actorProfile.displayName,
+            hideActorName: report.hideNamePublicly,
+            summary:
+              'Resident split auto-linked evidence into a separate canonical issue.',
+            originalText: null,
+            normalizedTextEn: input.reason ?? null,
+            language: report.language,
+            payloadJson: {
+              reportId: report.id,
+              evidenceItemId: evidenceItem.id,
+              duplicateCandidateId: dupCandidate.id,
+              newCanonicalIssueId,
+              newCanonicalPublicKey,
+              didReverseConfirmation,
+            },
+            statusFrom: sourceIssue.workflowStatus,
+            statusTo: sourceIssue.workflowStatus,
+            statusNotes: null,
+            createdAt: now,
+          },
+          {
+            canonicalIssueId: newCanonicalIssueId,
+            eventType: 'report_split_created',
+            visibility: 'public',
+            actorUserId: actorProfile.id,
+            actorLabel: actorProfile.displayName,
+            hideActorName: report.hideNamePublicly,
+            summary:
+              'Separate canonical issue created after undoing an AI auto-link.',
+            originalText: report.rawText,
+            normalizedTextEn: report.normalizedSummaryEn,
+            language: report.language,
+            payloadJson: {
+              reportId: report.id,
+              evidenceItemId: evidenceItem.id,
+              duplicateCandidateId: dupCandidate.id,
+              previousCanonicalIssueId: sourceIssue.id,
+              previousCanonicalPublicKey: sourceIssue.publicKey,
+            },
+            statusFrom: null,
+            statusTo: 'reported',
+            statusNotes: null,
+            createdAt: now,
+          },
+        ]);
+
+        return {
+          ok: true as const,
+          data: UnlinkReportResultSchema.parse({
+            reportId: report.id,
+            previousCanonicalIssueId: sourceIssue.id,
+            previousCanonicalPublicKey: sourceIssue.publicKey,
+            newCanonicalIssueId,
+            newCanonicalPublicKey,
+            evidenceItemId: evidenceItem.id,
+            didReverseConfirmation,
+            previousCanonicalVersion: nextVersion,
+            createdAtIso: now.toISOString(),
+          }),
+        };
+      });
     },
   };
 }
