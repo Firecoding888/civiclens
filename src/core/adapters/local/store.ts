@@ -19,6 +19,16 @@ export const LOCAL_STORE_PATH = path.join(
   'civiclens-db.json',
 );
 
+/**
+ * Resolves the active local snapshot path dynamically so Vitest workers and
+ * scripts can isolate state via `CIVICLENS_LOCAL_STORE_PATH` without mutating
+ * the default `.local-data/civiclens-db.json`.
+ */
+export function resolveLocalStorePath(): string {
+  const override = process.env.CIVICLENS_LOCAL_STORE_PATH?.trim();
+  return override ? path.resolve(override) : LOCAL_STORE_PATH;
+}
+
 let writeCounter = 0;
 
 function isValidStoreBundle(value: unknown): value is DelhiNcrSeedBundle {
@@ -47,7 +57,7 @@ function isValidStoreBundle(value: unknown): value is DelhiNcrSeedBundle {
  */
 export function saveLocalStore(
   data: DelhiNcrSeedBundle,
-  filePath: string = LOCAL_STORE_PATH,
+  filePath: string = resolveLocalStorePath(),
 ): void {
   const dir = path.dirname(filePath);
   mkdirSync(dir, { recursive: true });
@@ -69,7 +79,7 @@ export function saveLocalStore(
  * deterministic Delhi NCR seed when absent or invalid.
  */
 export function getLocalStore(
-  filePath: string = LOCAL_STORE_PATH,
+  filePath: string = resolveLocalStorePath(),
 ): DelhiNcrSeedBundle {
   if (existsSync(filePath)) {
     try {
@@ -92,7 +102,7 @@ export function getLocalStore(
  * Resets the local snapshot store to a clean deterministic Delhi NCR seed.
  */
 export function resetLocalStore(
-  filePath: string = LOCAL_STORE_PATH,
+  filePath: string = resolveLocalStorePath(),
 ): DelhiNcrSeedBundle {
   const fresh = buildDelhiNcrSeed();
   saveLocalStore(fresh, filePath);

@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   getLocalStore,
+  LOCAL_STORE_PATH,
   resetLocalStore,
+  resolveLocalStorePath,
   saveLocalStore,
 } from '@/core/adapters/local/store';
 
@@ -62,5 +64,31 @@ describe('local JSON snapshot store', () => {
     expect(getLocalStore(storePath).userProfiles[0]?.hideNamePublicly).toBe(
       false,
     );
+  });
+
+  it('uses CIVICLENS_LOCAL_STORE_PATH override instead of shared default path', () => {
+    const previous = process.env.CIVICLENS_LOCAL_STORE_PATH;
+    const isolatedPath = path.join(tempDir, 'isolated-worker-db.json');
+    process.env.CIVICLENS_LOCAL_STORE_PATH = isolatedPath;
+    try {
+      expect(resolveLocalStorePath()).toBe(isolatedPath);
+      expect(resolveLocalStorePath()).not.toBe(LOCAL_STORE_PATH);
+
+      const store = getLocalStore();
+      store.userProfiles[0]!.hideNamePublicly = true;
+      saveLocalStore(store);
+
+      expect(existsSync(isolatedPath)).toBe(true);
+      expect(getLocalStore().userProfiles[0]?.hideNamePublicly).toBe(true);
+
+      const reset = resetLocalStore();
+      expect(reset.userProfiles[0]?.hideNamePublicly).toBe(false);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.CIVICLENS_LOCAL_STORE_PATH;
+      } else {
+        process.env.CIVICLENS_LOCAL_STORE_PATH = previous;
+      }
+    }
   });
 });

@@ -33,14 +33,14 @@ human_verification:
 # Phase 6: AI Reporting Assistant — Verification Report
 
 **Status:** `human_needed`  
-**Score:** `5/5` requirements verified (`13/13` locked decisions satisfied in code; Phase 2 IAM patch `2e245c0` preserved verbatim; live `ap-south-1` AWS & browser checks remain `human_needed`; 1 parallel-test race defect logged below)  
-**Verified at:** `2026-12-25T07:06:00Z`
+**Score:** `5/5` requirements verified (`13/13` locked decisions satisfied in code; Phase 2 IAM patch `2e245c0` preserved verbatim; parallel Vitest DB race fixed & photo compression target/hard-limit tests added; live `ap-south-1` AWS & browser checks remain `human_needed`)  
+**Verified at:** `2026-12-25T07:12:30Z`
 
 ## Executive Summary
 
 Phase 6 (`06-01`–`06-04`) delivers the authenticated, mobile-first 3-step `/report` AI Reporting Assistant inside `DashboardShell`, pure Zod v4 `.strict()` report-intake contracts, dual-mode S3/Bedrock and local filesystem adapters, wired `civiclens-ai-pipeline` Lambda orchestration, six authenticated `/api/reports/*` route handlers, and full `ai_inferences` provenance persistence ready for Phase 7 duplicate detection and Phase 9 moderator overrides.
 
-`npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, `npm run build`, static security/anti-pattern checks, and all Phase 6 unit/integration/RTL tests passed. During the full parallel Vitest run (`npm test`), **1 non-Phase-6 test raced on the shared `.local-data/civiclens-db.json` snapshot file** (`public-issues.test.ts` saw 23 issues instead of 22 while a Phase 6 test wrote a temporary report before `afterEach(() => resetLocalStore())`); rerunning `public-issues.test.ts` standalone passed `3/3`. No production code defects were found in Phase 6; the shared local DB test-isolation race and two minor non-blocking observations are recorded under **Findings & Observations**.
+`npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, `npm run build`, static security/anti-pattern checks, and **3 consecutive parallel `npm test` runs (`37/37` files, `209/209` tests each)** passed with zero flakiness and zero mutation to `.local-data/civiclens-db.json` (SHA-256 unchanged). Client-side photo compression (`<= 1.5 MB` target, `1600px` max edge, `5 MB` hard cap, WebP→JPEG fallback) is now directly covered by unit tests in `media-utils.test.ts` without weakening server-side validation. No AWS resources or IAM policies were modified.
 
 ---
 
@@ -104,23 +104,25 @@ Phase 6 (`06-01`–`06-04`) delivers the authenticated, mobile-first 3-step `/re
 | `npm run typecheck` (`tsc --noEmit`) | PASS (exit 0) |
 | `npm run typecheck:amplify` (`tsc --noEmit -p amplify/tsconfig.json`) | PASS (exit 0) |
 | `npm run lint` (`eslint`) | PASS (exit 0) |
-| `npm test` (`vitest run`) | **36/37 files, 202/203 tests passed** — 1 parallel-worker race failure: `src/app/api/public/__tests__/public-issues.test.ts` (`expected [ ... ] to have a length of 22 but got 23`). All Phase 6 test files passed (`report-intake.test.ts` 13/13, `ai-pipeline-core.test.ts` 12/12, `report-submit.test.ts` 2/2, `report-routes.test.ts` 4/4, `media-utils.test.ts` 11/11, `report-wizard.test.tsx` 5/5). |
-| `npx vitest run src/app/api/public/__tests__/public-issues.test.ts` | PASS (`1/1` file, `3/3` tests in 418ms; `.local-data/civiclens-db.json` confirmed at `canonicalIssues: 22`, zero `usr-` leftovers) |
-| `npm run build` (`next build`, Next.js `16.5.3` Turbopack) | PASS (exit 0; `/report` and all 6 `/api/reports/*` routes built cleanly as dynamic `ƒ` routes; 8 dynamic `fs` tracing warnings emitted — see below) |
+| `npm test` (×3 consecutive parallel runs) | **PASS — 37/37 files, 209/209 tests on all 3 runs** (`.local-data/civiclens-db.json` SHA-256 unchanged: `5b273465355dbfe137a0486ef42bc4641158213cd5ab7548d6730dc558ca91d1`). Includes `local-store.test.ts` (`CIVICLENS_LOCAL_STORE_PATH` override test) and `media-utils.test.ts` (`compressAndStripExif` 1600px, `<= 1.5 MB` target, WebP→JPEG fallback, `1.5–5 MB` acceptance, `PHOTO_TOO_LARGE` rejection). |
+| `npm run build` (`next build`, Next.js `16.5.3` Turbopack) | PASS (exit 0; `/report` and all 6 `/api/reports/*` routes built cleanly as dynamic `ƒ` routes; pre-existing dynamic `fs` tracing warnings emitted — see below) |
 
 ---
 
 ## Findings & Observations (Non-Blocking)
 
-1. **Shared `.local-data/civiclens-db.json` parallel Vitest worker race (Test Infrastructure):**
-   - `src/app/api/reports/__tests__/report-routes.test.ts` and `src/core/adapters/local/__tests__/report-submit.test.ts` mutate the real default `.local-data/civiclens-db.json` file before resetting it in `afterEach`. When Vitest executes `src/app/api/public/__tests__/public-issues.test.ts` concurrently in another worker, it can observe the transient 23rd `usr-rpt-*` issue and fail (`expected 22, got 23`).
-   - *Production impact:* None (verified standalone `3/3` pass and clean DB state).
-   - *Recommended follow-up (Phase 7/10):* Isolate `LOCAL_STORE_PATH` per worker/test (e.g. temp directory via env override) or serialize tests that mutate `.local-data/civiclens-db.json`.
-2. **Unused `aiInferenceId` returned when no AI metadata is supplied (Minor):**
+1. **~~Shared `.local-data/civiclens-db.json` parallel Vitest worker race~~ — RESOLVED (2026-12-25):**
+   - Added `resolveLocalStorePath()` reading `process.env.CIVICLENS_LOCAL_STORE_PATH` in `src/core/adapters/local/store.ts` (defaulting `getLocalStore`, `saveLocalStore`, and `resetLocalStore` dynamically while preserving `LOCAL_STORE_PATH` for `scripts/seed.ts`).
+   - Configured per-worker isolated temp paths in `vitest.setup.ts` (`os.tmpdir()` + `pid` + `VITEST_POOL_ID`/`VITEST_WORKER_ID` + `randomUUID()`, cleaned on worker exit).
+   - Verified with **3 consecutive parallel `npm test` runs** (`37/37` files, `209/209` tests each) and matching before/after SHA-256 hashes on `.local-data/civiclens-db.json`.
+2. **Photo compression target & hard limit coverage — VERIFIED (2026-12-25):**
+   - Confirmed `media-utils.ts` compresses images to `PHOTO_MAX_EDGE_PX = 1600`, targets `PHOTO_TARGET_BYTES = 1_500_000` (`<= 1.5 MB`) across `[0.85, 0.72, 0.6, 0.5]` WebP→JPEG quality steps, accepts smallest valid output `<= PHOTO_MAX_BYTES` (`5 * 1024 * 1024`), and throws `PHOTO_TOO_LARGE` above `5 MB` without weakening server-side limits in `report-intake.ts`.
+   - Added 5 unit tests in `src/components/report/__tests__/media-utils.test.ts` covering the constants, 1600px resize + quality step-down to `<= 1.5 MB`, WebP→JPEG fallback, `1.5–5 MB` acceptance, and `PHOTO_TOO_LARGE` rejection.
+3. **Unused `aiInferenceId` returned when no AI metadata is supplied (Minor):**
    - Both `local/index.ts` and `postgres/index.ts` generate a UUID for `aiInferenceId` and return it in `SubmitReportResult` even when `hasAiMetadata` is `false` (no row is inserted into `ai_inferences`). `issueTimelineEvents.payloadJson.aiInferenceId` correctly stores `null`.
    - *Recommended follow-up:* Consider making `SubmitReportResult.aiInferenceId` nullable in a future contract cleanup when manual-only (no-AI) submissions occur.
-3. **Turbopack dynamic `fs` tracing warnings during `next build` (Pre-existing + Phase 6):**
-   - 8 warnings emitted for `src/core/adapters/local/store.ts`, `src/core/adapters/local/upload-store.ts`, and `src/lib/auth/cognito-server.ts`. Pre-existing pattern; should be resolved (`/*turbopackIgnore: true*/` or scoped paths) before Phase 10 Amplify Hosting deployment to protect the ~220 MB SSR package limit.
+4. **Turbopack dynamic `fs` tracing warnings during `next build` (Pre-existing + Phase 6):**
+   - Dynamic `fs` tracing warnings emitted for `src/core/adapters/local/store.ts`, `src/core/adapters/local/upload-store.ts`, and `src/lib/auth/cognito-server.ts`. Pre-existing pattern; should be resolved (`/*turbopackIgnore: true*/` or scoped paths) before Phase 10 Amplify Hosting deployment to protect the ~220 MB SSR package limit.
 
 ---
 
