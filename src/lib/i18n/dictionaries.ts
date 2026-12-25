@@ -519,6 +519,237 @@ export interface Dictionary {
     retryCta: string;
     loadingLabel: string;
   };
+  moderator: {
+    pageTitle: string;
+    roleBadge: string;
+    subtitle: string;
+    refreshButton: string;
+    refreshingLabel: string;
+    errorHeading: string;
+    errorBody: string;
+    retryCta: string;
+    conflictToast: string;
+    accessDeniedBadge: string;
+    accessDeniedTitle: string;
+    accessDeniedBody: string;
+    backToDashboardCta: string;
+    openMapCta: string;
+    kpis: {
+      needsVerification: string;
+      needsVerificationHint: string;
+      duplicateReview: string;
+      duplicateReviewHint: string;
+      reopened: string;
+      reopenedHint: string;
+      highSeverity: string;
+      highSeverityHint: string;
+    };
+    tabs: {
+      needsVerification: string;
+      duplicateReview: string;
+      reopened: string;
+      highSeverity: string;
+      mergedHistory: string;
+    };
+    filters: {
+      searchLabel: string;
+      searchPlaceholder: string;
+      categoryLabel: string;
+      allCategories: string;
+      jurisdictionLabel: string;
+      allJurisdictions: string;
+      resetFilters: string;
+      showingTemplate: string;
+    };
+    actions: {
+      reviewIssue: string;
+      openTimeline: string;
+      merge: string;
+      dismiss: string;
+      dismissing: string;
+      unmerge: string;
+      split: string;
+      verify: string;
+      verifying: string;
+      reject: string;
+      rejecting: string;
+      saveOverride: string;
+      savingOverride: string;
+      updateStage: string;
+      updatingStage: string;
+      cancel: string;
+      confirm: string;
+      inspect: string;
+      submitting: string;
+    };
+    statuses: {
+      reported: string;
+      needs_review: string;
+      in_progress: string;
+      reopened: string;
+      resolved: string;
+      merged: string;
+      rejected: string;
+    };
+    open311: {
+      open: string;
+      closed: string;
+    };
+    counts: {
+      evidenceLabel: string;
+      confirmLabel: string;
+      uniqueReportersLabel: string;
+      severityTemplate: string;
+      versionTemplate: string;
+    };
+    duplicate: {
+      distanceTemplate: string;
+      similarityTemplate: string;
+      combinedScoreTemplate: string;
+      sameCategoryBadge: string;
+      differentCategoryBadge: string;
+      sourceLabel: string;
+      targetLabel: string;
+      swapDirection: string;
+      emptyHeading: string;
+      emptyBody: string;
+      dismissSuccessToast: string;
+      dismissErrorToast: string;
+      summaryLabel: string;
+    };
+    mergeDialog: {
+      title: string;
+      description: string;
+      directionLabel: string;
+      sourceBadge: string;
+      targetBadge: string;
+      nonDestructiveNote: string;
+      reasonLabel: string;
+      reasonPlaceholder: string;
+      reasonHint: string;
+      charCountTemplate: string;
+      submitCta: string;
+      successToast: string;
+      errorFallback: string;
+      invalidTargetError: string;
+    };
+    unmergeDialog: {
+      title: string;
+      description: string;
+      snapshotHeading: string;
+      sourceToTargetLabel: string;
+      movedEvidenceCountTemplate: string;
+      previousSourceStatusLabel: string;
+      confirmDeltaLabel: string;
+      reasonLabel: string;
+      reasonPlaceholder: string;
+      reasonHint: string;
+      charCountTemplate: string;
+      submitCta: string;
+      successToast: string;
+      errorFallback: string;
+    };
+    splitDialog: {
+      title: string;
+      description: string;
+      checklistHeading: string;
+      checklistHint: string;
+      selectedCountTemplate: string;
+      remainingCountTemplate: string;
+      keepAtLeastOneWarning: string;
+      selectAtLeastOneWarning: string;
+      newIssueTitleLabel: string;
+      newIssueTitlePlaceholder: string;
+      newIssueTitleHint: string;
+      reasonLabel: string;
+      reasonPlaceholder: string;
+      reasonHint: string;
+      charCountTemplate: string;
+      submitCta: string;
+      successToast: string;
+      errorFallback: string;
+    };
+    triageSheet: {
+      title: string;
+      subtitle: string;
+      provenanceHeading: string;
+      noProvenanceNote: string;
+      quickActionsHeading: string;
+      splitHintDisabled: string;
+      rejectPanelHeading: string;
+      rejectReasonLabel: string;
+      rejectReasonPlaceholder: string;
+      rejectReasonHint: string;
+      verifySuccessToast: string;
+      rejectSuccessToast: string;
+      overrideHeading: string;
+      overrideAuditNote: string;
+      overrideCategoryLabel: string;
+      overrideSeverityLabel: string;
+      overrideNoteLabel: string;
+      overrideNotePlaceholder: string;
+      overrideNoteHint: string;
+      overrideSuccessToast: string;
+      stageHeading: string;
+      nextStatusLabel: string;
+      statusNoteLabel: string;
+      statusNotePlaceholder: string;
+      statusNoteHint: string;
+      noTransitionsAvailable: string;
+      stageSuccessToast: string;
+      actionErrorFallback: string;
+      evidencePreviewHeading: string;
+      privatePhotoLabel: string;
+    };
+    closingPhoto: {
+      attachLabel: string;
+      attachHint: string;
+      checkingLabel: string;
+      uploadingLabel: string;
+      consistentTitle: string;
+      consistentSubtitle: string;
+      warningTitle: string;
+      warningSubtitle: string;
+      removePhoto: string;
+      uploadError: string;
+      checkError: string;
+      readyTemplate: string;
+      flags: {
+        blank_or_dark: string;
+        recycled_or_duplicate: string;
+        location_mismatch: string;
+        category_mismatch: string;
+        low_clarity: string;
+      };
+    };
+    mergedHistory: {
+      activeBadge: string;
+      reversedBadge: string;
+      movedEvidenceTemplate: string;
+      confirmDeltaTemplate: string;
+      previousStatusTemplate: string;
+      mergedByTemplate: string;
+      reversedByTemplate: string;
+      reasonLabel: string;
+      emptyHeading: string;
+      emptyBody: string;
+    };
+    emptyStates: {
+      needsVerificationHeading: string;
+      needsVerificationBody: string;
+      reopenedHeading: string;
+      reopenedBody: string;
+      highSeverityHeading: string;
+      highSeverityBody: string;
+      filteredHeading: string;
+      filteredBody: string;
+    };
+    issueMeta: {
+      reopenedBadge: string;
+      highSeverityBadge: string;
+      mergedIntoTemplate: string;
+    };
+  };
 }
 
 export const dictionaries: Record<Locale, Dictionary> = {
@@ -1106,6 +1337,269 @@ export const dictionaries: Record<Locale, Dictionary> = {
       retryCta: 'Retry Timeline',
       loadingLabel: 'Loading Evidence-to-Accountability timeline...',
     },
+    moderator: {
+      pageTitle: 'Moderator Triage Workspace',
+      roleBadge: 'Moderator',
+      subtitle:
+        'Review incoming civic issues, resolve duplicate clusters, override AI classifications with audit notes, and verify resolution proof.',
+      refreshButton: 'Refresh Queue',
+      refreshingLabel: 'Refreshing...',
+      errorHeading: 'Unable to refresh moderator queue',
+      errorBody:
+        'We could not fetch the latest triage queue right now. Retry to load fresh server records.',
+      retryCta: 'Retry Queue',
+      conflictToast:
+        'This issue was updated concurrently. Refreshing the latest queue...',
+      accessDeniedBadge: '403 Forbidden',
+      accessDeniedTitle: 'Moderator access required',
+      accessDeniedBody:
+        'Your current account does not have permission to access the Moderator Triage Workspace. Return to your resident dashboard or explore the public Intelligence Map.',
+      backToDashboardCta: 'Back to Dashboard',
+      openMapCta: 'Open Civic Map',
+      kpis: {
+        needsVerification: 'Needs Verification',
+        needsVerificationHint: 'Reported & pending review',
+        duplicateReview: 'Duplicate Review',
+        duplicateReviewHint: 'Pending candidate pairs',
+        reopened: 'Reopened',
+        reopenedHint: 'Flagged as not yet fixed',
+        highSeverity: 'High Severity',
+        highSeverityHint: 'Open issues rated S4–S5',
+      },
+      tabs: {
+        needsVerification: 'Needs Verification',
+        duplicateReview: 'Duplicate Review',
+        reopened: 'Reopened',
+        highSeverity: 'High Severity',
+        mergedHistory: 'Merged History',
+      },
+      filters: {
+        searchLabel: 'Search queue',
+        searchPlaceholder: 'Search title, area, ward, or issue ID...',
+        categoryLabel: 'Category',
+        allCategories: 'All categories',
+        jurisdictionLabel: 'Jurisdiction',
+        allJurisdictions: 'All jurisdictions',
+        resetFilters: 'Reset filters',
+        showingTemplate: 'Showing {shown} of {total}',
+      },
+      actions: {
+        reviewIssue: 'Review Issue',
+        openTimeline: 'Open Timeline',
+        merge: 'Merge',
+        dismiss: 'Dismiss',
+        dismissing: 'Dismissing...',
+        unmerge: 'Unmerge',
+        split: 'Split',
+        verify: 'Verify Report',
+        verifying: 'Verifying...',
+        reject: 'Reject',
+        rejecting: 'Rejecting...',
+        saveOverride: 'Save Override',
+        savingOverride: 'Saving override...',
+        updateStage: 'Update Stage',
+        updatingStage: 'Updating stage...',
+        cancel: 'Cancel',
+        confirm: 'Confirm',
+        inspect: 'Inspect',
+        submitting: 'Submitting...',
+      },
+      statuses: {
+        reported: 'Reported',
+        needs_review: 'Needs Review',
+        in_progress: 'In Progress',
+        reopened: 'Reopened',
+        resolved: 'Resolved',
+        merged: 'Merged',
+        rejected: 'Rejected',
+      },
+      open311: {
+        open: 'Open',
+        closed: 'Closed',
+      },
+      counts: {
+        evidenceLabel: 'evidence',
+        confirmLabel: 'confirms',
+        uniqueReportersLabel: 'reporters',
+        severityTemplate: 'Severity {severity}/5',
+        versionTemplate: 'v{version}',
+      },
+      duplicate: {
+        distanceTemplate: '{meters} m away',
+        similarityTemplate: '{percent}% similarity',
+        combinedScoreTemplate: '{percent}% combined score',
+        sameCategoryBadge: 'Same category',
+        differentCategoryBadge: 'Cross-category',
+        sourceLabel: 'Source (will merge out)',
+        targetLabel: 'Target canonical issue',
+        swapDirection: 'Swap Direction',
+        emptyHeading: 'No pending duplicate pairs',
+        emptyBody:
+          'All borderline duplicate clusters matching the current filter have been reviewed.',
+        dismissSuccessToast: 'Duplicate pair dismissed.',
+        dismissErrorToast: 'Could not dismiss duplicate pair. Please retry.',
+        summaryLabel: 'AI Match Summary',
+      },
+      mergeDialog: {
+        title: 'Merge Duplicate Issue',
+        description:
+          'Consolidate the source issue into the primary canonical target. Evidence items, reports, and confirmations remain preserved with a reversible snapshot.',
+        directionLabel: 'Merge direction',
+        sourceBadge: 'Source (merged out)',
+        targetBadge: 'Canonical target',
+        nonDestructiveNote:
+          'Zero evidence deletion: a full pre-mutation snapshot is recorded so this merge can be reversed from Merged History.',
+        reasonLabel: 'Merge Reason',
+        reasonPlaceholder:
+          'Explain why these records describe the same physical civic issue (e.g., matching landmark and photo evidence)...',
+        reasonHint: 'Minimum 10 characters required for audit accountability.',
+        charCountTemplate: '{count} / {min}+ chars',
+        submitCta: 'Confirm Merge',
+        successToast: 'Issues merged and recorded on both accountability timelines.',
+        errorFallback: 'Could not merge issues. Please review inputs and retry.',
+        invalidTargetError: 'Both issues must be active and eligible to swap.',
+      },
+      unmergeDialog: {
+        title: 'Reverse Merge (Unmerge)',
+        description:
+          'Restore the merged source issue and detach its original evidence items and confirmation delta using the stored pre-mutation snapshot.',
+        snapshotHeading: 'Pre-mutation snapshot summary',
+        sourceToTargetLabel: 'Relationship',
+        movedEvidenceCountTemplate: '{count} moved evidence items',
+        previousSourceStatusLabel: 'Previous source status',
+        confirmDeltaLabel: 'Confirmation delta',
+        reasonLabel: 'Unmerge Reason',
+        reasonPlaceholder:
+          'Explain why these reports should be separated back into distinct canonical issues...',
+        reasonHint: 'Minimum 10 characters required for audit accountability.',
+        charCountTemplate: '{count} / {min}+ chars',
+        submitCta: 'Confirm Unmerge',
+        successToast:
+          'Merge reversed and compensating timeline events recorded.',
+        errorFallback: 'Could not reverse this merge. Please retry.',
+      },
+      splitDialog: {
+        title: 'Split Evidence into New Canonical Issue',
+        description:
+          'Select specific evidence items to carve out into a new independent canonical issue while keeping at least 1 item on the original record.',
+        checklistHeading: 'Select evidence items to move',
+        checklistHint:
+          'Each moved evidence item keeps its original text, media link, and language metadata intact.',
+        selectedCountTemplate: '{count} selected to move',
+        remainingCountTemplate: '{count} remaining on source',
+        keepAtLeastOneWarning:
+          'Keep at least 1 evidence item on the original canonical issue.',
+        selectAtLeastOneWarning: 'Select at least 1 evidence item to split.',
+        newIssueTitleLabel: 'New Canonical Issue Title',
+        newIssueTitlePlaceholder:
+          'Enter a clear title for the separated civic issue...',
+        newIssueTitleHint: 'Minimum 5 characters.',
+        reasonLabel: 'Split Reason',
+        reasonPlaceholder:
+          'Explain why the selected evidence belongs to a separate location or issue...',
+        reasonHint: 'Minimum 10 characters required for audit accountability.',
+        charCountTemplate: '{count} / {min}+ chars',
+        submitCta: 'Confirm Split',
+        successToast:
+          'Evidence split into a new canonical issue with compensating timeline events.',
+        errorFallback: 'Could not split evidence items. Please retry.',
+      },
+      triageSheet: {
+        title: 'Issue Triage & Accountability',
+        subtitle:
+          'Verify evidence, override AI predictions non-destructively, or advance lifecycle status with Open311 notes.',
+        provenanceHeading: 'Latest AI Classification',
+        noProvenanceNote: 'No AI classification provenance recorded yet.',
+        quickActionsHeading: 'Verification Actions',
+        splitHintDisabled: 'Needs at least 2 evidence items to split.',
+        rejectPanelHeading: 'Reject Issue Report',
+        rejectReasonLabel: 'Rejection Reason',
+        rejectReasonPlaceholder:
+          'Explain why this report is non-actionable, invalid, or outside civic scope...',
+        rejectReasonHint: 'Minimum 10 characters. Original evidence is never deleted.',
+        verifySuccessToast: 'Report verified and recorded on the timeline.',
+        rejectSuccessToast: 'Issue rejected and closed with public audit note.',
+        overrideHeading: 'AI Category & Severity Override',
+        overrideAuditNote:
+          'Original AI output JSON is preserved intact for auditing. Your override logs a human-reviewed note visible in the public Why? popover.',
+        overrideCategoryLabel: 'Category',
+        overrideSeverityLabel: 'Severity (1–5)',
+        overrideNoteLabel: 'Override Note',
+        overrideNotePlaceholder:
+          'State why category or severity is being corrected...',
+        overrideNoteHint: 'Minimum 5 characters.',
+        overrideSuccessToast: 'AI override saved without overwriting original model output.',
+        stageHeading: 'Lifecycle Stage & Resolution',
+        nextStatusLabel: 'Next Lifecycle Stage',
+        statusNoteLabel: 'Open311 Status Note',
+        statusNotePlaceholder:
+          'Record field action taken, agency routing update, or resolution verification...',
+        statusNoteHint: 'Minimum 5 characters.',
+        noTransitionsAvailable:
+          'No lifecycle stage transitions are available for a merged issue.',
+        stageSuccessToast: 'Lifecycle stage updated and timeline event appended.',
+        actionErrorFallback: 'Could not complete this moderation action. Please retry.',
+        evidencePreviewHeading: 'Linked Evidence Items',
+        privatePhotoLabel: 'Private uploaded photo',
+      },
+      closingPhoto: {
+        attachLabel: 'Resolution Proof Photo (Optional)',
+        attachHint:
+          'JPEG, PNG, or WebP. EXIF metadata is stripped automatically before upload and checked by AI as an advisory signal.',
+        checkingLabel: 'Running advisory closing-photo check...',
+        uploadingLabel: 'Compressing & uploading proof photo...',
+        consistentTitle: 'Advisory check: consistent proof photo',
+        consistentSubtitle:
+          'No visual warnings detected. You may proceed to resolve with a status note.',
+        warningTitle: 'Advisory warning — human review recommended',
+        warningSubtitle:
+          'AI flagged potential concerns on this closing photo. This check is strictly non-blocking — you can still resolve the issue after reviewing.',
+        removePhoto: 'Remove photo',
+        uploadError:
+          'Could not compress or upload this photo. Use a valid JPEG, PNG, or WebP image under 5 MB.',
+        checkError:
+          'Advisory AI photo check is unavailable right now. You may still proceed to resolve with a note.',
+        readyTemplate: 'Uploaded ({sizeKb} KB, EXIF stripped)',
+        flags: {
+          blank_or_dark: 'Blank or dark image',
+          recycled_or_duplicate: 'Recycled or duplicate photo',
+          location_mismatch: 'Location mismatch',
+          category_mismatch: 'Category mismatch',
+          low_clarity: 'Low clarity / blurry',
+        },
+      },
+      mergedHistory: {
+        activeBadge: 'Active Merge',
+        reversedBadge: 'Reversed',
+        movedEvidenceTemplate: '{count} evidence items moved',
+        confirmDeltaTemplate: '+{count} confirm delta',
+        previousStatusTemplate: 'Prior status: {status}',
+        mergedByTemplate: 'Merged by {actor}',
+        reversedByTemplate: 'Reversed by {actor}',
+        reasonLabel: 'Reason',
+        emptyHeading: 'No merge history records',
+        emptyBody: 'No historical merges match the current search or filters.',
+      },
+      emptyStates: {
+        needsVerificationHeading: 'Verification queue is clear',
+        needsVerificationBody:
+          'No reported or needs-review issues match the active filters.',
+        reopenedHeading: 'No reopened issues',
+        reopenedBody:
+          'No resolved civic issues are currently flagged as reopened.',
+        highSeverityHeading: 'No open high-severity issues',
+        highSeverityBody:
+          'No active issues rated severity 4 or 5 match your current filters.',
+        filteredHeading: 'No items match your active filters',
+        filteredBody:
+          'Clear search text or reset category and jurisdiction filters.',
+      },
+      issueMeta: {
+        reopenedBadge: 'Reopened',
+        highSeverityBadge: 'High Severity',
+        mergedIntoTemplate: 'Merged into {target}',
+      },
+    },
   },
   hi: {
     nav: {
@@ -1689,6 +2183,270 @@ export const dictionaries: Record<Locale, Dictionary> = {
         'अभी साक्ष्य-से-जवाबदेही रिकॉर्ड प्राप्त नहीं हो सका। कृपया पुनः प्रयास करें या इंटेलिजेंस मैप पर लौटें।',
       retryCta: 'टाइमलाइन पुनः लोड करें',
       loadingLabel: 'साक्ष्य-से-जवाबदेही टाइमलाइन लोड हो रही है...',
+    },
+    moderator: {
+      pageTitle: 'मॉडरेटर ट्राइएज कार्यस्थान',
+      roleBadge: 'मॉडरेटर',
+      subtitle:
+        'दर्ज नागरिक समस्याओं की समीक्षा करें, डुप्लिकेट समूह सुलझाएं, ऑडिट टिप्पणी के साथ AI वर्गीकरण सुधारें और समाधान प्रमाण सत्यापित करें।',
+      refreshButton: 'कतार रीफ़्रेश करें',
+      refreshingLabel: 'रीफ़्रेश हो रहा है...',
+      errorHeading: 'मॉडरेटर कतार रीफ़्रेश नहीं हो सकी',
+      errorBody:
+        'अभी ताज़ा ट्राइएज कतार प्राप्त नहीं हो सकी। सर्वर से ताज़ा डेटा लोड करने के लिए पुनः प्रयास करें।',
+      retryCta: 'कतार पुनः लोड करें',
+      conflictToast:
+        'यह समस्या एक साथ किसी अन्य उपयोगकर्ता द्वारा अपडेट हुई। ताज़ा कतार लोड की जा रही है...',
+      accessDeniedBadge: '403 अनुमति नहीं',
+      accessDeniedTitle: 'मॉडरेटर अनुमति आवश्यक है',
+      accessDeniedBody:
+        'आपके वर्तमान खाते को मॉडरेटर ट्राइएज कार्यस्थान खोलने की अनुमति नहीं है। अपने नागरिक डैशबोर्ड पर लौटें या सार्वजनिक इंटेलिजेंस मैप देखें।',
+      backToDashboardCta: 'डैशबोर्ड पर लौटें',
+      openMapCta: 'सिविक मैप खोलें',
+      kpis: {
+        needsVerification: 'सत्यापन आवश्यक',
+        needsVerificationHint: 'दर्ज व समीक्षाधीन मामले',
+        duplicateReview: 'डुप्लिकेट समीक्षा',
+        duplicateReviewHint: 'लंबित संभावित जोड़े',
+        reopened: 'पुनः खोली गई',
+        reopenedHint: 'अभी ठीक नहीं के रूप में चिह्नित',
+        highSeverity: 'उच्च गंभीरता',
+        highSeverityHint: 'S4–S5 वाली खुली समस्याएं',
+      },
+      tabs: {
+        needsVerification: 'सत्यापन आवश्यक',
+        duplicateReview: 'डुप्लिकेट समीक्षा',
+        reopened: 'पुनः खोली गई',
+        highSeverity: 'उच्च गंभीरता',
+        mergedHistory: 'मर्ज इतिहास',
+      },
+      filters: {
+        searchLabel: 'कतार खोजें',
+        searchPlaceholder: 'शीर्षक, क्षेत्र, वार्ड या समस्या ID खोजें...',
+        categoryLabel: 'श्रेणी',
+        allCategories: 'सभी श्रेणियाँ',
+        jurisdictionLabel: 'क्षेत्राधिकार',
+        allJurisdictions: 'सभी क्षेत्राधिकार',
+        resetFilters: 'फ़िल्टर रीसेट करें',
+        showingTemplate: 'कुल {total} में से {shown}',
+      },
+      actions: {
+        reviewIssue: 'समस्या की समीक्षा',
+        openTimeline: 'टाइमलाइन खोलें',
+        merge: 'मर्ज करें',
+        dismiss: 'खारिज करें',
+        dismissing: 'खारिज हो रहा है...',
+        unmerge: 'अनमर्ज करें',
+        split: 'विभाजित करें',
+        verify: 'रिपोर्ट सत्यापित करें',
+        verifying: 'सत्यापित हो रहा है...',
+        reject: 'अस्वीकार करें',
+        rejecting: 'अस्वीकार हो रहा है...',
+        saveOverride: 'सुधार सहेजें',
+        savingOverride: 'सहेजा जा रहा है...',
+        updateStage: 'स्थिति अपडेट करें',
+        updatingStage: 'अपडेट हो रहा है...',
+        cancel: 'रद्द करें',
+        confirm: 'पुष्टि करें',
+        inspect: 'जांचें',
+        submitting: 'जमा हो रहा है...',
+      },
+      statuses: {
+        reported: 'दर्ज की गई',
+        needs_review: 'समीक्षा आवश्यक',
+        in_progress: 'प्रगति पर',
+        reopened: 'पुनः खोली गई',
+        resolved: 'समाधान हो गया',
+        merged: 'मर्ज की गई',
+        rejected: 'अस्वीकृत',
+      },
+      open311: {
+        open: 'खुला',
+        closed: 'बंद',
+      },
+      counts: {
+        evidenceLabel: 'साक्ष्य',
+        confirmLabel: 'पुष्टियाँ',
+        uniqueReportersLabel: 'नागरिक',
+        severityTemplate: 'गंभीरता {severity}/5',
+        versionTemplate: 'v{version}',
+      },
+      duplicate: {
+        distanceTemplate: '{meters} m दूर',
+        similarityTemplate: '{percent}% समानता',
+        combinedScoreTemplate: '{percent}% संयुक्त स्कोर',
+        sameCategoryBadge: 'एक ही श्रेणी',
+        differentCategoryBadge: 'अलग श्रेणी',
+        sourceLabel: 'स्रोत (मर्ज होगा)',
+        targetLabel: 'मुख्य लक्षित समस्या',
+        swapDirection: 'दिशा बदलें',
+        emptyHeading: 'कोई लंबित डुप्लिकेट जोड़ा नहीं',
+        emptyBody:
+          'वर्तमान फ़िल्टर से मेल खाने वाले सभी संभावित डुप्लिकेट जोड़ों की समीक्षा हो चुकी है।',
+        dismissSuccessToast: 'डुप्लिकेट जोड़ा खारिज कर दिया गया।',
+        dismissErrorToast: 'डुप्लिकेट जोड़ा खारिज नहीं हो सका। कृपया पुनः प्रयास करें।',
+        summaryLabel: 'AI मिलान सारांश',
+      },
+      mergeDialog: {
+        title: 'डुप्लिकेट समस्या मर्ज करें',
+        description:
+          'स्रोत समस्या को मुख्य लक्षित रिकॉर्ड में समेकित करें। सभी साक्ष्य, रिपोर्ट और पुष्टियाँ उलटने योग्य स्नैपशॉट के साथ सुरक्षित रहती हैं।',
+        directionLabel: 'मर्ज दिशा',
+        sourceBadge: 'स्रोत (मर्ज होगा)',
+        targetBadge: 'मुख्य लक्ष्य',
+        nonDestructiveNote:
+          'शून्य साक्ष्य विलोपन: पूर्ण पूर्व-परिवर्तन स्नैपशॉट सहेजा जाता है ताकि इसे मर्ज इतिहास से वापस अलग किया जा सके।',
+        reasonLabel: 'मर्ज का कारण',
+        reasonPlaceholder:
+          'बताएं कि ये दोनों रिकॉर्ड एक ही भौतिक नागरिक समस्या से कैसे संबंधित हैं...',
+        reasonHint: 'ऑडिट जवाबदेही के लिए न्यूनतम 10 अक्षर अनिवार्य हैं।',
+        charCountTemplate: '{count} / {min}+ अक्षर',
+        submitCta: 'मर्ज की पुष्टि करें',
+        successToast: 'समस्याएं मर्ज हो गईं और दोनों टाइमलाइन पर दर्ज हुईं।',
+        errorFallback: 'समस्याएं मर्ज नहीं हो सकीं। कृपया जांचकर पुनः प्रयास करें।',
+        invalidTargetError: 'दिशा बदलने के लिए दोनों समस्याएं सक्रिय होनी चाहिए।',
+      },
+      unmergeDialog: {
+        title: 'मर्ज उलटें (अनमर्ज)',
+        description:
+          'सहेजे गए स्नैपशॉट की मदद से मर्ज की गई स्रोत समस्या, उसके मूल साक्ष्य और पुष्टि अंतर को पुनर्स्थापित करें।',
+        snapshotHeading: 'पूर्व-परिवर्तन स्नैपशॉट सारांश',
+        sourceToTargetLabel: 'संबंध',
+        movedEvidenceCountTemplate: '{count} स्थानांतरित साक्ष्य',
+        previousSourceStatusLabel: 'स्रोत की पिछली स्थिति',
+        confirmDeltaLabel: 'पुष्टि अंतर',
+        reasonLabel: 'अनमर्ज का कारण',
+        reasonPlaceholder:
+          'बताएं कि इन रिपोर्टों को अलग मुख्य समस्याओं में क्यों बहाल किया जा रहा है...',
+        reasonHint: 'ऑडिट जवाबदेही के लिए न्यूनतम 10 अक्षर अनिवार्य हैं।',
+        charCountTemplate: '{count} / {min}+ अक्षर',
+        submitCta: 'अनमर्ज की पुष्टि करें',
+        successToast: 'मर्ज उलट दिया गया और प्रतिपूरक टाइमलाइन घटनाएं दर्ज हुईं।',
+        errorFallback: 'यह मर्ज उलटा नहीं जा सका। कृपया पुनः प्रयास करें।',
+      },
+      splitDialog: {
+        title: 'साक्ष्य को नई मुख्य समस्या में विभाजित करें',
+        description:
+          'नई स्वतंत्र मुख्य समस्या बनाने के लिए चुनिंदा साक्ष्य चुनें। मूल रिकॉर्ड पर कम से कम 1 साक्ष्य रहना अनिवार्य है।',
+        checklistHeading: 'स्थानांतरित करने के लिए साक्ष्य चुनें',
+        checklistHint:
+          'हर स्थानांतरित साक्ष्य का मूल पाठ, मीडिया लिंक और भाषा मेटाडेटा सुरक्षित रहता है।',
+        selectedCountTemplate: '{count} स्थानांतरित करने हेतु चुने गए',
+        remainingCountTemplate: 'स्रोत पर {count} शेष',
+        keepAtLeastOneWarning:
+          'मूल मुख्य समस्या पर कम से कम 1 साक्ष्य रखना अनिवार्य है।',
+        selectAtLeastOneWarning: 'विभाजित करने के लिए कम से कम 1 साक्ष्य चुनें।',
+        newIssueTitleLabel: 'नई मुख्य समस्या का शीर्षक',
+        newIssueTitlePlaceholder:
+          'अलग की गई नागरिक समस्या के लिए स्पष्ट शीर्षक लिखें...',
+        newIssueTitleHint: 'न्यूनतम 5 अक्षर।',
+        reasonLabel: 'विभाजन का कारण',
+        reasonPlaceholder:
+          'बताएं कि चुने गए साक्ष्य अलग स्थान या समस्या से क्यों संबंधित हैं...',
+        reasonHint: 'ऑडिट जवाबदेही के लिए न्यूनतम 10 अक्षर अनिवार्य हैं।',
+        charCountTemplate: '{count} / {min}+ अक्षर',
+        submitCta: 'विभाजन की पुष्टि करें',
+        successToast:
+          'साक्ष्य नई मुख्य समस्या में विभाजित हुआ और टाइमलाइन घटनाएं दर्ज हुईं।',
+        errorFallback: 'साक्ष्य विभाजित नहीं किया जा सका। कृपया पुनः प्रयास करें।',
+      },
+      triageSheet: {
+        title: 'समस्या ट्राइएज और जवाबदेही',
+        subtitle:
+          'साक्ष्य सत्यापित करें, AI अनुमान को सुरक्षित रूप से सुधारें या Open311 टिप्पणियों के साथ स्थिति आगे बढ़ाएं।',
+        provenanceHeading: 'नवीनतम AI वर्गीकरण',
+        noProvenanceNote: 'अभी कोई AI वर्गीकरण स्रोत दर्ज नहीं है।',
+        quickActionsHeading: 'सत्यापन कार्रवाई',
+        splitHintDisabled: 'विभाजन के लिए कम से कम 2 साक्ष्य आवश्यक हैं।',
+        rejectPanelHeading: 'समस्या रिपोर्ट अस्वीकार करें',
+        rejectReasonLabel: 'अस्वीकृति का कारण',
+        rejectReasonPlaceholder:
+          'बताएं कि यह रिपोर्ट अमान्य या नागरिक दायरे से बाहर क्यों है...',
+        rejectReasonHint: 'न्यूनतम 10 अक्षर। मूल साक्ष्य कभी नहीं हटाए जाते।',
+        verifySuccessToast: 'रिपोर्ट सत्यापित हुई और टाइमलाइन पर दर्ज हुई।',
+        rejectSuccessToast: 'समस्या सार्वजनिक टिप्पणी के साथ अस्वीकृत व बंद की गई।',
+        overrideHeading: 'AI श्रेणी और गंभीरता सुधार',
+        overrideAuditNote:
+          'मूल AI आउटपुट JSON ऑडिट के लिए सुरक्षित रहता है। आपका सुधार सार्वजनिक "क्यों?" पॉपओवर में मानव-समीक्षित टिप्पणी के रूप में दिखेगा।',
+        overrideCategoryLabel: 'श्रेणी',
+        overrideSeverityLabel: 'गंभीरता (1–5)',
+        overrideNoteLabel: 'सुधार टिप्पणी',
+        overrideNotePlaceholder:
+          'बताएं कि श्रेणी या गंभीरता क्यों बदली जा रही है...',
+        overrideNoteHint: 'न्यूनतम 5 अक्षर।',
+        overrideSuccessToast:
+          'मूल मॉडल आउटपुट बदले बिना AI सुधार सहेजा गया।',
+        stageHeading: 'जीवनचक्र चरण और समाधान',
+        nextStatusLabel: 'अगला चरण',
+        statusNoteLabel: 'Open311 स्थिति टिप्पणी',
+        statusNotePlaceholder:
+          'फ़ील्ड कार्रवाई, एजेंसी रूटिंग अपडेट या समाधान सत्यापन दर्ज करें...',
+        statusNoteHint: 'न्यूनतम 5 अक्षर।',
+        noTransitionsAvailable:
+          'मर्ज की गई समस्या के लिए कोई चरण परिवर्तन उपलब्ध नहीं है।',
+        stageSuccessToast: 'चरण अपडेट हुआ और टाइमलाइन घटना जोड़ी गई।',
+        actionErrorFallback:
+          'यह मॉडरेशन कार्रवाई पूरी नहीं हो सकी। कृपया पुनः प्रयास करें।',
+        evidencePreviewHeading: 'संलग्न साक्ष्य आइटम',
+        privatePhotoLabel: 'निजी अपलोड की गई फोटो',
+      },
+      closingPhoto: {
+        attachLabel: 'समाधान प्रमाण फोटो (वैकल्पिक)',
+        attachHint:
+          'JPEG, PNG या WebP। अपलोड से पहले EXIF मेटाडेटा स्वतः हटाया जाता है और सलाहकार AI जांच चलती है।',
+        checkingLabel: 'सलाहकार समाधान फोटो जांच चल रही है...',
+        uploadingLabel: 'प्रमाण फोटो संपीड़ित व अपलोड हो रही है...',
+        consistentTitle: 'सलाहकार जांच: फोटो संगत पाई गई',
+        consistentSubtitle:
+          'कोई दृश्य चेतावनी नहीं मिली। आप टिप्पणी के साथ समाधान दर्ज कर सकते हैं।',
+        warningTitle: 'सलाहकार चेतावनी — मानव समीक्षा सुझाई जाती है',
+        warningSubtitle:
+          'AI ने इस समाधान फोटो में संभावित जोखिम चिह्नित किया है। यह जांच अवरोधक नहीं है — समीक्षा के बाद आप समाधान दर्ज कर सकते हैं।',
+        removePhoto: 'फोटो हटाएं',
+        uploadError:
+          'यह फोटो संपीड़ित या अपलोड नहीं हो सकी। कृपया 5 MB से छोटी मान्य JPEG, PNG या WebP फोटो चुनें।',
+        checkError:
+          'सलाहकार AI फोटो जांच अभी उपलब्ध नहीं है। आप फिर भी टिप्पणी के साथ समाधान दर्ज कर सकते हैं।',
+        readyTemplate: 'अपलोड हुई ({sizeKb} KB, EXIF हटाया गया)',
+        flags: {
+          blank_or_dark: 'खाली या बहुत अंधेरी फोटो',
+          recycled_or_duplicate: 'पुनः उपयोग की गई या डुप्लिकेट फोटो',
+          location_mismatch: 'स्थान मेल नहीं खाता',
+          category_mismatch: 'श्रेणी मेल नहीं खाती',
+          low_clarity: 'कम स्पष्टता / धुंधली',
+        },
+      },
+      mergedHistory: {
+        activeBadge: 'सक्रिय मर्ज',
+        reversedBadge: 'उलटा गया',
+        movedEvidenceTemplate: '{count} साक्ष्य स्थानांतरित',
+        confirmDeltaTemplate: '+{count} पुष्टि अंतर',
+        previousStatusTemplate: 'पिछली स्थिति: {status}',
+        mergedByTemplate: '{actor} द्वारा मर्ज',
+        reversedByTemplate: '{actor} द्वारा अनमर्ज',
+        reasonLabel: 'कारण',
+        emptyHeading: 'कोई मर्ज इतिहास रिकॉर्ड नहीं',
+        emptyBody: 'वर्तमान खोज या फ़िल्टर से कोई मर्ज इतिहास मेल नहीं खाता।',
+      },
+      emptyStates: {
+        needsVerificationHeading: 'सत्यापन कतार खाली है',
+        needsVerificationBody:
+          'सक्रिय फ़िल्टर से कोई दर्ज या समीक्षाधीन समस्या मेल नहीं खाती।',
+        reopenedHeading: 'कोई पुनः खोली गई समस्या नहीं',
+        reopenedBody:
+          'वर्तमान में कोई भी समाधान की गई समस्या पुनः खोली गई नहीं है।',
+        highSeverityHeading: 'कोई खुली उच्च गंभीरता समस्या नहीं',
+        highSeverityBody:
+          'सक्रिय फ़िल्टर से S4 या S5 गंभीरता वाली कोई समस्या मेल नहीं खाती।',
+        filteredHeading: 'आपके सक्रिय फ़िल्टर से कोई रिकॉर्ड मेल नहीं खाता',
+        filteredBody:
+          'खोज शब्द हटाएं या श्रेणी व क्षेत्राधिकार फ़िल्टर रीसेट करें।',
+      },
+      issueMeta: {
+        reopenedBadge: 'पुनः खोली गई',
+        highSeverityBadge: 'उच्च गंभीरता',
+        mergedIntoTemplate: '{target} में मर्ज',
+      },
     },
   },
 };
