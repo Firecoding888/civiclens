@@ -15,7 +15,34 @@ import {
   type MapFeature,
   type PublicMapPayload,
 } from '@/core/domain/map-analytics';
-import { computeImpactStats } from '@/core/domain/metrics';
+import {
+  BORDERLINE_FLOOR_SCORE,
+  buildDuplicateFactorChips,
+  CheckDuplicatesResponseSchema,
+  computeHybridDuplicateScore,
+  cosineSimilarity,
+  createSemanticEmbedding,
+  DUPLICATE_SCORER_VERSION,
+  DuplicateCandidatePreviewSchema,
+  effectiveSearchRadiusMeters,
+  formatEmbeddingInputText,
+  haversineDistanceMeters,
+  isEligibleDuplicateTarget,
+  isValidEmbeddingVector,
+  MAX_DUPLICATE_PROMPT_CANDIDATES,
+  routeDuplicateMatch,
+  SEED_EMBEDDING_MODEL,
+  UnlinkReportResultSchema,
+  type CheckDuplicatesRequest,
+  type CheckDuplicatesResponse,
+  type DuplicateCandidatePreview,
+  type DuplicateConfidenceTier,
+} from '@/core/domain/duplicate-detection';
+import {
+  computeImpactStats,
+  recomputeCanonicalMetrics,
+  recomputeMetricsFromRows,
+} from '@/core/domain/metrics';
 import {
   mapWorkflowToSampleStatus,
   maskAuthorName,
@@ -64,6 +91,198 @@ const PRIORITY_RANK = new Map<string, number>(
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const SAFE_SEED_ASSET_RE = /^\/seed-evidence\/[a-zA-Z0-9_-]+\.svg$/;
+
+function sanitizePreviewAssetPath(
+  value: string | null | undefined,
+): string | null {
+  if (!value || !SAFE_SEED_ASSET_RE.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+interface ScoredLocalCandidate {
+  preview: DuplicateCandidatePreview;
+  issue: SeedCanonicalIssue;
+  isBorderlineQueue: boolean;
+}
+
+interface LocalCandidateScoringResult {
+  routingBand: DuplicateConfidenceTier;
+  topCandidates: ScoredLocalCandidate[];
+  borderlineCandidates: ScoredLocalCandidate[];
+  allScored: ScoredLocalCandidate[];
+  activeModelId: string;
+  vectorCheckAvailable: boolean;
+}
+
+function getFirstPreviewAssetForIssue(
+  store: DelhiNcrSeedBundle,
+  canonicalIssueId: string,
+): string | null {
+  const first = store.evidenceItems
+    .filter(
+      (item) =>
+        item.canonicalIssueId === canonicalIssueId &&
+        item.publicAssetPath !== null,
+    )
+    .sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso))[0];
+  return sanitizePreviewAssetPath(first?.publicAssetPath ?? null);
+}
+
+function scoreLocalCandidates(
+  store: DelhiNcrSeedBundle,
+  input: CheckDuplicatesRequest & {
+    queryEmbedding: { vector: number[]; modelId: string } | null;
+    now?: Date;
+  },
+): LocalCandidateScoringResult {
+  const now = input.now ?? new Date();
+  const queryEmbedding =
+    input.queryEmbedding && isValidEmbeddingVector(input.queryEmbedding.vector)
+      ? input.queryEmbedding
+      : null;
+  const activeModelId = queryEmbedding?.modelId ?? 'embedding-unavailable';
+  const vectorCheckAvailable = Boolean(queryEmbedding);
+
+  const scored: ScoredLocalCandidate[] = [];
+
+  for (const issue of store.canonicalIssues) {
+    if (!isEligibleDuplicateTarget(issue.workflowStatus, issue.updatedAtIso, now)) {
+      continue;
+    }
+
+    const geoDistanceMeters = haversineDistanceMeters(
+      input.lat,
+      input.lng,
+      issue.lat,
+      issue.lng,
+    );
+    const effectiveRadius = effectiveSearchRadiusMeters(
+      input.category,
+      issue.category,
+    );
+    if (geoDistanceMeters > effectiveRadius) {
+      continue;
+    }
+
+    const vectorMatchesModel = Boolean(
+      queryEmbedding &&
+        isValidEmbeddingVector(issue.embedding) &&
+        issue.embeddingModel === queryEmbedding.modelId,
+    );
+    const vectorSimilarity = vectorMatchesModel
+      ? cosineSimilarity(queryEmbedding!.vector, issue.embedding)
+      : null;
+
+    const score = computeHybridDuplicateScore({
+      queryCategory: input.category,
+      candidateCategory: issue.category,
+      geoDistanceMeters,
+      vectorSimilarity,
+      vectorMatchesModel,
+      updatedAtIso: issue.updatedAtIso,
+      now,
+    });
+
+    const routing = routeDuplicateMatch({
+      combinedScore: score.combinedScore,
+      categoryMatch: score.categoryMatch,
+      geoDistanceMeters,
+      queryCategory: input.category,
+      candidateWorkflowStatus: issue.workflowStatus,
+      vectorMatchesModel,
+    });
+
+    const factors = buildDuplicateFactorChips({
+      categoryMatch: score.categoryMatch,
+      geoDistanceMeters,
+      vectorSimilarity: score.vectorScore,
+      vectorExcluded: score.vectorExcluded,
+      workflowStatus: issue.workflowStatus,
+    });
+
+    const preview = DuplicateCandidatePreviewSchema.parse({
+      canonicalIssueId: issue.id,
+      publicKey: issue.publicKey,
+      title: issue.title,
+      category: issue.category,
+      workflowStatus: issue.workflowStatus,
+      open311Status: issue.open311Status,
+      severity: issue.severity,
+      wardZone: issue.wardZone,
+      areaLabel: issue.areaLabel,
+      jurisdiction: issue.jurisdiction,
+      evidenceCount: issue.evidenceCount,
+      confirmCount: issue.confirmCount,
+      previewAssetPath: getFirstPreviewAssetForIssue(store, issue.id),
+      geoDistanceMeters: Number(geoDistanceMeters.toFixed(1)),
+      vectorSimilarity: score.vectorScore,
+      combinedScore: score.combinedScore,
+      categoryMatch: score.categoryMatch,
+      confidenceTier: routing.confidenceTier,
+      embeddingModel: issue.embeddingModel,
+      vectorExcluded: score.vectorExcluded,
+      downgradedFromAutoLink: routing.downgradedFromAutoLink,
+      factors,
+      updatedAtIso: issue.updatedAtIso,
+    });
+
+    scored.push({
+      preview,
+      issue,
+      isBorderlineQueue:
+        routing.isBorderlineQueue &&
+        score.combinedScore >= BORDERLINE_FLOOR_SCORE,
+    });
+  }
+
+  scored.sort((a, b) => {
+    if (b.preview.combinedScore !== a.preview.combinedScore) {
+      return b.preview.combinedScore - a.preview.combinedScore;
+    }
+    return a.preview.geoDistanceMeters - b.preview.geoDistanceMeters;
+  });
+
+  const autoLinkMatches = scored.filter(
+    (item) => item.preview.confidenceTier === 'auto_link',
+  );
+  const confirmMatches = scored.filter(
+    (item) => item.preview.confidenceTier === 'confirm_prompt',
+  );
+  const borderlineCandidates = scored.filter((item) => item.isBorderlineQueue);
+
+  let routingBand: DuplicateConfidenceTier = 'new_issue';
+  let topCandidates: ScoredLocalCandidate[] = [];
+
+  if (autoLinkMatches.length > 0) {
+    routingBand = 'auto_link';
+    const primary = autoLinkMatches[0];
+    topCandidates = [
+      primary,
+      ...scored.filter(
+        (item) =>
+          item.preview.canonicalIssueId !== primary.preview.canonicalIssueId &&
+          (item.preview.confidenceTier === 'auto_link' ||
+            item.preview.confidenceTier === 'confirm_prompt'),
+      ),
+    ].slice(0, MAX_DUPLICATE_PROMPT_CANDIDATES);
+  } else if (confirmMatches.length > 0) {
+    routingBand = 'confirm_prompt';
+    topCandidates = confirmMatches.slice(0, MAX_DUPLICATE_PROMPT_CANDIDATES);
+  }
+
+  return {
+    routingBand,
+    topCandidates,
+    borderlineCandidates,
+    allScored: scored,
+    activeModelId,
+    vectorCheckAvailable,
+  };
+}
 
 function sortActiveIssues(
   issues: readonly SeedCanonicalIssue[],
@@ -574,11 +793,40 @@ export function createLocalReportRepository(): ReportRepository {
         },
       };
     },
+    async findDuplicateCandidates(input) {
+      const store = getLocalStore();
+      const scored = scoreLocalCandidates(store, {
+        normalizedTitleEn: input.normalizedTitleEn,
+        normalizedSummaryEn: input.normalizedSummaryEn,
+        category: input.category,
+        lat: input.lat,
+        lng: input.lng,
+        queryEmbedding: input.queryEmbedding,
+        now: input.now,
+      });
+
+      const response: CheckDuplicatesResponse =
+        CheckDuplicatesResponseSchema.parse({
+          routingBand: scored.routingBand,
+          candidates: scored.topCandidates.map((item) => item.preview),
+          embeddingModel: scored.activeModelId,
+          mode: input.aiMode,
+          vectorCheckAvailable: scored.vectorCheckAvailable,
+          borderlineCount: scored.borderlineCandidates.length,
+          scorerVersion: DUPLICATE_SCORER_VERSION,
+        });
+
+      return { ok: true, data: response };
+    },
     async submitReport(input) {
       const {
         reporterUserId,
         reporterDisplayName,
         reporterRole,
+        queryEmbedding: inputQueryEmbedding,
+        documentEmbedding: inputDocumentEmbedding,
+        aiMode: inputAiMode,
+        now: inputNow,
         ...payload
       } = input;
 
@@ -597,7 +845,8 @@ export function createLocalReportRepository(): ReportRepository {
 
       const data = parsed.data;
       const store = getLocalStore();
-      const nowIso = new Date().toISOString();
+      const now = inputNow ?? new Date();
+      const nowIso = now.toISOString();
 
       let profile = store.userProfiles.find(
         (row) => row.cognitoSub === reporterUserId || row.id === reporterUserId,
@@ -623,97 +872,51 @@ export function createLocalReportRepository(): ReportRepository {
         store.userProfiles.push(profile);
       }
 
+      const docEmbedding =
+        inputDocumentEmbedding &&
+        isValidEmbeddingVector(inputDocumentEmbedding.vector)
+          ? inputDocumentEmbedding
+          : {
+              vector: createSemanticEmbedding(
+                formatEmbeddingInputText(
+                  data.normalizedTitleEn,
+                  data.normalizedSummaryEn,
+                ),
+                data.category,
+              ),
+              modelId: SEED_EMBEDDING_MODEL,
+            };
+
+      const queryEmbedding =
+        inputQueryEmbedding !== undefined ? inputQueryEmbedding : docEmbedding;
+      const effectiveAiMode: 'live_aws' | 'demo_fallback' =
+        inputAiMode ?? data.provenance?.mode ?? 'demo_fallback';
+
+      const duplicateDecision = data.duplicateDecision ?? 'auto_check';
+      const hasAiMetadata = Boolean(data.provenance || data.extraction);
       const location = inferWardAndJurisdiction(
         data.lat,
         data.lng,
         data.suggestedAgency,
       );
-      const canonicalIssueId = crypto.randomUUID();
-      const reportId = crypto.randomUUID();
-      const evidenceItemId = crypto.randomUUID();
-      const aiInferenceId = crypto.randomUUID();
-      const canonicalPublicKey = `usr-rpt-${reportId.slice(0, 8)}`;
-
-      store.canonicalIssues.push({
-        id: canonicalIssueId,
-        publicKey: canonicalPublicKey,
-        title: data.normalizedTitleEn,
-        summaryEn: data.normalizedSummaryEn,
-        language: data.originalLanguage,
-        category: data.category,
-        open311Status: 'open',
-        workflowStatus: 'reported',
-        severity: data.severity,
-        wardZone: location.wardZone,
-        areaLabel: location.areaLabel,
-        jurisdiction: location.jurisdiction,
-        lat: data.lat,
-        lng: data.lng,
-        embedding: [],
-        embeddingModel: 'pending-phase-7',
-        evidenceCount: 1,
-        confirmCount: 0,
-        uniqueReporters: 1,
-        corroborationScore: 1,
-        priorityIndex: data.severity * 20,
-        isCanonicalHighlight: false,
-        mergedIntoIssueId: null,
-        resolutionNote: null,
-        version: 1,
-        createdAtIso: nowIso,
-        updatedAtIso: nowIso,
-      });
-
       const rawText =
         data.originalText || data.editedTranscript || data.normalizedSummaryEn;
-      store.reports.push({
-        id: reportId,
-        reporterId: profile.id,
-        canonicalIssueId,
-        rawText,
-        normalizedTitleEn: data.normalizedTitleEn,
-        normalizedSummaryEn: data.normalizedSummaryEn,
-        language: data.originalLanguage,
-        category: data.category,
-        severity: data.severity,
-        lat: data.lat,
-        lng: data.lng,
-        hideNamePublicly: data.hideNamePublicly,
-        status: 'reported',
-        internalNote: null,
-        createdAtIso: nowIso,
-      });
-
       const mediaType = data.photoKey
         ? 'photo'
         : data.audioKey
           ? 'audio'
           : 'text';
-      store.evidenceItems.push({
-        id: evidenceItemId,
-        publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
-        reportId,
-        canonicalIssueId,
-        reporterId: profile.id,
-        mediaType,
-        language: data.originalLanguage,
-        originalText:
-          data.originalText || data.editedTranscript || data.normalizedTitleEn,
-        normalizedTextEn: data.normalizedSummaryEn,
-        s3Key: data.photoKey ?? data.audioKey ?? null,
-        publicAssetPath: null,
-        transcriptText: data.editedTranscript ?? null,
-        embedding: [],
-        embeddingModel: 'pending-phase-7',
-        hideNamePublicly: data.hideNamePublicly,
-        isOriginalEvidence: true,
-        createdAtIso: nowIso,
-      });
 
-      const hasAiMetadata = Boolean(data.provenance || data.extraction);
-      if (hasAiMetadata) {
+      const persistIntakeInference = (
+        reportId: string,
+        canonicalIssueId: string,
+      ): string | null => {
+        if (!hasAiMetadata) {
+          return null;
+        }
+        const inferenceId = crypto.randomUUID();
         store.aiInferences.push({
-          id: aiInferenceId,
+          id: inferenceId,
           reportId,
           canonicalIssueId,
           taskType: 'report_intake_extract',
@@ -738,6 +941,649 @@ export function createLocalReportRepository(): ReportRepository {
           overrideNote: null,
           createdAtIso: nowIso,
         });
+        return inferenceId;
+      };
+
+      // Score candidates when needed (auto_check / separate_new / attach_existing telemetry)
+      const scored = scoreLocalCandidates(store, {
+        normalizedTitleEn: data.normalizedTitleEn,
+        normalizedSummaryEn: data.normalizedSummaryEn,
+        category: data.category,
+        lat: data.lat,
+        lng: data.lng,
+        queryEmbedding,
+        now,
+      });
+
+      // Branch A: Explicit resident confirm & attach to existing canonical issue
+      if (duplicateDecision === 'attach_existing') {
+        const targetId = data.targetCanonicalIssueId;
+        if (!targetId) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message:
+                'targetCanonicalIssueId is required when duplicateDecision is attach_existing.',
+            },
+          };
+        }
+
+        const target = store.canonicalIssues.find((i) => i.id === targetId);
+        if (!target) {
+          return {
+            ok: false,
+            error: {
+              code: 'NOT_FOUND',
+              message: 'Target canonical issue not found.',
+            },
+          };
+        }
+        if (
+          target.workflowStatus === 'merged' ||
+          target.workflowStatus === 'rejected'
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: 'CONFLICT',
+              message:
+                'Cannot attach evidence to a merged or rejected canonical issue.',
+            },
+          };
+        }
+
+        const reportId = crypto.randomUUID();
+        const evidenceItemId = crypto.randomUUID();
+        const duplicateCandidateId = crypto.randomUUID();
+
+        store.reports.push({
+          id: reportId,
+          reporterId: profile.id,
+          canonicalIssueId: target.id,
+          rawText,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          category: data.category,
+          severity: data.severity,
+          lat: data.lat,
+          lng: data.lng,
+          hideNamePublicly: data.hideNamePublicly,
+          status: 'reported',
+          internalNote: null,
+          createdAtIso: nowIso,
+        });
+
+        store.evidenceItems.push({
+          id: evidenceItemId,
+          publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+          reportId,
+          canonicalIssueId: target.id,
+          reporterId: profile.id,
+          mediaType,
+          language: data.originalLanguage,
+          originalText:
+            data.originalText || data.editedTranscript || data.normalizedTitleEn,
+          normalizedTextEn: data.normalizedSummaryEn,
+          s3Key: data.photoKey ?? data.audioKey ?? null,
+          publicAssetPath: null,
+          transcriptText: data.editedTranscript ?? null,
+          embedding: docEmbedding.vector,
+          embeddingModel: docEmbedding.modelId,
+          hideNamePublicly: data.hideNamePublicly,
+          isOriginalEvidence: false,
+          createdAtIso: nowIso,
+        });
+
+        const alreadyConfirmed = store.issueConfirmations.some(
+          (c) => c.userId === profile!.id && c.canonicalIssueId === target.id,
+        );
+        const didAddConfirmation = !alreadyConfirmed;
+        if (didAddConfirmation) {
+          store.issueConfirmations.push({
+            id: crypto.randomUUID(),
+            userId: profile.id,
+            canonicalIssueId: target.id,
+            createdAtIso: nowIso,
+          });
+        }
+
+        const targetEvidenceRows = store.evidenceItems.filter(
+          (e) => e.canonicalIssueId === target.id,
+        );
+        const metrics = recomputeMetricsFromRows({
+          severity: target.severity,
+          evidenceRows: targetEvidenceRows,
+          confirmCount: target.confirmCount + (didAddConfirmation ? 1 : 0),
+        });
+        target.evidenceCount = metrics.evidenceCount;
+        target.confirmCount = metrics.confirmCount;
+        target.uniqueReporters = metrics.uniqueReporters;
+        target.corroborationScore = metrics.corroborationScore;
+        target.priorityIndex = metrics.priorityIndex;
+        target.version += 1;
+        target.updatedAtIso = nowIso;
+
+        const matchedPreview = scored.allScored.find(
+          (s) => s.issue.id === target.id,
+        )?.preview;
+        const fallbackDistance = haversineDistanceMeters(
+          data.lat,
+          data.lng,
+          target.lat,
+          target.lng,
+        );
+        const fallbackVectorMatches = Boolean(
+          queryEmbedding &&
+            isValidEmbeddingVector(queryEmbedding.vector) &&
+            isValidEmbeddingVector(target.embedding) &&
+            target.embeddingModel === queryEmbedding.modelId,
+        );
+        const fallbackScore =
+          matchedPreview ??
+          (() => {
+            const rawVectorSim = fallbackVectorMatches
+              ? cosineSimilarity(queryEmbedding!.vector, target.embedding)
+              : null;
+            const computed = computeHybridDuplicateScore({
+              queryCategory: data.category,
+              candidateCategory: target.category,
+              geoDistanceMeters: fallbackDistance,
+              vectorSimilarity: rawVectorSim,
+              vectorMatchesModel: fallbackVectorMatches,
+              updatedAtIso: target.updatedAtIso,
+              now,
+            });
+            return {
+              geoDistanceMeters: Number(fallbackDistance.toFixed(1)),
+              vectorSimilarity: computed.vectorScore,
+              categoryMatch: computed.categoryMatch,
+              combinedScore: computed.combinedScore,
+              confidenceTier: 'confirm_prompt' as const,
+              vectorExcluded: computed.vectorExcluded,
+              factors: buildDuplicateFactorChips({
+                categoryMatch: computed.categoryMatch,
+                geoDistanceMeters: fallbackDistance,
+                vectorSimilarity: computed.vectorScore,
+                vectorExcluded: computed.vectorExcluded,
+                workflowStatus: target.workflowStatus,
+              }),
+            };
+          })();
+
+        store.duplicateCandidates.push({
+          id: duplicateCandidateId,
+          sourceReportId: reportId,
+          sourceIssueId: null,
+          candidateIssueId: target.id,
+          geoDistanceMeters: fallbackScore.geoDistanceMeters,
+          vectorSimilarity: fallbackScore.vectorSimilarity ?? 0,
+          categoryMatch: fallbackScore.categoryMatch,
+          combinedScore: fallbackScore.combinedScore,
+          confidenceTier: fallbackScore.confidenceTier,
+          embeddingModel: scored.activeModelId,
+          residentDecision: 'confirmed_attached',
+          moderatorDecision: 'pending',
+          rationaleJson: {
+            didAddConfirmation,
+            vectorExcluded: fallbackScore.vectorExcluded,
+            factors: fallbackScore.factors,
+            scorerVersion: DUPLICATE_SCORER_VERSION,
+          },
+          createdAtIso: nowIso,
+          resolvedAtIso: nowIso,
+        });
+
+        const intakeInferenceId = persistIntakeInference(reportId, target.id);
+
+        store.issueTimelineEvents.push({
+          id: crypto.randomUUID(),
+          canonicalIssueId: target.id,
+          eventType: 'evidence_added',
+          visibility: 'public',
+          actorUserId: profile.id,
+          actorLabel: profile.displayName,
+          hideActorName: data.hideNamePublicly,
+          summary: didAddConfirmation
+            ? 'Resident confirmed this issue and attached supporting evidence.'
+            : 'Resident attached additional supporting evidence.',
+          originalText: data.originalText || data.editedTranscript || null,
+          normalizedTextEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          payloadJson: {
+            reportId,
+            evidenceItemId,
+            duplicateCandidateId,
+            didAddConfirmation,
+            aiInferenceId: intakeInferenceId,
+            jobId: data.jobId ?? null,
+          },
+          statusFrom: target.workflowStatus,
+          statusTo: target.workflowStatus,
+          statusNotes: null,
+          createdAtIso: nowIso,
+        });
+
+        saveLocalStore(store);
+
+        const result = SubmitReportResultSchema.parse({
+          reportId,
+          canonicalIssueId: target.id,
+          canonicalPublicKey: target.publicKey,
+          evidenceItemId,
+          aiInferenceId: intakeInferenceId,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          category: data.category,
+          severity: data.severity,
+          jurisdiction: target.jurisdiction,
+          wardZone: target.wardZone,
+          lat: data.lat,
+          lng: data.lng,
+          status: 'reported',
+          createdAtIso: nowIso,
+          wasAutoLinked: false,
+          attachedToExisting: true,
+          linkedCanonicalIssueId: target.id,
+          linkedCanonicalPublicKey: target.publicKey,
+          duplicateConfidenceTier: fallbackScore.confidenceTier,
+          duplicateMatchScore: fallbackScore.combinedScore,
+          didAddConfirmation,
+          canonicalVersion: target.version,
+          duplicateCandidateId,
+        });
+
+        return { ok: true, data: result };
+      }
+
+      // Branch B: High-confidence auto_link on auto_check
+      if (
+        duplicateDecision === 'auto_check' &&
+        scored.routingBand === 'auto_link' &&
+        scored.topCandidates.length > 0
+      ) {
+        const top = scored.topCandidates[0];
+        const target = top.issue;
+        const previousVersion = target.version;
+        const reportId = crypto.randomUUID();
+        const evidenceItemId = crypto.randomUUID();
+        const duplicateCandidateId = crypto.randomUUID();
+        const duplicateMatchInferenceId = crypto.randomUUID();
+
+        store.reports.push({
+          id: reportId,
+          reporterId: profile.id,
+          canonicalIssueId: target.id,
+          rawText,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          category: data.category,
+          severity: data.severity,
+          lat: data.lat,
+          lng: data.lng,
+          hideNamePublicly: data.hideNamePublicly,
+          status: 'reported',
+          internalNote: null,
+          createdAtIso: nowIso,
+        });
+
+        store.evidenceItems.push({
+          id: evidenceItemId,
+          publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+          reportId,
+          canonicalIssueId: target.id,
+          reporterId: profile.id,
+          mediaType,
+          language: data.originalLanguage,
+          originalText:
+            data.originalText || data.editedTranscript || data.normalizedTitleEn,
+          normalizedTextEn: data.normalizedSummaryEn,
+          s3Key: data.photoKey ?? data.audioKey ?? null,
+          publicAssetPath: null,
+          transcriptText: data.editedTranscript ?? null,
+          embedding: docEmbedding.vector,
+          embeddingModel: docEmbedding.modelId,
+          hideNamePublicly: data.hideNamePublicly,
+          isOriginalEvidence: false,
+          createdAtIso: nowIso,
+        });
+
+        // D-05: auto-link attaches evidence (+1) without inflating confirmCount.
+        const targetEvidenceRows = store.evidenceItems.filter(
+          (e) => e.canonicalIssueId === target.id,
+        );
+        const metrics = recomputeMetricsFromRows({
+          severity: target.severity,
+          evidenceRows: targetEvidenceRows,
+          confirmCount: target.confirmCount,
+        });
+        target.evidenceCount = metrics.evidenceCount;
+        target.confirmCount = metrics.confirmCount;
+        target.uniqueReporters = metrics.uniqueReporters;
+        target.corroborationScore = metrics.corroborationScore;
+        target.priorityIndex = metrics.priorityIndex;
+        target.version += 1;
+        target.updatedAtIso = nowIso;
+
+        store.duplicateCandidates.push({
+          id: duplicateCandidateId,
+          sourceReportId: reportId,
+          sourceIssueId: null,
+          candidateIssueId: target.id,
+          geoDistanceMeters: top.preview.geoDistanceMeters,
+          vectorSimilarity: top.preview.vectorSimilarity ?? 0,
+          categoryMatch: top.preview.categoryMatch,
+          combinedScore: top.preview.combinedScore,
+          confidenceTier: 'auto_link',
+          embeddingModel: scored.activeModelId,
+          residentDecision: 'auto_linked',
+          moderatorDecision: 'pending',
+          rationaleJson: {
+            factors: top.preview.factors,
+            vectorExcluded: top.preview.vectorExcluded,
+            didAddConfirmation: false,
+            previousVersion,
+            scorerVersion: DUPLICATE_SCORER_VERSION,
+          },
+          createdAtIso: nowIso,
+          resolvedAtIso: null,
+        });
+
+        const intakeInferenceId = persistIntakeInference(reportId, target.id);
+
+        store.aiInferences.push({
+          id: duplicateMatchInferenceId,
+          reportId,
+          canonicalIssueId: target.id,
+          taskType: 'duplicate_match',
+          modelId: scored.activeModelId,
+          promptVersion: DUPLICATE_SCORER_VERSION,
+          mode: effectiveAiMode,
+          confidence: top.preview.combinedScore,
+          factorsJson: {
+            factors: top.preview.factors,
+            geoDistanceMeters: top.preview.geoDistanceMeters,
+            vectorSimilarity: top.preview.vectorSimilarity,
+            vectorExcluded: top.preview.vectorExcluded,
+            categoryMatch: top.preview.categoryMatch,
+            candidatePublicKey: target.publicKey,
+            scorerVersion: DUPLICATE_SCORER_VERSION,
+          },
+          outputJson: {
+            confidenceTier: 'auto_link',
+            combinedScore: top.preview.combinedScore,
+            linkedCanonicalIssueId: target.id,
+            linkedCanonicalPublicKey: target.publicKey,
+          },
+          overrideByUserId: null,
+          overrideNote: null,
+          createdAtIso: nowIso,
+        });
+
+        store.issueTimelineEvents.push({
+          id: crypto.randomUUID(),
+          canonicalIssueId: target.id,
+          eventType: 'ai_auto_linked',
+          visibility: 'public',
+          actorUserId: profile.id,
+          actorLabel: profile.displayName,
+          hideActorName: data.hideNamePublicly,
+          summary: `AI auto-linked supporting evidence (${Math.round(top.preview.combinedScore * 100)}% match, ${Math.round(top.preview.geoDistanceMeters)} m away).`,
+          originalText: null,
+          normalizedTextEn: data.normalizedSummaryEn,
+          language: data.originalLanguage,
+          payloadJson: {
+            reportId,
+            evidenceItemId,
+            duplicateCandidateId,
+            aiInferenceId: duplicateMatchInferenceId,
+            combinedScore: top.preview.combinedScore,
+            geoDistanceMeters: top.preview.geoDistanceMeters,
+            factors: top.preview.factors,
+            scorerVersion: DUPLICATE_SCORER_VERSION,
+          },
+          statusFrom: target.workflowStatus,
+          statusTo: target.workflowStatus,
+          statusNotes: null,
+          createdAtIso: nowIso,
+        });
+
+        saveLocalStore(store);
+
+        const result = SubmitReportResultSchema.parse({
+          reportId,
+          canonicalIssueId: target.id,
+          canonicalPublicKey: target.publicKey,
+          evidenceItemId,
+          aiInferenceId: intakeInferenceId ?? duplicateMatchInferenceId,
+          normalizedTitleEn: data.normalizedTitleEn,
+          normalizedSummaryEn: data.normalizedSummaryEn,
+          category: data.category,
+          severity: data.severity,
+          jurisdiction: target.jurisdiction,
+          wardZone: target.wardZone,
+          lat: data.lat,
+          lng: data.lng,
+          status: 'reported',
+          createdAtIso: nowIso,
+          wasAutoLinked: true,
+          attachedToExisting: false,
+          linkedCanonicalIssueId: target.id,
+          linkedCanonicalPublicKey: target.publicKey,
+          duplicateConfidenceTier: 'auto_link',
+          duplicateMatchScore: top.preview.combinedScore,
+          didAddConfirmation: false,
+          canonicalVersion: target.version,
+          duplicateCandidateId,
+        });
+
+        return { ok: true, data: result };
+      }
+
+      // Branch C: Create a new canonical issue (new_issue, separate_new, or confirm_prompt without explicit attach)
+      const canonicalIssueId = crypto.randomUUID();
+      const reportId = crypto.randomUUID();
+      const evidenceItemId = crypto.randomUUID();
+      const canonicalPublicKey = `usr-rpt-${reportId.slice(0, 8)}`;
+
+      const initialMetrics = recomputeCanonicalMetrics({
+        severity: data.severity,
+        evidenceCount: 1,
+        uniqueReporters: 1,
+        confirmCount: 0,
+      });
+
+      store.canonicalIssues.push({
+        id: canonicalIssueId,
+        publicKey: canonicalPublicKey,
+        title: data.normalizedTitleEn,
+        summaryEn: data.normalizedSummaryEn,
+        language: data.originalLanguage,
+        category: data.category,
+        open311Status: 'open',
+        workflowStatus: 'reported',
+        severity: data.severity,
+        wardZone: location.wardZone,
+        areaLabel: location.areaLabel,
+        jurisdiction: location.jurisdiction,
+        lat: data.lat,
+        lng: data.lng,
+        embedding: docEmbedding.vector,
+        embeddingModel: docEmbedding.modelId,
+        evidenceCount: initialMetrics.evidenceCount,
+        confirmCount: initialMetrics.confirmCount,
+        uniqueReporters: initialMetrics.uniqueReporters,
+        corroborationScore: initialMetrics.corroborationScore,
+        priorityIndex: initialMetrics.priorityIndex,
+        isCanonicalHighlight: false,
+        mergedIntoIssueId: null,
+        resolutionNote: null,
+        version: 1,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+      });
+
+      store.reports.push({
+        id: reportId,
+        reporterId: profile.id,
+        canonicalIssueId,
+        rawText,
+        normalizedTitleEn: data.normalizedTitleEn,
+        normalizedSummaryEn: data.normalizedSummaryEn,
+        language: data.originalLanguage,
+        category: data.category,
+        severity: data.severity,
+        lat: data.lat,
+        lng: data.lng,
+        hideNamePublicly: data.hideNamePublicly,
+        status: 'reported',
+        internalNote: null,
+        createdAtIso: nowIso,
+      });
+
+      store.evidenceItems.push({
+        id: evidenceItemId,
+        publicKey: `usr-ev-${evidenceItemId.slice(0, 8)}`,
+        reportId,
+        canonicalIssueId,
+        reporterId: profile.id,
+        mediaType,
+        language: data.originalLanguage,
+        originalText:
+          data.originalText || data.editedTranscript || data.normalizedTitleEn,
+        normalizedTextEn: data.normalizedSummaryEn,
+        s3Key: data.photoKey ?? data.audioKey ?? null,
+        publicAssetPath: null,
+        transcriptText: data.editedTranscript ?? null,
+        embedding: docEmbedding.vector,
+        embeddingModel: docEmbedding.modelId,
+        hideNamePublicly: data.hideNamePublicly,
+        isOriginalEvidence: true,
+        createdAtIso: nowIso,
+      });
+
+      const intakeInferenceId = persistIntakeInference(
+        reportId,
+        canonicalIssueId,
+      );
+
+      // Persist rejected_separate feedback when resident explicitly submits separately (D-08)
+      const recordedCandidateIds = new Set<string>();
+      if (
+        duplicateDecision === 'separate_new' &&
+        data.rejectedCandidateIds &&
+        data.rejectedCandidateIds.length > 0
+      ) {
+        for (const candidateId of data.rejectedCandidateIds.slice(0, 5)) {
+          if (recordedCandidateIds.has(candidateId)) {
+            continue;
+          }
+          const matched = scored.allScored.find(
+            (s) => s.issue.id === candidateId,
+          );
+          const candidateIssue =
+            matched?.issue ??
+            store.canonicalIssues.find((i) => i.id === candidateId);
+          if (!candidateIssue) {
+            continue;
+          }
+          recordedCandidateIds.add(candidateId);
+
+          const dist =
+            matched?.preview.geoDistanceMeters ??
+            Number(
+              haversineDistanceMeters(
+                data.lat,
+                data.lng,
+                candidateIssue.lat,
+                candidateIssue.lng,
+              ).toFixed(1),
+            );
+          const vecMatches = Boolean(
+            queryEmbedding &&
+              isValidEmbeddingVector(queryEmbedding.vector) &&
+              isValidEmbeddingVector(candidateIssue.embedding) &&
+              candidateIssue.embeddingModel === queryEmbedding.modelId,
+          );
+          const computed = matched
+            ? null
+            : computeHybridDuplicateScore({
+                queryCategory: data.category,
+                candidateCategory: candidateIssue.category,
+                geoDistanceMeters: dist,
+                vectorSimilarity: vecMatches
+                  ? cosineSimilarity(
+                      queryEmbedding!.vector,
+                      candidateIssue.embedding,
+                    )
+                  : null,
+                vectorMatchesModel: vecMatches,
+                updatedAtIso: candidateIssue.updatedAtIso,
+                now,
+              });
+
+          store.duplicateCandidates.push({
+            id: crypto.randomUUID(),
+            sourceReportId: reportId,
+            sourceIssueId: canonicalIssueId,
+            candidateIssueId: candidateIssue.id,
+            geoDistanceMeters: dist,
+            vectorSimilarity:
+              matched?.preview.vectorSimilarity ?? computed?.vectorScore ?? 0,
+            categoryMatch:
+              matched?.preview.categoryMatch ??
+              computed?.categoryMatch ??
+              data.category === candidateIssue.category,
+            combinedScore:
+              matched?.preview.combinedScore ?? computed?.combinedScore ?? 0,
+            confidenceTier: matched?.preview.confidenceTier ?? 'confirm_prompt',
+            embeddingModel: scored.activeModelId,
+            residentDecision: 'rejected_separate',
+            moderatorDecision: 'pending',
+            rationaleJson: {
+              vectorExcluded:
+                matched?.preview.vectorExcluded ??
+                computed?.vectorExcluded ??
+                true,
+              factors: matched?.preview.factors ?? [],
+              scorerVersion: DUPLICATE_SCORER_VERSION,
+            },
+            createdAtIso: nowIso,
+            resolvedAtIso: null,
+          });
+        }
+      }
+
+      // Persist borderline pairs (0.45 <= score < 0.60) for Phase 9 Moderator review (D-03)
+      for (const borderline of scored.borderlineCandidates.slice(0, 5)) {
+        if (recordedCandidateIds.has(borderline.issue.id)) {
+          continue;
+        }
+        recordedCandidateIds.add(borderline.issue.id);
+        store.duplicateCandidates.push({
+          id: crypto.randomUUID(),
+          sourceReportId: reportId,
+          sourceIssueId: canonicalIssueId,
+          candidateIssueId: borderline.issue.id,
+          geoDistanceMeters: borderline.preview.geoDistanceMeters,
+          vectorSimilarity: borderline.preview.vectorSimilarity ?? 0,
+          categoryMatch: borderline.preview.categoryMatch,
+          combinedScore: borderline.preview.combinedScore,
+          confidenceTier: 'new_issue',
+          embeddingModel: scored.activeModelId,
+          residentDecision: 'pending',
+          moderatorDecision: 'pending',
+          rationaleJson: {
+            vectorExcluded: borderline.preview.vectorExcluded,
+            factors: borderline.preview.factors,
+            borderlineQueue: true,
+            scorerVersion: DUPLICATE_SCORER_VERSION,
+          },
+          createdAtIso: nowIso,
+          resolvedAtIso: null,
+        });
       }
 
       store.issueTimelineEvents.push({
@@ -755,7 +1601,7 @@ export function createLocalReportRepository(): ReportRepository {
         payloadJson: {
           reportId,
           evidenceItemId,
-          aiInferenceId: hasAiMetadata ? aiInferenceId : null,
+          aiInferenceId: intakeInferenceId,
           jobId: data.jobId ?? null,
         },
         statusFrom: null,
@@ -771,7 +1617,7 @@ export function createLocalReportRepository(): ReportRepository {
         canonicalIssueId,
         canonicalPublicKey,
         evidenceItemId,
-        aiInferenceId,
+        aiInferenceId: intakeInferenceId,
         normalizedTitleEn: data.normalizedTitleEn,
         normalizedSummaryEn: data.normalizedSummaryEn,
         category: data.category,
@@ -781,6 +1627,273 @@ export function createLocalReportRepository(): ReportRepository {
         lat: data.lat,
         lng: data.lng,
         status: 'reported',
+        createdAtIso: nowIso,
+        wasAutoLinked: false,
+        attachedToExisting: false,
+        linkedCanonicalIssueId: null,
+        linkedCanonicalPublicKey: null,
+        duplicateConfidenceTier:
+          duplicateDecision === 'separate_new'
+            ? 'new_issue'
+            : scored.routingBand,
+        duplicateMatchScore:
+          scored.topCandidates[0]?.preview.combinedScore ?? null,
+        didAddConfirmation: false,
+        canonicalVersion: 1,
+        duplicateCandidateId: null,
+      });
+
+      return { ok: true, data: result };
+    },
+    async unlinkAutoLinkedReport(input) {
+      const store = getLocalStore();
+      const nowIso = new Date().toISOString();
+
+      const report = store.reports.find((r) => r.id === input.reportId);
+      if (!report) {
+        return {
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Report not found.',
+          },
+        };
+      }
+
+      const actorProfile = store.userProfiles.find(
+        (u) => u.cognitoSub === input.actorUserId || u.id === input.actorUserId,
+      );
+      if (!actorProfile || report.reporterId !== actorProfile.id) {
+        return {
+          ok: false,
+          error: {
+            code: 'FORBIDDEN',
+            message: 'Only the report author can unlink an auto-linked report.',
+          },
+        };
+      }
+
+      const dupCandidate = store.duplicateCandidates.find(
+        (dc) =>
+          dc.sourceReportId === report.id &&
+          dc.confidenceTier === 'auto_link' &&
+          dc.residentDecision === 'auto_linked',
+      );
+      if (!dupCandidate) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Report is not actively auto-linked or has already been unlinked.',
+          },
+        };
+      }
+
+      const sourceIssue = store.canonicalIssues.find(
+        (i) => i.id === report.canonicalIssueId,
+      );
+      if (!sourceIssue) {
+        return {
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Linked canonical issue not found.',
+          },
+        };
+      }
+
+      if (
+        input.expectedVersion !== undefined &&
+        sourceIssue.version !== input.expectedVersion
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Canonical issue version changed concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const evidenceItem = store.evidenceItems.find(
+        (ev) => ev.reportId === report.id,
+      );
+      if (!evidenceItem) {
+        return {
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Evidence item for this report not found.',
+          },
+        };
+      }
+
+      const newCanonicalIssueId = crypto.randomUUID();
+      const newCanonicalPublicKey = `usr-rpt-${report.id.slice(0, 8)}`;
+      const location = inferWardAndJurisdiction(report.lat, report.lng);
+      const newIssueEmbedding =
+        input.documentEmbedding &&
+        isValidEmbeddingVector(input.documentEmbedding.vector)
+          ? input.documentEmbedding
+          : isValidEmbeddingVector(evidenceItem.embedding)
+            ? {
+                vector: evidenceItem.embedding,
+                modelId: evidenceItem.embeddingModel,
+              }
+            : {
+                vector: createSemanticEmbedding(
+                  formatEmbeddingInputText(
+                    report.normalizedTitleEn,
+                    report.normalizedSummaryEn,
+                  ),
+                  report.category,
+                ),
+                modelId: SEED_EMBEDDING_MODEL,
+              };
+
+      const newIssueMetrics = recomputeCanonicalMetrics({
+        severity: report.severity,
+        evidenceCount: 1,
+        uniqueReporters: 1,
+        confirmCount: 0,
+      });
+
+      store.canonicalIssues.push({
+        id: newCanonicalIssueId,
+        publicKey: newCanonicalPublicKey,
+        title: report.normalizedTitleEn,
+        summaryEn: report.normalizedSummaryEn,
+        language: report.language,
+        category: report.category,
+        open311Status: 'open',
+        workflowStatus: 'reported',
+        severity: report.severity,
+        wardZone: location.wardZone,
+        areaLabel: location.areaLabel,
+        jurisdiction: location.jurisdiction,
+        lat: report.lat,
+        lng: report.lng,
+        embedding: newIssueEmbedding.vector,
+        embeddingModel: newIssueEmbedding.modelId,
+        evidenceCount: newIssueMetrics.evidenceCount,
+        confirmCount: newIssueMetrics.confirmCount,
+        uniqueReporters: newIssueMetrics.uniqueReporters,
+        corroborationScore: newIssueMetrics.corroborationScore,
+        priorityIndex: newIssueMetrics.priorityIndex,
+        isCanonicalHighlight: false,
+        mergedIntoIssueId: null,
+        resolutionNote: null,
+        version: 1,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+      });
+
+      // Move ONLY this report's evidence & report link (non-destructive!)
+      evidenceItem.canonicalIssueId = newCanonicalIssueId;
+      evidenceItem.isOriginalEvidence = true;
+      report.canonicalIssueId = newCanonicalIssueId;
+
+      // Reverse confirmation strictly if this auto-link originally created it
+      let didReverseConfirmation = false;
+      if (dupCandidate.rationaleJson.didAddConfirmation === true) {
+        const confirmIdx = store.issueConfirmations.findIndex(
+          (c) =>
+            c.userId === actorProfile.id &&
+            c.canonicalIssueId === sourceIssue.id,
+        );
+        if (confirmIdx >= 0) {
+          store.issueConfirmations.splice(confirmIdx, 1);
+          sourceIssue.confirmCount = Math.max(0, sourceIssue.confirmCount - 1);
+          didReverseConfirmation = true;
+        }
+      }
+
+      const remainingSourceEvidence = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === sourceIssue.id,
+      );
+      const sourceMetrics = recomputeMetricsFromRows({
+        severity: sourceIssue.severity,
+        evidenceRows: remainingSourceEvidence,
+        confirmCount: sourceIssue.confirmCount,
+      });
+      sourceIssue.evidenceCount = sourceMetrics.evidenceCount;
+      sourceIssue.confirmCount = sourceMetrics.confirmCount;
+      sourceIssue.uniqueReporters = sourceMetrics.uniqueReporters;
+      sourceIssue.corroborationScore = sourceMetrics.corroborationScore;
+      sourceIssue.priorityIndex = sourceMetrics.priorityIndex;
+      sourceIssue.version += 1;
+      sourceIssue.updatedAtIso = nowIso;
+
+      dupCandidate.residentDecision = 'undone_separate';
+      dupCandidate.sourceIssueId = newCanonicalIssueId;
+      dupCandidate.resolvedAtIso = nowIso;
+
+      store.issueTimelineEvents.push({
+        id: crypto.randomUUID(),
+        canonicalIssueId: sourceIssue.id,
+        eventType: 'ai_auto_link_undone',
+        visibility: 'public',
+        actorUserId: actorProfile.id,
+        actorLabel: actorProfile.displayName,
+        hideActorName: report.hideNamePublicly,
+        summary:
+          'Resident split auto-linked evidence into a separate canonical issue.',
+        originalText: null,
+        normalizedTextEn: input.reason ?? null,
+        language: report.language,
+        payloadJson: {
+          reportId: report.id,
+          evidenceItemId: evidenceItem.id,
+          duplicateCandidateId: dupCandidate.id,
+          newCanonicalIssueId,
+          newCanonicalPublicKey,
+          didReverseConfirmation,
+        },
+        statusFrom: sourceIssue.workflowStatus,
+        statusTo: sourceIssue.workflowStatus,
+        statusNotes: null,
+        createdAtIso: nowIso,
+      });
+
+      store.issueTimelineEvents.push({
+        id: crypto.randomUUID(),
+        canonicalIssueId: newCanonicalIssueId,
+        eventType: 'report_split_created',
+        visibility: 'public',
+        actorUserId: actorProfile.id,
+        actorLabel: actorProfile.displayName,
+        hideActorName: report.hideNamePublicly,
+        summary:
+          'Separate canonical issue created after undoing an AI auto-link.',
+        originalText: report.rawText,
+        normalizedTextEn: report.normalizedSummaryEn,
+        language: report.language,
+        payloadJson: {
+          reportId: report.id,
+          evidenceItemId: evidenceItem.id,
+          duplicateCandidateId: dupCandidate.id,
+          previousCanonicalIssueId: sourceIssue.id,
+          previousCanonicalPublicKey: sourceIssue.publicKey,
+        },
+        statusFrom: null,
+        statusTo: 'reported',
+        statusNotes: null,
+        createdAtIso: nowIso,
+      });
+
+      saveLocalStore(store);
+
+      const result = UnlinkReportResultSchema.parse({
+        reportId: report.id,
+        previousCanonicalIssueId: sourceIssue.id,
+        previousCanonicalPublicKey: sourceIssue.publicKey,
+        newCanonicalIssueId,
+        newCanonicalPublicKey,
+        evidenceItemId: evidenceItem.id,
+        didReverseConfirmation,
+        previousCanonicalVersion: sourceIssue.version,
         createdAtIso: nowIso,
       });
 
