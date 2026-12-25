@@ -2,11 +2,27 @@ import { getLocalStore, saveLocalStore } from '@/core/adapters/local/store';
 import { createLocalAiPipelinePort } from '@/core/adapters/local/ai-pipeline';
 import { createLocalStoragePort } from '@/core/adapters/local/upload-store';
 import {
+  extractOwnerFromStorageKey,
   inferWardAndJurisdiction,
   PROMPT_VERSION,
+  sanitizeOwnerEntityId,
   SubmitReportRequestSchema,
   SubmitReportResultSchema,
+  validateScopedStorageKey,
 } from '@/core/domain/report-intake';
+import {
+  compareTimelineEventsChronological,
+  ConfirmIssueResponseSchema,
+  createAnonymousViewerState,
+  REOPEN_NOTE_MAX_LENGTH,
+  REOPEN_NOTE_MIN_LENGTH,
+  ReopenIssueResponseSchema,
+  toPublicAiProvenance,
+  type ConfirmIssueResponse,
+  type IssueViewerState,
+  type PublicAiProvenance,
+  type ReopenIssueResponse,
+} from '@/core/domain/issue-timeline';
 
 export { createLocalAiPipelinePort, createLocalStoragePort };
 import {
@@ -372,39 +388,98 @@ function buildPublicIssueFromSeed(
     store.canonicalIssues.map((row) => [row.id, row.publicKey]),
   );
 
-  const evidenceItems = store.evidenceItems
+  const sortedEvidenceRows = store.evidenceItems
     .filter((ev) => ev.canonicalIssueId === issue.id)
-    .sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso))
-    .map((ev) => {
-      const author = userById.get(ev.reporterId);
-      return {
-        publicKey: ev.publicKey,
-        mediaType: ev.mediaType,
-        language: ev.language,
-        originalText: ev.originalText,
-        normalizedTextEn: ev.normalizedTextEn,
-        publicAssetPath: ev.publicAssetPath,
-        transcriptText: ev.transcriptText,
-        authorLabel: maskAuthorName({
-          displayName: author?.displayName ?? 'Verified Resident',
-          profileHideNamePublicly: author?.hideNamePublicly ?? false,
-          reportHideNamePublicly: ev.hideNamePublicly,
-          locale,
-        }),
-        createdAtIso: ev.createdAtIso,
-      };
-    });
+    .sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso));
 
-  const timelineEvents = store.issueTimelineEvents
+  const evidenceRowById = new Map(sortedEvidenceRows.map((ev) => [ev.id, ev]));
+
+  const evidenceItems = sortedEvidenceRows.map((ev) => {
+    const author = userById.get(ev.reporterId);
+    return {
+      publicKey: ev.publicKey,
+      mediaType: ev.mediaType,
+      language: ev.language,
+      originalText: ev.originalText,
+      normalizedTextEn: ev.normalizedTextEn,
+      publicAssetPath: ev.publicAssetPath,
+      transcriptText: ev.transcriptText,
+      authorLabel: maskAuthorName({
+        displayName: author?.displayName ?? 'Verified Resident',
+        profileHideNamePublicly: author?.hideNamePublicly ?? false,
+        reportHideNamePublicly: ev.hideNamePublicly,
+        locale,
+      }),
+      createdAtIso: ev.createdAtIso,
+    };
+  });
+
+  const issueInferences = store.aiInferences.filter(
+    (inf) => inf.canonicalIssueId === issue.id,
+  );
+  const inferenceById = new Map(issueInferences.map((inf) => [inf.id, inf]));
+  const linkedInferenceIds = new Set<string>();
+
+  type TimelineDraft = {
+    id: string;
+    eventType: string;
+    visibility: 'public' | 'internal';
+    actorLabel: string;
+    summary: string;
+    originalText: string | null;
+    normalizedTextEn: string | null;
+    language: 'en' | 'hi' | 'hinglish' | null;
+    statusFrom: string | null;
+    statusTo: string | null;
+    statusNotes: string | null;
+    createdAtIso: string;
+    aiProvenance?: PublicAiProvenance | null;
+    mediaType?: 'photo' | 'audio' | 'text' | null;
+    publicAssetPath?: string | null;
+    evidenceKey?: string | null;
+  };
+
+  const timelineEvents: TimelineDraft[] = store.issueTimelineEvents
     .filter(
       (event) =>
         event.canonicalIssueId === issue.id && event.visibility === 'public',
     )
-    .sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso))
     .map((event) => {
       const actor = event.actorUserId
         ? userById.get(event.actorUserId)
         : undefined;
+      const payload = event.payloadJson;
+
+      let aiProvenance: PublicAiProvenance | undefined;
+      const rawInferenceId =
+        payload && typeof payload.aiInferenceId === 'string'
+          ? payload.aiInferenceId
+          : null;
+      if (rawInferenceId) {
+        const matchedInference = inferenceById.get(rawInferenceId);
+        if (matchedInference) {
+          linkedInferenceIds.add(matchedInference.id);
+          aiProvenance = toPublicAiProvenance({
+            taskType: matchedInference.taskType,
+            modelId: matchedInference.modelId,
+            promptVersion: matchedInference.promptVersion,
+            mode: matchedInference.mode,
+            confidence: matchedInference.confidence,
+            factorsJson: matchedInference.factorsJson,
+            overrideByUserId: matchedInference.overrideByUserId,
+            overrideNote: matchedInference.overrideNote,
+          });
+        }
+      }
+
+      const rawEvidenceId =
+        payload && typeof payload.evidenceItemId === 'string'
+          ? payload.evidenceItemId
+          : null;
+      const matchedEvidence = rawEvidenceId
+        ? evidenceRowById.get(rawEvidenceId)
+        : undefined;
+
       return {
         id: event.id,
         eventType: event.eventType,
@@ -423,8 +498,51 @@ function buildPublicIssueFromSeed(
         statusTo: event.statusTo,
         statusNotes: event.statusNotes,
         createdAtIso: event.createdAtIso,
+        ...(aiProvenance ? { aiProvenance } : {}),
+        ...(matchedEvidence
+          ? {
+              mediaType: matchedEvidence.mediaType,
+              publicAssetPath: matchedEvidence.publicAssetPath,
+              evidenceKey: matchedEvidence.publicKey,
+            }
+          : {}),
       };
     });
+
+  for (const inf of issueInferences) {
+    if (linkedInferenceIds.has(inf.id)) {
+      continue;
+    }
+    const isDuplicateMatch = inf.taskType === 'duplicate_match';
+    timelineEvents.push({
+      id: `ai-inf-${inf.id}`,
+      eventType: isDuplicateMatch ? 'ai_auto_linked' : 'ai_classified',
+      visibility: 'public',
+      actorLabel: 'CivicLens AI',
+      summary: isDuplicateMatch
+        ? 'AI analyzed duplicate similarity.'
+        : 'AI classified category, severity, and routing hint.',
+      originalText: null,
+      normalizedTextEn: null,
+      language: null,
+      statusFrom: null,
+      statusTo: null,
+      statusNotes: null,
+      createdAtIso: inf.createdAtIso,
+      aiProvenance: toPublicAiProvenance({
+        taskType: inf.taskType,
+        modelId: inf.modelId,
+        promptVersion: inf.promptVersion,
+        mode: inf.mode,
+        confidence: inf.confidence,
+        factorsJson: inf.factorsJson,
+        overrideByUserId: inf.overrideByUserId,
+        overrideNote: inf.overrideNote,
+      }),
+    });
+  }
+
+  timelineEvents.sort(compareTimelineEventsChronological);
 
   return toPublicIssueDTO({
     issue,
@@ -746,6 +864,460 @@ export function createLocalIssueRepository(): IssueRepository {
         recentActivity,
         generatedAtIso: new Date().toISOString(),
       });
+    },
+
+    async getIssueViewerState(id, viewer): Promise<IssueViewerState> {
+      const parsedId = SafeIdSchema.safeParse(id);
+      if (!parsedId.success) {
+        return createAnonymousViewerState();
+      }
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, parsedId.data);
+      if (!issue) {
+        return createAnonymousViewerState();
+      }
+      const profile = store.userProfiles.find(
+        (row) => row.cognitoSub === viewer.userId || row.id === viewer.userId,
+      );
+      const isConfirmed = profile
+        ? store.issueConfirmations.some(
+            (row) =>
+              row.userId === profile.id && row.canonicalIssueId === issue.id,
+          )
+        : false;
+      const hasAuthoredReport = profile
+        ? store.reports.some(
+            (row) =>
+              row.reporterId === profile.id &&
+              row.canonicalIssueId === issue.id,
+          )
+        : false;
+      const isModerator = viewer.groups.includes('moderators');
+
+      return {
+        isAuthenticated: true,
+        isConfirmed,
+        hasAuthoredReport,
+        canReopen: isModerator || hasAuthoredReport || isConfirmed,
+      };
+    },
+
+    async toggleIssueConfirmation(input) {
+      const parsedId = SafeIdSchema.safeParse(input.id);
+      if (!parsedId.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid issue identifier.',
+          },
+        };
+      }
+
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, parsedId.data);
+      if (!issue) {
+        return {
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Canonical issue not found.',
+          },
+        };
+      }
+      if (
+        issue.workflowStatus === 'merged' ||
+        issue.workflowStatus === 'rejected'
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Cannot confirm or follow a merged or rejected canonical issue.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      let profile = store.userProfiles.find(
+        (row) => row.cognitoSub === input.userId || row.id === input.userId,
+      );
+      if (!profile) {
+        const newProfileId = UUID_RE.test(input.userId)
+          ? input.userId
+          : crypto.randomUUID();
+        const cognitoSub = UUID_RE.test(input.userId)
+          ? `local:${input.userId}`
+          : input.userId;
+        profile = {
+          id: newProfileId,
+          cognitoSub,
+          displayName: input.displayName.trim() || 'Resident',
+          email: `${newProfileId}@local.civiclens.invalid`,
+          role: input.role,
+          hideNamePublicly: false,
+          isSeedPersona: false,
+          createdAtIso: nowIso,
+          updatedAtIso: nowIso,
+        };
+        store.userProfiles.push(profile);
+      }
+
+      const existingIdx = store.issueConfirmations.findIndex(
+        (row) =>
+          row.userId === profile.id && row.canonicalIssueId === issue.id,
+      );
+
+      let didChange = false;
+      let isConfirmed = existingIdx >= 0;
+
+      if (input.action === 'confirm') {
+        if (existingIdx < 0) {
+          store.issueConfirmations.push({
+            id: crypto.randomUUID(),
+            userId: profile.id,
+            canonicalIssueId: issue.id,
+            createdAtIso: nowIso,
+          });
+          issue.confirmCount += 1;
+          didChange = true;
+          isConfirmed = true;
+        }
+      } else if (existingIdx >= 0) {
+        store.issueConfirmations.splice(existingIdx, 1);
+        issue.confirmCount = Math.max(0, issue.confirmCount - 1);
+        didChange = true;
+        isConfirmed = false;
+      }
+
+      const evidenceRows = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === issue.id,
+      );
+      const metrics = recomputeMetricsFromRows({
+        severity: issue.severity,
+        evidenceRows,
+        confirmCount: issue.confirmCount,
+      });
+
+      if (didChange) {
+        issue.confirmCount = metrics.confirmCount;
+        issue.uniqueReporters = metrics.uniqueReporters;
+        issue.corroborationScore = metrics.corroborationScore;
+        issue.priorityIndex = metrics.priorityIndex;
+        issue.version += 1;
+        issue.updatedAtIso = nowIso;
+        saveLocalStore(store);
+      }
+
+      const data: ConfirmIssueResponse = ConfirmIssueResponseSchema.parse({
+        issueId: issue.publicKey,
+        isConfirmed,
+        confirmCount: issue.confirmCount,
+        evidenceCount: issue.evidenceCount,
+        uniqueReporters: issue.uniqueReporters,
+        corroborationScore: issue.corroborationScore,
+        priorityIndex: issue.priorityIndex,
+        version: issue.version,
+        updatedAtIso: issue.updatedAtIso,
+      });
+
+      return { ok: true, data };
+    },
+
+    async reopenResolvedIssue(input) {
+      const parsedId = SafeIdSchema.safeParse(input.id);
+      if (!parsedId.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid issue identifier.',
+          },
+        };
+      }
+
+      const trimmedNote = input.note.trim();
+      if (
+        trimmedNote.length < REOPEN_NOTE_MIN_LENGTH ||
+        trimmedNote.length > REOPEN_NOTE_MAX_LENGTH
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Reopen note must be between ${REOPEN_NOTE_MIN_LENGTH} and ${REOPEN_NOTE_MAX_LENGTH} characters.`,
+          },
+        };
+      }
+
+      const photoKey =
+        typeof input.photoKey === 'string' && input.photoKey.length > 0
+          ? input.photoKey
+          : null;
+      if (photoKey) {
+        if (!validateScopedStorageKey(photoKey, 'photo')) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid scoped photo storage key.',
+            },
+          };
+        }
+        let expectedOwner: string;
+        try {
+          expectedOwner = sanitizeOwnerEntityId(input.userId);
+        } catch {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid actor identifier for photo upload.',
+            },
+          };
+        }
+        const actualOwner = extractOwnerFromStorageKey(photoKey);
+        if (!actualOwner || actualOwner !== expectedOwner) {
+          return {
+            ok: false,
+            error: {
+              code: 'FORBIDDEN',
+              message: 'Cannot attach a photo uploaded by another user.',
+            },
+          };
+        }
+      }
+
+      const store = getLocalStore();
+      const issue = findSeedIssue(store, parsedId.data);
+      if (!issue) {
+        return {
+          ok: false,
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Canonical issue not found.',
+          },
+        };
+      }
+
+      let profile = store.userProfiles.find(
+        (row) => row.cognitoSub === input.userId || row.id === input.userId,
+      );
+
+      const isModerator = input.groups.includes('moderators');
+      const isAuthor = profile
+        ? store.reports.some(
+            (row) =>
+              row.reporterId === profile!.id &&
+              row.canonicalIssueId === issue.id,
+          )
+        : false;
+      const isConfirmer = profile
+        ? store.issueConfirmations.some(
+            (row) =>
+              row.userId === profile!.id && row.canonicalIssueId === issue.id,
+          )
+        : false;
+
+      if (!isModerator && !isAuthor && !isConfirmer) {
+        return {
+          ok: false,
+          error: {
+            code: 'FORBIDDEN',
+            message:
+              'Only report authors, confirmers, or moderators can reopen a resolved issue.',
+          },
+        };
+      }
+
+      if (issue.workflowStatus !== 'resolved') {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message: 'Only resolved issues can be reopened.',
+          },
+        };
+      }
+
+      if (issue.version !== input.expectedVersion) {
+        return {
+          ok: false,
+          error: {
+            code: 'CONFLICT',
+            message:
+              'Issue version changed concurrently. Refresh and try again.',
+          },
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      if (!profile) {
+        const newProfileId = UUID_RE.test(input.userId)
+          ? input.userId
+          : crypto.randomUUID();
+        const cognitoSub = UUID_RE.test(input.userId)
+          ? `local:${input.userId}`
+          : input.userId;
+        profile = {
+          id: newProfileId,
+          cognitoSub,
+          displayName: input.displayName.trim() || 'Resident',
+          email: `${newProfileId}@local.civiclens.invalid`,
+          role: input.role,
+          hideNamePublicly: false,
+          isSeedPersona: false,
+          createdAtIso: nowIso,
+          updatedAtIso: nowIso,
+        };
+        store.userProfiles.push(profile);
+      }
+
+      let attachedEvidenceId: string | null = null;
+      if (photoKey) {
+        const evUuid = crypto.randomUUID();
+        const evPublicKey = `ev-reopen-${evUuid.slice(0, 8)}`;
+        store.evidenceItems.push({
+          id: evUuid,
+          publicKey: evPublicKey,
+          reportId: `reopen-${evUuid.slice(0, 8)}`,
+          canonicalIssueId: issue.id,
+          reporterId: profile.id,
+          mediaType: 'photo',
+          language: 'en',
+          originalText: trimmedNote,
+          normalizedTextEn: trimmedNote,
+          s3Key: photoKey,
+          publicAssetPath: null,
+          transcriptText: null,
+          embedding: [],
+          embeddingModel: 'embedding-unavailable',
+          hideNamePublicly: profile.hideNamePublicly,
+          isOriginalEvidence: false,
+          createdAtIso: nowIso,
+        });
+        attachedEvidenceId = evPublicKey;
+        const rawEvidenceUuid = evUuid;
+
+        const evidenceRows = store.evidenceItems.filter(
+          (ev) => ev.canonicalIssueId === issue.id,
+        );
+        const metrics = recomputeMetricsFromRows({
+          severity: issue.severity,
+          evidenceRows,
+          confirmCount: issue.confirmCount,
+        });
+
+        issue.workflowStatus = 'reopened';
+        issue.open311Status = 'open';
+        issue.resolutionNote = null;
+        issue.evidenceCount = metrics.evidenceCount;
+        issue.confirmCount = metrics.confirmCount;
+        issue.uniqueReporters = metrics.uniqueReporters;
+        issue.corroborationScore = metrics.corroborationScore;
+        issue.priorityIndex = metrics.priorityIndex;
+        issue.version += 1;
+        issue.updatedAtIso = nowIso;
+
+        const timelineEventId = crypto.randomUUID();
+        store.issueTimelineEvents.push({
+          id: timelineEventId,
+          canonicalIssueId: issue.id,
+          eventType: 'issue_reopened',
+          visibility: 'public',
+          actorUserId: profile.id,
+          actorLabel: profile.displayName,
+          hideActorName: profile.hideNamePublicly,
+          summary:
+            'Resident reported the issue is not resolved and reopened it for review.',
+          originalText: trimmedNote,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: { evidenceItemId: rawEvidenceUuid },
+          statusFrom: 'resolved',
+          statusTo: 'reopened',
+          statusNotes: trimmedNote,
+          createdAtIso: nowIso,
+        });
+
+        saveLocalStore(store);
+
+        const data: ReopenIssueResponse = ReopenIssueResponseSchema.parse({
+          issueId: issue.publicKey,
+          workflowStatus: 'reopened',
+          open311Status: 'open',
+          version: issue.version,
+          evidenceCount: issue.evidenceCount,
+          confirmCount: issue.confirmCount,
+          uniqueReporters: issue.uniqueReporters,
+          corroborationScore: issue.corroborationScore,
+          priorityIndex: issue.priorityIndex,
+          attachedEvidenceId,
+          timelineEventId,
+          updatedAtIso: issue.updatedAtIso,
+        });
+        return { ok: true, data };
+      }
+
+      const evidenceRows = store.evidenceItems.filter(
+        (ev) => ev.canonicalIssueId === issue.id,
+      );
+      const metrics = recomputeMetricsFromRows({
+        severity: issue.severity,
+        evidenceRows,
+        confirmCount: issue.confirmCount,
+      });
+
+      issue.workflowStatus = 'reopened';
+      issue.open311Status = 'open';
+      issue.resolutionNote = null;
+      issue.evidenceCount = metrics.evidenceCount;
+      issue.confirmCount = metrics.confirmCount;
+      issue.uniqueReporters = metrics.uniqueReporters;
+      issue.corroborationScore = metrics.corroborationScore;
+      issue.priorityIndex = metrics.priorityIndex;
+      issue.version += 1;
+      issue.updatedAtIso = nowIso;
+
+      const timelineEventId = crypto.randomUUID();
+      store.issueTimelineEvents.push({
+        id: timelineEventId,
+        canonicalIssueId: issue.id,
+        eventType: 'issue_reopened',
+        visibility: 'public',
+        actorUserId: profile.id,
+        actorLabel: profile.displayName,
+        hideActorName: profile.hideNamePublicly,
+        summary:
+          'Resident reported the issue is not resolved and reopened it for review.',
+        originalText: trimmedNote,
+        normalizedTextEn: null,
+        language: 'en',
+        payloadJson: {},
+        statusFrom: 'resolved',
+        statusTo: 'reopened',
+        statusNotes: trimmedNote,
+        createdAtIso: nowIso,
+      });
+
+      saveLocalStore(store);
+
+      const data: ReopenIssueResponse = ReopenIssueResponseSchema.parse({
+        issueId: issue.publicKey,
+        workflowStatus: 'reopened',
+        open311Status: 'open',
+        version: issue.version,
+        evidenceCount: issue.evidenceCount,
+        confirmCount: issue.confirmCount,
+        uniqueReporters: issue.uniqueReporters,
+        corroborationScore: issue.corroborationScore,
+        priorityIndex: issue.priorityIndex,
+        attachedEvidenceId: null,
+        timelineEventId,
+        updatedAtIso: issue.updatedAtIso,
+      });
+      return { ok: true, data };
     },
   };
 }

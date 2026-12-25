@@ -56,11 +56,27 @@ import {
   type SampleIssue,
 } from '@/core/domain/types';
 import {
+  extractOwnerFromStorageKey,
   inferWardAndJurisdiction,
   PROMPT_VERSION,
+  sanitizeOwnerEntityId,
   SubmitReportRequestSchema,
   SubmitReportResultSchema,
+  validateScopedStorageKey,
 } from '@/core/domain/report-intake';
+import {
+  compareTimelineEventsChronological,
+  ConfirmIssueResponseSchema,
+  createAnonymousViewerState,
+  REOPEN_NOTE_MAX_LENGTH,
+  REOPEN_NOTE_MIN_LENGTH,
+  ReopenIssueResponseSchema,
+  toPublicAiProvenance,
+  type ConfirmIssueResponse,
+  type IssueViewerState,
+  type PublicAiProvenance,
+  type ReopenIssueResponse,
+} from '@/core/domain/issue-timeline';
 import type { AuthPort, IssueRepository, ReportRepository } from '@/core/ports';
 import { createDb } from '@/db';
 import * as schema from '@/db/schema';
@@ -120,6 +136,7 @@ const publicIssueColumns = {
   isCanonicalHighlight: canonicalIssues.isCanonicalHighlight,
   mergedIntoIssueId: canonicalIssues.mergedIntoIssueId,
   resolutionNote: canonicalIssues.resolutionNote,
+  version: canonicalIssues.version,
   updatedAt: canonicalIssues.updatedAt,
 };
 
@@ -175,6 +192,7 @@ export function createPostgresIssueRepository(): IssueRepository {
       isCanonicalHighlight: boolean;
       mergedIntoIssueId: string | null;
       resolutionNote: string | null;
+      version: number;
       updatedAt: Date;
     }>,
     locale: 'en' | 'hi',
@@ -193,74 +211,96 @@ export function createPostgresIssueRepository(): IssueRepository {
       ),
     );
 
-    const [evRows, timelineRows, mergeTargetRows] = await Promise.all([
-      db
-        .select({
-          publicKey: evidenceItems.publicKey,
-          canonicalIssueId: evidenceItems.canonicalIssueId,
-          mediaType: evidenceItems.mediaType,
-          language: evidenceItems.language,
-          originalText: evidenceItems.originalText,
-          normalizedTextEn: evidenceItems.normalizedTextEn,
-          publicAssetPath: evidenceItems.publicAssetPath,
-          transcriptText: evidenceItems.transcriptText,
-          reportHideName: evidenceItems.hideNamePublicly,
-          createdAt: evidenceItems.createdAt,
-          authorDisplayName: userProfiles.displayName,
-          authorHideName: userProfiles.hideNamePublicly,
-        })
-        .from(evidenceItems)
-        .leftJoin(userProfiles, eq(evidenceItems.reporterId, userProfiles.id))
-        .where(inArray(evidenceItems.canonicalIssueId, issueIds))
-        .orderBy(asc(evidenceItems.createdAt)),
-      db
-        .select({
-          id: issueTimelineEvents.id,
-          canonicalIssueId: issueTimelineEvents.canonicalIssueId,
-          eventType: issueTimelineEvents.eventType,
-          visibility: issueTimelineEvents.visibility,
-          actorLabel: issueTimelineEvents.actorLabel,
-          hideActorName: issueTimelineEvents.hideActorName,
-          summary: issueTimelineEvents.summary,
-          originalText: issueTimelineEvents.originalText,
-          normalizedTextEn: issueTimelineEvents.normalizedTextEn,
-          language: issueTimelineEvents.language,
-          statusFrom: issueTimelineEvents.statusFrom,
-          statusTo: issueTimelineEvents.statusTo,
-          statusNotes: issueTimelineEvents.statusNotes,
-          createdAt: issueTimelineEvents.createdAt,
-          actorDisplayName: userProfiles.displayName,
-          actorHideName: userProfiles.hideNamePublicly,
-        })
-        .from(issueTimelineEvents)
-        .leftJoin(
-          userProfiles,
-          eq(issueTimelineEvents.actorUserId, userProfiles.id),
-        )
-        .where(
-          and(
-            inArray(issueTimelineEvents.canonicalIssueId, issueIds),
-            eq(issueTimelineEvents.visibility, 'public'),
-          ),
-        )
-        .orderBy(asc(issueTimelineEvents.createdAt)),
-      mergeTargetIds.length > 0
-        ? db
-            .select({
-              id: canonicalIssues.id,
-              publicKey: canonicalIssues.publicKey,
-            })
-            .from(canonicalIssues)
-            .where(inArray(canonicalIssues.id, mergeTargetIds))
-        : Promise.resolve([]),
-    ]);
+    const [evRows, timelineRows, inferenceRows, mergeTargetRows] =
+      await Promise.all([
+        db
+          .select({
+            id: evidenceItems.id,
+            publicKey: evidenceItems.publicKey,
+            canonicalIssueId: evidenceItems.canonicalIssueId,
+            mediaType: evidenceItems.mediaType,
+            language: evidenceItems.language,
+            originalText: evidenceItems.originalText,
+            normalizedTextEn: evidenceItems.normalizedTextEn,
+            publicAssetPath: evidenceItems.publicAssetPath,
+            transcriptText: evidenceItems.transcriptText,
+            reportHideName: evidenceItems.hideNamePublicly,
+            createdAt: evidenceItems.createdAt,
+            authorDisplayName: userProfiles.displayName,
+            authorHideName: userProfiles.hideNamePublicly,
+          })
+          .from(evidenceItems)
+          .leftJoin(userProfiles, eq(evidenceItems.reporterId, userProfiles.id))
+          .where(inArray(evidenceItems.canonicalIssueId, issueIds))
+          .orderBy(asc(evidenceItems.createdAt)),
+        db
+          .select({
+            id: issueTimelineEvents.id,
+            canonicalIssueId: issueTimelineEvents.canonicalIssueId,
+            eventType: issueTimelineEvents.eventType,
+            visibility: issueTimelineEvents.visibility,
+            actorLabel: issueTimelineEvents.actorLabel,
+            hideActorName: issueTimelineEvents.hideActorName,
+            summary: issueTimelineEvents.summary,
+            originalText: issueTimelineEvents.originalText,
+            normalizedTextEn: issueTimelineEvents.normalizedTextEn,
+            language: issueTimelineEvents.language,
+            payloadJson: issueTimelineEvents.payloadJson,
+            statusFrom: issueTimelineEvents.statusFrom,
+            statusTo: issueTimelineEvents.statusTo,
+            statusNotes: issueTimelineEvents.statusNotes,
+            createdAt: issueTimelineEvents.createdAt,
+            actorDisplayName: userProfiles.displayName,
+            actorHideName: userProfiles.hideNamePublicly,
+          })
+          .from(issueTimelineEvents)
+          .leftJoin(
+            userProfiles,
+            eq(issueTimelineEvents.actorUserId, userProfiles.id),
+          )
+          .where(
+            and(
+              inArray(issueTimelineEvents.canonicalIssueId, issueIds),
+              eq(issueTimelineEvents.visibility, 'public'),
+            ),
+          )
+          .orderBy(asc(issueTimelineEvents.createdAt)),
+        db
+          .select({
+            id: aiInferences.id,
+            canonicalIssueId: aiInferences.canonicalIssueId,
+            taskType: aiInferences.taskType,
+            modelId: aiInferences.modelId,
+            promptVersion: aiInferences.promptVersion,
+            mode: aiInferences.mode,
+            confidence: aiInferences.confidence,
+            factorsJson: aiInferences.factorsJson,
+            overrideByUserId: aiInferences.overrideByUserId,
+            overrideNote: aiInferences.overrideNote,
+            createdAt: aiInferences.createdAt,
+          })
+          .from(aiInferences)
+          .where(inArray(aiInferences.canonicalIssueId, issueIds))
+          .orderBy(asc(aiInferences.createdAt)),
+        mergeTargetIds.length > 0
+          ? db
+              .select({
+                id: canonicalIssues.id,
+                publicKey: canonicalIssues.publicKey,
+              })
+              .from(canonicalIssues)
+              .where(inArray(canonicalIssues.id, mergeTargetIds))
+          : Promise.resolve([]),
+      ]);
 
     const mergeKeyById = new Map(
       mergeTargetRows.map((row) => [row.id, row.publicKey]),
     );
 
     const evidenceByIssue = new Map<string, typeof evRows>();
+    const evById = new Map<string, (typeof evRows)[number]>();
     for (const ev of evRows) {
+      evById.set(ev.id, ev);
       const bucket = evidenceByIssue.get(ev.canonicalIssueId) ?? [];
       bucket.push(ev);
       evidenceByIssue.set(ev.canonicalIssueId, bucket);
@@ -273,8 +313,137 @@ export function createPostgresIssueRepository(): IssueRepository {
       timelineByIssue.set(event.canonicalIssueId, bucket);
     }
 
-    return rows.map((row) =>
-      toPublicIssueDTO({
+    const inferencesByIssue = new Map<string, typeof inferenceRows>();
+    const inferenceById = new Map<string, (typeof inferenceRows)[number]>();
+    for (const inf of inferenceRows) {
+      if (!inf.canonicalIssueId) continue;
+      inferenceById.set(inf.id, inf);
+      const bucket = inferencesByIssue.get(inf.canonicalIssueId) ?? [];
+      bucket.push(inf);
+      inferencesByIssue.set(inf.canonicalIssueId, bucket);
+    }
+
+    return rows.map((row) => {
+      const issueInferences = inferencesByIssue.get(row.id) ?? [];
+      const linkedInferenceIds = new Set<string>();
+
+      type TimelineDraft = {
+        id: string;
+        eventType: string;
+        visibility: 'public' | 'internal';
+        actorLabel: string;
+        summary: string;
+        originalText: string | null;
+        normalizedTextEn: string | null;
+        language: 'en' | 'hi' | 'hinglish' | null;
+        statusFrom: string | null;
+        statusTo: string | null;
+        statusNotes: string | null;
+        createdAtIso: string;
+        aiProvenance?: PublicAiProvenance | null;
+        mediaType?: 'photo' | 'audio' | 'text' | null;
+        publicAssetPath?: string | null;
+        evidenceKey?: string | null;
+      };
+
+      const mappedEvents: TimelineDraft[] = (
+        timelineByIssue.get(row.id) ?? []
+      ).map((event) => {
+        const payload = event.payloadJson;
+
+        let aiProvenance: PublicAiProvenance | undefined;
+        const rawInferenceId =
+          payload && typeof payload.aiInferenceId === 'string'
+            ? payload.aiInferenceId
+            : null;
+        if (rawInferenceId) {
+          const matchedInf = inferenceById.get(rawInferenceId);
+          if (matchedInf && matchedInf.canonicalIssueId === row.id) {
+            linkedInferenceIds.add(matchedInf.id);
+            aiProvenance = toPublicAiProvenance({
+              taskType: matchedInf.taskType,
+              modelId: matchedInf.modelId,
+              promptVersion: matchedInf.promptVersion,
+              mode: matchedInf.mode,
+              confidence: parseDbNumber(matchedInf.confidence, 0),
+              factorsJson: matchedInf.factorsJson,
+              overrideByUserId: matchedInf.overrideByUserId,
+              overrideNote: matchedInf.overrideNote,
+            });
+          }
+        }
+
+        const rawEvidenceId =
+          payload && typeof payload.evidenceItemId === 'string'
+            ? payload.evidenceItemId
+            : null;
+        const matchedEv = rawEvidenceId ? evById.get(rawEvidenceId) : undefined;
+
+        return {
+          id: event.id,
+          eventType: event.eventType,
+          visibility: event.visibility,
+          actorLabel: maskAuthorName({
+            displayName: event.actorDisplayName ?? event.actorLabel,
+            profileHideNamePublicly: event.actorHideName ?? false,
+            reportHideNamePublicly: event.hideActorName,
+            locale,
+          }),
+          summary: event.summary,
+          originalText: event.originalText,
+          normalizedTextEn: event.normalizedTextEn,
+          language: event.language,
+          statusFrom: event.statusFrom,
+          statusTo: event.statusTo,
+          statusNotes: event.statusNotes,
+          createdAtIso: event.createdAt.toISOString(),
+          ...(aiProvenance ? { aiProvenance } : {}),
+          ...(matchedEv
+            ? {
+                mediaType: matchedEv.mediaType,
+                publicAssetPath: matchedEv.publicAssetPath,
+                evidenceKey: matchedEv.publicKey,
+              }
+            : {}),
+        };
+      });
+
+      for (const inf of issueInferences) {
+        if (linkedInferenceIds.has(inf.id)) {
+          continue;
+        }
+        const isDuplicateMatch = inf.taskType === 'duplicate_match';
+        mappedEvents.push({
+          id: `ai-inf-${inf.id}`,
+          eventType: isDuplicateMatch ? 'ai_auto_linked' : 'ai_classified',
+          visibility: 'public',
+          actorLabel: 'CivicLens AI',
+          summary: isDuplicateMatch
+            ? 'AI analyzed duplicate similarity.'
+            : 'AI classified category, severity, and routing hint.',
+          originalText: null,
+          normalizedTextEn: null,
+          language: null,
+          statusFrom: null,
+          statusTo: null,
+          statusNotes: null,
+          createdAtIso: inf.createdAt.toISOString(),
+          aiProvenance: toPublicAiProvenance({
+            taskType: inf.taskType,
+            modelId: inf.modelId,
+            promptVersion: inf.promptVersion,
+            mode: inf.mode,
+            confidence: parseDbNumber(inf.confidence, 0),
+            factorsJson: inf.factorsJson,
+            overrideByUserId: inf.overrideByUserId,
+            overrideNote: inf.overrideNote,
+          }),
+        });
+      }
+
+      mappedEvents.sort(compareTimelineEventsChronological);
+
+      return toPublicIssueDTO({
         issue: {
           publicKey: row.publicKey,
           title: row.title,
@@ -296,6 +465,7 @@ export function createPostgresIssueRepository(): IssueRepository {
           priorityIndex: row.priorityIndex,
           isCanonicalHighlight: row.isCanonicalHighlight,
           resolutionNote: row.resolutionNote,
+          version: parseDbNumber(row.version, 1),
           updatedAtIso: row.updatedAt.toISOString(),
         },
         mergedIntoPublicKey: row.mergedIntoIssueId
@@ -317,27 +487,9 @@ export function createPostgresIssueRepository(): IssueRepository {
           }),
           createdAtIso: ev.createdAt.toISOString(),
         })),
-        timelineEvents: (timelineByIssue.get(row.id) ?? []).map((event) => ({
-          id: event.id,
-          eventType: event.eventType,
-          visibility: event.visibility,
-          actorLabel: maskAuthorName({
-            displayName: event.actorDisplayName ?? event.actorLabel,
-            profileHideNamePublicly: event.actorHideName ?? false,
-            reportHideNamePublicly: event.hideActorName,
-            locale,
-          }),
-          summary: event.summary,
-          originalText: event.originalText,
-          normalizedTextEn: event.normalizedTextEn,
-          language: event.language,
-          statusFrom: event.statusFrom,
-          statusTo: event.statusTo,
-          statusNotes: event.statusNotes,
-          createdAtIso: event.createdAt.toISOString(),
-        })),
-      }),
-    );
+        timelineEvents: mappedEvents,
+      });
+    });
   }
 
   return {
@@ -906,6 +1058,618 @@ export function createPostgresIssueRepository(): IssueRepository {
         followedIssues,
         recentActivity,
         generatedAtIso: new Date().toISOString(),
+      });
+    },
+
+    async getIssueViewerState(id, viewer): Promise<IssueViewerState> {
+      const parsedId = SafeIdSchema.safeParse(id);
+      if (!parsedId.success) {
+        return createAnonymousViewerState();
+      }
+      const db = createDb();
+      const issueCondition = UUID_RE.test(parsedId.data)
+        ? or(
+            eq(canonicalIssues.id, parsedId.data),
+            eq(canonicalIssues.publicKey, parsedId.data),
+          )
+        : eq(canonicalIssues.publicKey, parsedId.data);
+
+      const [issue] = await db
+        .select({ id: canonicalIssues.id })
+        .from(canonicalIssues)
+        .where(issueCondition)
+        .limit(1);
+
+      if (!issue) {
+        return createAnonymousViewerState();
+      }
+
+      const profileCondition = UUID_RE.test(viewer.userId)
+        ? or(
+            eq(userProfiles.id, viewer.userId),
+            eq(userProfiles.cognitoSub, viewer.userId),
+          )
+        : eq(userProfiles.cognitoSub, viewer.userId);
+
+      const [profile] = await db
+        .select({ id: userProfiles.id })
+        .from(userProfiles)
+        .where(profileCondition)
+        .limit(1);
+
+      const isModerator = viewer.groups.includes('moderators');
+      if (!profile) {
+        return {
+          isAuthenticated: true,
+          isConfirmed: false,
+          hasAuthoredReport: false,
+          canReopen: isModerator,
+        };
+      }
+
+      const [confirmRows, authorRows] = await Promise.all([
+        db
+          .select({ id: issueConfirmations.id })
+          .from(issueConfirmations)
+          .where(
+            and(
+              eq(issueConfirmations.userId, profile.id),
+              eq(issueConfirmations.canonicalIssueId, issue.id),
+            ),
+          )
+          .limit(1),
+        db
+          .select({ id: reports.id })
+          .from(reports)
+          .where(
+            and(
+              eq(reports.reporterId, profile.id),
+              eq(reports.canonicalIssueId, issue.id),
+            ),
+          )
+          .limit(1),
+      ]);
+
+      const isConfirmed = confirmRows.length > 0;
+      const hasAuthoredReport = authorRows.length > 0;
+
+      return {
+        isAuthenticated: true,
+        isConfirmed,
+        hasAuthoredReport,
+        canReopen: isModerator || hasAuthoredReport || isConfirmed,
+      };
+    },
+
+    async toggleIssueConfirmation(input) {
+      const parsedId = SafeIdSchema.safeParse(input.id);
+      if (!parsedId.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid issue identifier.',
+          },
+        };
+      }
+
+      const db = getPgDb();
+      const now = new Date();
+
+      return db.transaction(async (tx) => {
+        const issueCondition = UUID_RE.test(parsedId.data)
+          ? or(
+              eq(canonicalIssues.id, parsedId.data),
+              eq(canonicalIssues.publicKey, parsedId.data),
+            )
+          : eq(canonicalIssues.publicKey, parsedId.data);
+
+        const [issue] = await tx
+          .select({
+            id: canonicalIssues.id,
+            publicKey: canonicalIssues.publicKey,
+            workflowStatus: canonicalIssues.workflowStatus,
+            severity: canonicalIssues.severity,
+            evidenceCount: canonicalIssues.evidenceCount,
+            confirmCount: canonicalIssues.confirmCount,
+            uniqueReporters: canonicalIssues.uniqueReporters,
+            corroborationScore: canonicalIssues.corroborationScore,
+            priorityIndex: canonicalIssues.priorityIndex,
+            version: canonicalIssues.version,
+            updatedAt: canonicalIssues.updatedAt,
+          })
+          .from(canonicalIssues)
+          .where(issueCondition)
+          .limit(1);
+
+        if (!issue) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'NOT_FOUND' as const,
+              message: 'Canonical issue not found.',
+            },
+          };
+        }
+
+        if (
+          issue.workflowStatus === 'merged' ||
+          issue.workflowStatus === 'rejected'
+        ) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message:
+                'Cannot confirm or follow a merged or rejected canonical issue.',
+            },
+          };
+        }
+
+        const profileCondition = UUID_RE.test(input.userId)
+          ? or(
+              eq(userProfiles.id, input.userId),
+              eq(userProfiles.cognitoSub, input.userId),
+            )
+          : eq(userProfiles.cognitoSub, input.userId);
+
+        const [existingProfile] = await tx
+          .select({ id: userProfiles.id })
+          .from(userProfiles)
+          .where(profileCondition)
+          .limit(1);
+
+        let profileId: string;
+        if (existingProfile) {
+          profileId = existingProfile.id;
+        } else {
+          const [upserted] = await tx
+            .insert(userProfiles)
+            .values({
+              cognitoSub: input.userId,
+              displayName: input.displayName.trim() || 'Resident',
+              email: `${input.userId}@cognito.civiclens.invalid`,
+              role: input.role,
+              hideNamePublicly: false,
+              isSeedPersona: false,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userProfiles.cognitoSub,
+              set: { updatedAt: now },
+            })
+            .returning({ id: userProfiles.id });
+          profileId = upserted.id;
+        }
+
+        const currentConfirmCount = parseDbNumber(issue.confirmCount, 0);
+        const currentVersion = parseDbNumber(issue.version, 1);
+        let nextConfirmCount = currentConfirmCount;
+        let didChange = false;
+        let isConfirmed = false;
+
+        if (input.action === 'confirm') {
+          const inserted = await tx
+            .insert(issueConfirmations)
+            .values({
+              userId: profileId,
+              canonicalIssueId: issue.id,
+              createdAt: now,
+            })
+            .onConflictDoNothing({
+              target: [
+                issueConfirmations.userId,
+                issueConfirmations.canonicalIssueId,
+              ],
+            })
+            .returning({ id: issueConfirmations.id });
+          didChange = inserted.length > 0;
+          if (didChange) {
+            nextConfirmCount = currentConfirmCount + 1;
+          }
+          isConfirmed = true;
+        } else {
+          const deleted = await tx
+            .delete(issueConfirmations)
+            .where(
+              and(
+                eq(issueConfirmations.userId, profileId),
+                eq(issueConfirmations.canonicalIssueId, issue.id),
+              ),
+            )
+            .returning({ id: issueConfirmations.id });
+          didChange = deleted.length > 0;
+          if (didChange) {
+            nextConfirmCount = Math.max(0, currentConfirmCount - 1);
+          }
+          isConfirmed = false;
+        }
+
+        if (!didChange) {
+          const data: ConfirmIssueResponse = ConfirmIssueResponseSchema.parse({
+            issueId: issue.publicKey,
+            isConfirmed,
+            confirmCount: currentConfirmCount,
+            evidenceCount: parseDbNumber(issue.evidenceCount, 0),
+            uniqueReporters: parseDbNumber(issue.uniqueReporters, 0),
+            corroborationScore: parseDbNumber(issue.corroborationScore, 0),
+            priorityIndex: parseDbNumber(issue.priorityIndex, 0),
+            version: currentVersion,
+            updatedAtIso: parseDbTimestampIso(issue.updatedAt),
+          });
+          return { ok: true as const, data };
+        }
+
+        const evidenceRows = await tx
+          .select({ reporterId: evidenceItems.reporterId })
+          .from(evidenceItems)
+          .where(eq(evidenceItems.canonicalIssueId, issue.id));
+
+        const metrics = recomputeMetricsFromRows({
+          severity: parseDbNumber(issue.severity, 3),
+          evidenceRows,
+          confirmCount: nextConfirmCount,
+        });
+        const nextVersion = currentVersion + 1;
+
+        await tx
+          .update(canonicalIssues)
+          .set({
+            confirmCount: metrics.confirmCount,
+            uniqueReporters: metrics.uniqueReporters,
+            corroborationScore: metrics.corroborationScore,
+            priorityIndex: metrics.priorityIndex,
+            version: nextVersion,
+            updatedAt: now,
+          })
+          .where(eq(canonicalIssues.id, issue.id));
+
+        const data: ConfirmIssueResponse = ConfirmIssueResponseSchema.parse({
+          issueId: issue.publicKey,
+          isConfirmed,
+          confirmCount: metrics.confirmCount,
+          evidenceCount: metrics.evidenceCount,
+          uniqueReporters: metrics.uniqueReporters,
+          corroborationScore: metrics.corroborationScore,
+          priorityIndex: metrics.priorityIndex,
+          version: nextVersion,
+          updatedAtIso: now.toISOString(),
+        });
+        return { ok: true as const, data };
+      });
+    },
+
+    async reopenResolvedIssue(input) {
+      const parsedId = SafeIdSchema.safeParse(input.id);
+      if (!parsedId.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid issue identifier.',
+          },
+        };
+      }
+
+      const trimmedNote = input.note.trim();
+      if (
+        trimmedNote.length < REOPEN_NOTE_MIN_LENGTH ||
+        trimmedNote.length > REOPEN_NOTE_MAX_LENGTH
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Reopen note must be between ${REOPEN_NOTE_MIN_LENGTH} and ${REOPEN_NOTE_MAX_LENGTH} characters.`,
+          },
+        };
+      }
+
+      const photoKey =
+        typeof input.photoKey === 'string' && input.photoKey.length > 0
+          ? input.photoKey
+          : null;
+      if (photoKey) {
+        if (!validateScopedStorageKey(photoKey, 'photo')) {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid scoped photo storage key.',
+            },
+          };
+        }
+        let expectedOwner: string;
+        try {
+          expectedOwner = sanitizeOwnerEntityId(input.userId);
+        } catch {
+          return {
+            ok: false,
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Invalid actor identifier for photo upload.',
+            },
+          };
+        }
+        const actualOwner = extractOwnerFromStorageKey(photoKey);
+        if (!actualOwner || actualOwner !== expectedOwner) {
+          return {
+            ok: false,
+            error: {
+              code: 'FORBIDDEN',
+              message: 'Cannot attach a photo uploaded by another user.',
+            },
+          };
+        }
+      }
+
+      const db = getPgDb();
+      const now = new Date();
+
+      return db.transaction(async (tx) => {
+        const issueCondition = UUID_RE.test(parsedId.data)
+          ? or(
+              eq(canonicalIssues.id, parsedId.data),
+              eq(canonicalIssues.publicKey, parsedId.data),
+            )
+          : eq(canonicalIssues.publicKey, parsedId.data);
+
+        const [issue] = await tx
+          .select({
+            id: canonicalIssues.id,
+            publicKey: canonicalIssues.publicKey,
+            workflowStatus: canonicalIssues.workflowStatus,
+            severity: canonicalIssues.severity,
+            confirmCount: canonicalIssues.confirmCount,
+            version: canonicalIssues.version,
+          })
+          .from(canonicalIssues)
+          .where(issueCondition)
+          .limit(1);
+
+        if (!issue) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'NOT_FOUND' as const,
+              message: 'Canonical issue not found.',
+            },
+          };
+        }
+
+        const profileCondition = UUID_RE.test(input.userId)
+          ? or(
+              eq(userProfiles.id, input.userId),
+              eq(userProfiles.cognitoSub, input.userId),
+            )
+          : eq(userProfiles.cognitoSub, input.userId);
+
+        const [existingProfile] = await tx
+          .select({
+            id: userProfiles.id,
+            displayName: userProfiles.displayName,
+            hideNamePublicly: userProfiles.hideNamePublicly,
+          })
+          .from(userProfiles)
+          .where(profileCondition)
+          .limit(1);
+
+        const isModerator = input.groups.includes('moderators');
+        let isAuthor = false;
+        let isConfirmer = false;
+
+        if (existingProfile) {
+          const [authorRows, confirmRows] = await Promise.all([
+            tx
+              .select({ id: reports.id })
+              .from(reports)
+              .where(
+                and(
+                  eq(reports.reporterId, existingProfile.id),
+                  eq(reports.canonicalIssueId, issue.id),
+                ),
+              )
+              .limit(1),
+            tx
+              .select({ id: issueConfirmations.id })
+              .from(issueConfirmations)
+              .where(
+                and(
+                  eq(issueConfirmations.userId, existingProfile.id),
+                  eq(issueConfirmations.canonicalIssueId, issue.id),
+                ),
+              )
+              .limit(1),
+          ]);
+          isAuthor = authorRows.length > 0;
+          isConfirmer = confirmRows.length > 0;
+        }
+
+        if (!isModerator && !isAuthor && !isConfirmer) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'FORBIDDEN' as const,
+              message:
+                'Only report authors, confirmers, or moderators can reopen a resolved issue.',
+            },
+          };
+        }
+
+        if (issue.workflowStatus !== 'resolved') {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message: 'Only resolved issues can be reopened.',
+            },
+          };
+        }
+
+        const currentVersion = parseDbNumber(issue.version, 1);
+        if (currentVersion !== input.expectedVersion) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message:
+                'Issue version changed concurrently. Refresh and try again.',
+            },
+          };
+        }
+
+        const nextVersion = currentVersion + 1;
+        const locked = await tx
+          .update(canonicalIssues)
+          .set({
+            workflowStatus: 'reopened',
+            open311Status: 'open',
+            resolutionNote: null,
+            version: nextVersion,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(canonicalIssues.id, issue.id),
+              eq(canonicalIssues.version, input.expectedVersion),
+              eq(canonicalIssues.workflowStatus, 'resolved'),
+            ),
+          )
+          .returning({ id: canonicalIssues.id });
+
+        if (locked.length === 0) {
+          return {
+            ok: false as const,
+            error: {
+              code: 'CONFLICT' as const,
+              message:
+                'Issue was updated concurrently. Refresh and try again.',
+            },
+          };
+        }
+
+        // Ensure user_profiles row exists for a brand-new Cognito moderator (FK safety)
+        let actorProfileId: string;
+        let actorDisplayName: string;
+        let actorHideNamePublicly: boolean;
+
+        if (existingProfile) {
+          actorProfileId = existingProfile.id;
+          actorDisplayName = existingProfile.displayName;
+          actorHideNamePublicly = existingProfile.hideNamePublicly;
+        } else {
+          const [upserted] = await tx
+            .insert(userProfiles)
+            .values({
+              cognitoSub: input.userId,
+              displayName: input.displayName.trim() || 'Resident',
+              email: `${input.userId}@cognito.civiclens.invalid`,
+              role: input.role,
+              hideNamePublicly: false,
+              isSeedPersona: false,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .onConflictDoUpdate({
+              target: userProfiles.cognitoSub,
+              set: { updatedAt: now },
+            })
+            .returning({
+              id: userProfiles.id,
+              displayName: userProfiles.displayName,
+              hideNamePublicly: userProfiles.hideNamePublicly,
+            });
+          actorProfileId = upserted.id;
+          actorDisplayName = upserted.displayName;
+          actorHideNamePublicly = upserted.hideNamePublicly;
+        }
+
+        let attachedEvidenceId: string | null = null;
+        let rawEvidenceUuid: string | null = null;
+        if (photoKey) {
+          rawEvidenceUuid = crypto.randomUUID();
+          attachedEvidenceId = `ev-reopen-${rawEvidenceUuid.slice(0, 8)}`;
+          await tx.insert(evidenceItems).values({
+            id: rawEvidenceUuid,
+            publicKey: attachedEvidenceId,
+            reportId: null,
+            canonicalIssueId: issue.id,
+            reporterId: actorProfileId,
+            mediaType: 'photo',
+            language: 'en',
+            originalText: trimmedNote,
+            normalizedTextEn: trimmedNote,
+            s3Key: photoKey,
+            publicAssetPath: null,
+            transcriptText: null,
+            embedding: null,
+            embeddingModel: 'embedding-unavailable',
+            hideNamePublicly: actorHideNamePublicly,
+            isOriginalEvidence: false,
+            createdAt: now,
+          });
+        }
+
+        const evidenceRows = await tx
+          .select({ reporterId: evidenceItems.reporterId })
+          .from(evidenceItems)
+          .where(eq(evidenceItems.canonicalIssueId, issue.id));
+
+        const metrics = recomputeMetricsFromRows({
+          severity: parseDbNumber(issue.severity, 3),
+          evidenceRows,
+          confirmCount: parseDbNumber(issue.confirmCount, 0),
+        });
+
+        await tx
+          .update(canonicalIssues)
+          .set({
+            evidenceCount: metrics.evidenceCount,
+            confirmCount: metrics.confirmCount,
+            uniqueReporters: metrics.uniqueReporters,
+            corroborationScore: metrics.corroborationScore,
+            priorityIndex: metrics.priorityIndex,
+            updatedAt: now,
+          })
+          .where(eq(canonicalIssues.id, issue.id));
+
+        const timelineEventId = crypto.randomUUID();
+        await tx.insert(issueTimelineEvents).values({
+          id: timelineEventId,
+          canonicalIssueId: issue.id,
+          eventType: 'issue_reopened',
+          visibility: 'public',
+          actorUserId: actorProfileId,
+          actorLabel: actorDisplayName,
+          hideActorName: actorHideNamePublicly,
+          summary:
+            'Resident reported the issue is not resolved and reopened it for review.',
+          originalText: trimmedNote,
+          normalizedTextEn: null,
+          language: 'en',
+          payloadJson: rawEvidenceUuid ? { evidenceItemId: rawEvidenceUuid } : {},
+          statusFrom: 'resolved',
+          statusTo: 'reopened',
+          statusNotes: trimmedNote,
+          createdAt: now,
+        });
+
+        const data: ReopenIssueResponse = ReopenIssueResponseSchema.parse({
+          issueId: issue.publicKey,
+          workflowStatus: 'reopened',
+          open311Status: 'open',
+          version: nextVersion,
+          evidenceCount: metrics.evidenceCount,
+          confirmCount: metrics.confirmCount,
+          uniqueReporters: metrics.uniqueReporters,
+          corroborationScore: metrics.corroborationScore,
+          priorityIndex: metrics.priorityIndex,
+          attachedEvidenceId,
+          timelineEventId,
+          updatedAtIso: now.toISOString(),
+        });
+        return { ok: true as const, data };
       });
     },
   };

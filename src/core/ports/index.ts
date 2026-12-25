@@ -3,6 +3,11 @@ import type {
   CheckDuplicatesResponse,
   UnlinkReportResult,
 } from '@/core/domain/duplicate-detection';
+import type {
+  ConfirmIssueResponse,
+  IssueViewerState,
+  ReopenIssueResponse,
+} from '@/core/domain/issue-timeline';
 import type { PublicMapPayload } from '@/core/domain/map-analytics';
 import type { PublicIssueDTO } from '@/core/domain/public-dto';
 import type {
@@ -40,6 +45,27 @@ export interface IssueRepository {
   ): Promise<PublicIssueDTO | null>;
   listPublicMapIssues(): Promise<PublicMapPayload>;
   getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO>;
+  getIssueViewerState?(
+    id: string,
+    viewer: { userId: string; groups: readonly string[] },
+  ): Promise<IssueViewerState>;
+  toggleIssueConfirmation?(input: {
+    id: string;
+    action: 'confirm' | 'unconfirm';
+    userId: string;
+    displayName: string;
+    role: 'residents' | 'moderators' | 'analysts';
+  }): Promise<PortResult<ConfirmIssueResponse>>;
+  reopenResolvedIssue?(input: {
+    id: string;
+    note: string;
+    expectedVersion: number;
+    photoKey?: string | null;
+    userId: string;
+    displayName: string;
+    role: 'residents' | 'moderators' | 'analysts';
+    groups: readonly string[];
+  }): Promise<PortResult<ReopenIssueResponse>>;
 }
 
 export interface ReportRepository {
