@@ -169,7 +169,7 @@ export function StepAiReview({
       {isMismatch && (
         <div
           role="status"
-          className="flex min-w-0 max-w-full items-start gap-3 rounded-2xl border border-[#FED7AA] bg-[#FFF7ED] p-4 text-[#C2410C]"
+          className="flex min-w-0 max-w-full items-start gap-3 rounded-2xl border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] p-4 text-[var(--civic-orange)]"
         >
           <AlertTriangleIcon
             aria-hidden="true"

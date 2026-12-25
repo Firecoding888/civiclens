@@ -50,6 +50,7 @@ import {
   type IssueStatus,
   type Jurisdiction,
 } from '@/core/domain/types';
+import { ISSUE_STATUS_BADGE_STYLES } from '@/lib/civic-styles';
 import { formatIstDateTime, hasDevanagari } from '@/lib/format-ist';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -61,18 +62,6 @@ export interface ResidentDashboardClientProps {
 }
 
 type DashboardTab = 'my_reports' | 'followed';
-
-const STATUS_BADGE_STYLES: Record<IssueStatus, string> = {
-  resolved: 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]',
-  in_progress:
-    'border-primary/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
-  needs_review:
-    'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
-  reopened:
-    'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]',
-  reported:
-    'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-};
 
 const ALL_CATEGORIES = IssueCategorySchema.options;
 const ALL_STATUSES = IssueStatusSchema.options;
@@ -454,7 +443,7 @@ export function ResidentDashboardClient({
                     <span
                       className={cn(
                         'inline-flex items-center rounded-full border px-2.5 py-1 text-[14px] leading-[1.5] font-semibold',
-                        STATUS_BADGE_STYLES[row.status],
+                        ISSUE_STATUS_BADGE_STYLES[row.status],
                       )}
                     >
                       {t.statuses[row.status]}
@@ -935,7 +924,7 @@ export function ResidentDashboardClient({
                           className={cn(
                             'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold',
                             isIssueStatus(item.statusTo)
-                              ? STATUS_BADGE_STYLES[item.statusTo]
+                              ? ISSUE_STATUS_BADGE_STYLES[item.statusTo]
                               : 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
                           )}
                         >

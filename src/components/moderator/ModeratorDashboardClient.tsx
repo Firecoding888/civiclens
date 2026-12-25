@@ -33,7 +33,6 @@ import {
   type ModeratorIssueItem,
   type ModeratorMergeRecord,
   type ModeratorQueueDTO,
-  type WorkflowStatus,
 } from '@/core/domain/moderation';
 import {
   IssueCategorySchema,
@@ -41,6 +40,7 @@ import {
   type IssueCategory,
   type Jurisdiction,
 } from '@/core/domain/types';
+import { WORKFLOW_STATUS_BADGE_STYLES } from '@/lib/civic-styles';
 import { formatIstDateTime, hasDevanagari } from '@/lib/format-ist';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -64,22 +64,6 @@ type ModeratorTab =
 
 const ALL_CATEGORIES = IssueCategorySchema.options;
 const ALL_JURISDICTIONS = JurisdictionSchema.options;
-
-const STATUS_BADGE_STYLES: Record<WorkflowStatus, string> = {
-  resolved: 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]',
-  in_progress:
-    'border-primary/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
-  needs_review:
-    'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
-  reopened:
-    'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]',
-  reported:
-    'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-  merged:
-    'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-  rejected:
-    'border-destructive/20 bg-[var(--status-error-bg)] text-destructive',
-};
 
 function fillTemplate(
   template: string,
@@ -520,7 +504,7 @@ export function ModeratorDashboardClient({
                   <span
                     className={cn(
                       'inline-flex min-h-6 items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold',
-                      STATUS_BADGE_STYLES[issue.workflowStatus],
+                      WORKFLOW_STATUS_BADGE_STYLES[issue.workflowStatus],
                     )}
                   >
                     {t.moderator.statuses[issue.workflowStatus]}

@@ -5,7 +5,7 @@ export default function IssueDetailLoading() {
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
       <PublicHeader />
-      <main className="w-full flex-1 overflow-x-clip">
+      <main id="main-content" tabIndex={-1} className="w-full flex-1 overflow-x-clip focus:outline-none">
         <div
           role="status"
           aria-busy="true"

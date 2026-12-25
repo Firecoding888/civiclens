@@ -13,7 +13,8 @@ import {
 import Link from 'next/link';
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import type { ImpactStats, IssueStatus, SampleIssue } from '@/core/domain/types';
+import type { ImpactStats, SampleIssue } from '@/core/domain/types';
+import { ISSUE_STATUS_BADGE_STYLES } from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { HeroConvergencePreview } from './HeroConvergencePreview';
@@ -27,15 +28,6 @@ export interface LandingSectionsProps {
   sampleIssues: SampleIssue[];
   impactError?: string;
 }
-
-const STATUS_BADGE_STYLES: Record<IssueStatus, string> = {
-  resolved: 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]',
-  in_progress: 'border-primary/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
-  needs_review: 'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
-  reopened:
-    'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]',
-  reported: 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-};
 
 export function LandingSections({
   stats,
@@ -248,7 +240,7 @@ export function LandingSections({
                       <span
                         className={cn(
                           'inline-flex items-center rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold',
-                          STATUS_BADGE_STYLES[issue.status],
+                          ISSUE_STATUS_BADGE_STYLES[issue.status],
                         )}
                       >
                         {t.statuses[issue.status]}

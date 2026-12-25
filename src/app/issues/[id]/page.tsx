@@ -45,7 +45,7 @@ export default async function IssueDetailPage({
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
       <PublicHeader />
-      <main className="w-full flex-1 overflow-x-clip">
+      <main id="main-content" tabIndex={-1} className="w-full flex-1 overflow-x-clip focus:outline-none">
         <div className="mx-auto w-full max-w-[1440px]">
           <IssueTimelineClient
             initialIssue={issue}

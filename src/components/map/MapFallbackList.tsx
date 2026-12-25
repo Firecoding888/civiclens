@@ -17,7 +17,10 @@ import {
 } from '@/core/domain/jurisdictions';
 import type { MapFeature } from '@/core/domain/map-analytics';
 import { mapWorkflowToSampleStatus } from '@/core/domain/public-dto';
-import type { IssueStatus } from '@/core/domain/types';
+import {
+  getSeverityBadgeClass,
+  ISSUE_STATUS_BADGE_STYLES,
+} from '@/lib/civic-styles';
 import { formatIstDateTime, hasDevanagari } from '@/lib/format-ist';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -27,28 +30,6 @@ export interface MapFallbackListProps {
   reason: 'webgl_unsupported' | 'tile_error';
   onSelectIssue: (feature: MapFeature) => void;
   onResetFilters: () => void;
-}
-
-const STATUS_BADGE_STYLES: Record<IssueStatus, string> = {
-  resolved: 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]',
-  in_progress:
-    'border-primary/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
-  needs_review:
-    'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
-  reopened:
-    'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]',
-  reported:
-    'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-};
-
-function getSeverityBadgeClass(severity: number): string {
-  if (severity >= 5) {
-    return 'border-red-200 bg-[var(--status-error-bg)] text-destructive';
-  }
-  if (severity === 4) {
-    return 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]';
-  }
-  return 'border-border bg-muted text-muted-foreground';
 }
 
 function fillTemplate(
@@ -134,7 +115,7 @@ export function MapFallbackList({
                     <span
                       className={cn(
                         'inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-semibold leading-[1.5]',
-                        STATUS_BADGE_STYLES[status],
+                        ISSUE_STATUS_BADGE_STYLES[status],
                       )}
                     >
                       {t.statuses[status]}

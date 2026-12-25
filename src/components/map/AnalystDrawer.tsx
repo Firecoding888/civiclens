@@ -34,9 +34,13 @@ import {
 import type {
   HotspotCluster,
   MapAnalytics,
-  SlaAgingBucketKey,
 } from '@/core/domain/map-analytics';
 import type { ImpactStats, IssueCategory } from '@/core/domain/types';
+import {
+  CIVIC_CHART_COLORS,
+  CIVIC_CHART_TOOLTIP_STYLE,
+  CIVIC_SLA_BUCKET_COLORS,
+} from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -50,22 +54,6 @@ export interface AnalystDrawerProps {
   onToggleHeatmap: () => void;
   onFlyToHotspot: (hotspot: HotspotCluster) => void;
 }
-
-const SLA_BUCKET_COLORS: Record<SlaAgingBucketKey, string> = {
-  lt24h: '#115E48',
-  d1_3: '#1D4ED8',
-  d3_7: '#C2410C',
-  gt7d: '#B91C1C',
-};
-
-const TOOLTIP_CONTENT_STYLE = {
-  backgroundColor: '#FFFFFF',
-  border: '1px solid #E2E8F0',
-  borderRadius: '12px',
-  fontSize: '14px',
-  color: '#0F1E3A',
-  boxShadow: '0 8px 24px -12px rgba(15, 30, 58, 0.16)',
-} as const;
 
 function fillTemplate(
   template: string,
@@ -170,7 +158,7 @@ function WrappedYAxisTick({
         x={-6}
         y={0}
         textAnchor="end"
-        fill="#0F1E3A"
+        fill={CIVIC_CHART_COLORS.ink}
         fontSize={14}
         fontWeight={400}
       >
@@ -250,7 +238,7 @@ export function AnalystDrawer({
         key: bucket.key,
         label: t.map.slaBuckets[bucket.key],
         count: bucket.count,
-        color: SLA_BUCKET_COLORS[bucket.key],
+        color: CIVIC_SLA_BUCKET_COLORS[bucket.key],
       })),
     [analytics.slaAgingBuckets, t.map.slaBuckets],
   );
@@ -443,24 +431,24 @@ export function AnalystDrawer({
                     data={slaChartData}
                     margin={{ top: 8, right: 8, left: 0, bottom: 4 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CIVIC_CHART_COLORS.grid} vertical={false} />
                     <XAxis
                       dataKey="label"
                       interval={0}
-                      tick={{ fontSize: 14, fill: '#0F1E3A' }}
-                      axisLine={{ stroke: '#E2E8F0' }}
+                      tick={{ fontSize: 14, fill: CIVIC_CHART_COLORS.ink }}
+                      axisLine={{ stroke: CIVIC_CHART_COLORS.grid }}
                       tickLine={false}
                     />
                     <YAxis
                       width={32}
                       allowDecimals={false}
-                      tick={{ fontSize: 14, fill: '#475569' }}
+                      tick={{ fontSize: 14, fill: CIVIC_CHART_COLORS.mutedInk }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: '#F1F5F9' }}
-                      contentStyle={TOOLTIP_CONTENT_STYLE}
+                      cursor={{ fill: CIVIC_CHART_COLORS.cursor }}
+                      contentStyle={CIVIC_CHART_TOOLTIP_STYLE}
                     />
                     <Bar
                       dataKey="count"
@@ -512,12 +500,12 @@ export function AnalystDrawer({
                     layout="vertical"
                     margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CIVIC_CHART_COLORS.grid} horizontal={false} />
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fontSize: 14, fill: '#475569' }}
-                      axisLine={{ stroke: '#E2E8F0' }}
+                      tick={{ fontSize: 14, fill: CIVIC_CHART_COLORS.mutedInk }}
+                      axisLine={{ stroke: CIVIC_CHART_COLORS.grid }}
                       tickLine={false}
                     />
                     <YAxis
@@ -530,12 +518,12 @@ export function AnalystDrawer({
                       tickLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: '#F1F5F9' }}
-                      contentStyle={TOOLTIP_CONTENT_STYLE}
+                      cursor={{ fill: CIVIC_CHART_COLORS.cursor }}
+                      contentStyle={CIVIC_CHART_TOOLTIP_STYLE}
                     />
                     <Bar
                       dataKey="count"
-                      fill="#1D4ED8"
+                      fill={CIVIC_CHART_COLORS.primary}
                       radius={[0, 8, 8, 0]}
                       isAnimationActive={!prefersReducedMotion}
                     />
@@ -564,12 +552,12 @@ export function AnalystDrawer({
                     layout="vertical"
                     margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CIVIC_CHART_COLORS.grid} horizontal={false} />
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fontSize: 14, fill: '#475569' }}
-                      axisLine={{ stroke: '#E2E8F0' }}
+                      tick={{ fontSize: 14, fill: CIVIC_CHART_COLORS.mutedInk }}
+                      axisLine={{ stroke: CIVIC_CHART_COLORS.grid }}
                       tickLine={false}
                     />
                     <YAxis
@@ -582,12 +570,12 @@ export function AnalystDrawer({
                       tickLine={false}
                     />
                     <Tooltip
-                      cursor={{ fill: '#F1F5F9' }}
-                      contentStyle={TOOLTIP_CONTENT_STYLE}
+                      cursor={{ fill: CIVIC_CHART_COLORS.cursor }}
+                      contentStyle={CIVIC_CHART_TOOLTIP_STYLE}
                     />
                     <Bar
                       dataKey="count"
-                      fill="#0F1E3A"
+                      fill={CIVIC_CHART_COLORS.ink}
                       radius={[0, 8, 8, 0]}
                       isAnimationActive={!prefersReducedMotion}
                     />

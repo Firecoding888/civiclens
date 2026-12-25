@@ -23,7 +23,7 @@ export default async function MapPage({
   return (
     <div className="flex h-screen flex-col overflow-x-clip">
       <PublicHeader />
-      <main className="relative h-[calc(100vh-4rem)] min-h-[520px] w-full flex-1 overflow-x-clip">
+      <main id="main-content" tabIndex={-1} className="relative h-[calc(100vh-4rem)] min-h-[520px] w-full flex-1 overflow-x-clip focus:outline-none">
         <MapWorkspaceClient
           initialPayload={initialPayload}
           isDemoMode={isDemoMode}

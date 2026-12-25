@@ -2,6 +2,7 @@
 
 import { MenuIcon, XIcon } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useAuthSession } from '@/components/providers/AuthSessionProvider';
 import { useModalScrollLock } from '@/components/providers/ModalScrollLockProvider';
@@ -15,13 +16,21 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { cn } from '@/lib/utils';
 import { BrandMark } from './BrandMark';
 import { LanguageToggle } from './LanguageToggle';
+import { SkipToContentLink } from './SkipToContentLink';
 import { UserSessionPill } from './UserSessionPill';
+
+function isRouteActive(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function PublicHeader() {
   const { t } = useI18n();
   const { user } = useAuthSession();
+  const pathname = usePathname() ?? '/';
   const [menuOpen, setMenuOpen] = useState(false);
 
   useModalScrollLock(menuOpen);
@@ -33,26 +42,44 @@ export function PublicHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 h-16 w-full border-b border-border bg-card/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="inline-flex min-h-12 md:min-h-9 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-        >
-          <BrandMark />
-        </Link>
+    <>
+      <SkipToContentLink />
+      <header className="sticky top-0 z-40 h-16 w-full border-b border-border bg-card/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 md:px-6 lg:px-8">
+          <Link
+            href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
+            className="inline-flex min-h-12 md:min-h-9 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            <BrandMark />
+          </Link>
 
-        <nav aria-label="Primary" className="hidden md:flex items-center gap-6">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="text-[14px] leading-[1.5] font-semibold text-muted-foreground transition-colors hover:text-foreground rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-6">
+            {navItems.map((item) => {
+              const isActive = isRouteActive(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'relative inline-flex min-h-10 items-center text-[14px] leading-[1.5] font-semibold transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    isActive
+                      ? 'text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 -bottom-px left-0 h-0.5 rounded-full bg-primary"
+                    />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
 
         <div className="flex items-center gap-2 md:gap-3">
           <LanguageToggle />
@@ -101,16 +128,31 @@ export function PublicHeader() {
                 </SheetClose>
               </SheetHeader>
               <nav aria-label="Mobile navigation" className="flex flex-col gap-1 p-4">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="inline-flex min-h-12 items-center rounded-xl px-4 text-[16px] leading-[1.5] font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+                {navItems.map((item) => {
+                  const isActive = isRouteActive(pathname, item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={isActive ? 'page' : undefined}
+                      onClick={() => setMenuOpen(false)}
+                      className={cn(
+                        'relative inline-flex min-h-12 items-center rounded-xl px-4 text-[16px] leading-[1.5] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                        isActive
+                          ? 'bg-primary/5 text-foreground'
+                          : 'text-foreground hover:bg-muted',
+                      )}
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-2 bottom-2 left-0 w-1 rounded-full bg-primary"
+                        />
+                      )}
+                      {item.label}
+                    </Link>
+                  );
+                })}
                 <div className="my-2 border-t border-border" />
                 {user ? (
                   <div className="flex justify-start px-1 py-1">
@@ -135,7 +177,8 @@ export function PublicHeader() {
             </SheetContent>
           </Sheet>
         </div>
-      </div>
-    </header>
+        </div>
+      </header>
+    </>
   );
 }

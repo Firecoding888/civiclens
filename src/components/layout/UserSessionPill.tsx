@@ -17,15 +17,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { getRoleHomePath, type UserRole } from '@/core/domain/auth';
+import { getRoleHomePath } from '@/core/domain/auth';
+import { ROLE_BADGE_STYLES } from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
-
-const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
-  residents: 'border-[#CBE9DE] bg-[#EAF7F2] text-[#115E48]',
-  moderators: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]',
-  analysts: 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]',
-};
 
 export interface UserSessionPillProps {
   className?: string;
@@ -52,7 +47,7 @@ export function UserSessionPill({
   }
 
   const roleLabel = t.auth.roles[user.role];
-  const roleBadgeClass = ROLE_BADGE_CLASSES[user.role];
+  const roleBadgeClass = ROLE_BADGE_STYLES[user.role];
   const workspaceHref = getRoleHomePath(user.role);
   const publicPreview = user.hideNamePublicly
     ? t.auth.verifiedResident
@@ -173,7 +168,7 @@ export function UserSessionPill({
                 {roleLabel}
               </span>
               {user.isDemoPersona && (
-                <span className="inline-flex items-center rounded-full border border-[#FED7AA] bg-[#FFF7ED] px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-[#C2410C]">
+                <span className="inline-flex items-center rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-[var(--civic-orange)]">
                   {t.auth.demoPersonaTag}
                 </span>
               )}
@@ -219,14 +214,14 @@ export function UserSessionPill({
               {t.auth.hideNameDescription}
             </p>
 
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#CBE9DE] bg-[#EAF7F2] px-3 py-2">
-              <span className="inline-flex items-center gap-1.5 text-[14px] leading-[1.5] font-normal text-[#115E48]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--mint-border)] bg-[var(--mint)] px-3 py-2">
+              <span className="inline-flex items-center gap-1.5 text-[14px] leading-[1.5] font-normal text-[var(--mint-ink)]">
                 <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
                 <span>{t.auth.publicLabelPreview}</span>
               </span>
               <span
                 data-testid="public-label-preview"
-                className="truncate text-[14px] leading-[1.5] font-semibold text-[#115E48]"
+                className="truncate text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)]"
               >
                 {publicPreview}
               </span>

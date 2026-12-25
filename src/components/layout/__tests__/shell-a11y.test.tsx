@@ -1,0 +1,84 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { PublicHeader } from '@/components/layout/PublicHeader';
+import { AuthSessionProvider } from '@/components/providers/AuthSessionProvider';
+import { ModalScrollLockProvider } from '@/components/providers/ModalScrollLockProvider';
+import { I18nProvider } from '@/lib/i18n/I18nProvider';
+
+let mockPathname = '/map';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockPathname,
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
+
+function renderWithProviders(
+  ui: React.ReactElement,
+  locale: 'en' | 'hi' = 'en',
+) {
+  return render(
+    <I18nProvider initialLocale={locale}>
+      <AuthSessionProvider initialUser={null} authMode="local">
+        <ModalScrollLockProvider>{ui}</ModalScrollLockProvider>
+      </AuthSessionProvider>
+    </I18nProvider>,
+  );
+}
+
+describe('Shell accessibility (skip link & active route)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  beforeEach(() => {
+    mockPathname = '/map';
+  });
+
+  it('renders skip-to-content link and aria-current="page" on active PublicHeader route (EN)', () => {
+    renderWithProviders(<PublicHeader />, 'en');
+
+    const skipLink = screen.getByRole('link', { name: 'Skip to main content' });
+    expect(skipLink).toHaveAttribute('href', '#main-content');
+
+    const mapLink = screen.getByRole('link', { name: 'Map' });
+    expect(mapLink).toHaveAttribute('aria-current', 'page');
+
+    const dashboardLink = screen.getByRole('link', { name: 'Dashboard' });
+    expect(dashboardLink).not.toHaveAttribute('aria-current');
+  });
+
+  it('renders localized Hindi skip link in PublicHeader and marks nested routes active', () => {
+    mockPathname = '/dashboard/overview';
+    renderWithProviders(<PublicHeader />, 'hi');
+
+    const skipLink = screen.getByRole('link', { name: 'मुख्य सामग्री पर जाएं' });
+    expect(skipLink).toHaveAttribute('href', '#main-content');
+    expect(skipLink).toHaveAttribute('lang', 'hi');
+
+    const dashboardLink = screen.getByRole('link', { name: 'डैशबोर्ड' });
+    expect(dashboardLink).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders skip-to-content link targeting #main-content in DashboardShell', () => {
+    mockPathname = '/dashboard';
+    renderWithProviders(
+      <DashboardShell isDemoMode activePath="/dashboard" pageTitle="Dashboard">
+        <p>Workspace body</p>
+      </DashboardShell>,
+      'en',
+    );
+
+    const skipLink = screen.getByRole('link', { name: 'Skip to main content' });
+    expect(skipLink).toHaveAttribute('href', '#main-content');
+
+    const main = screen.getByRole('main');
+    expect(main).toHaveAttribute('id', 'main-content');
+    expect(main).toHaveAttribute('tabindex', '-1');
+  });
+});

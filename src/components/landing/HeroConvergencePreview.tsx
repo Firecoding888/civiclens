@@ -5,7 +5,8 @@ import gsap from 'gsap';
 import { ArrowDownIcon, ArrowRightIcon, CheckCircle2Icon, MapPinIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import type { IssueStatus, LanguageCode, SampleIssue } from '@/core/domain/types';
+import type { LanguageCode, SampleIssue } from '@/core/domain/types';
+import { ISSUE_STATUS_BADGE_STYLES } from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -17,15 +18,6 @@ const LANGUAGE_BADGE_LABELS: Record<LanguageCode, string> = {
   en: 'EN',
   hi: 'हिं · HI',
   hinglish: 'Hinglish',
-};
-
-const STATUS_BADGE_STYLES: Record<IssueStatus, string> = {
-  resolved: 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]',
-  in_progress: 'border-primary/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
-  needs_review: 'border-amber-200 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
-  reopened:
-    'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]',
-  reported: 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
 };
 
 export function HeroConvergencePreview({ issue }: HeroConvergencePreviewProps) {
@@ -191,7 +183,7 @@ export function HeroConvergencePreview({ issue }: HeroConvergencePreviewProps) {
             <span
               className={cn(
                 'inline-flex items-center rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold',
-                STATUS_BADGE_STYLES[issue.status],
+                ISSUE_STATUS_BADGE_STYLES[issue.status],
               )}
             >
               {t.statuses[issue.status]}

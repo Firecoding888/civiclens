@@ -34,9 +34,12 @@
   --civic-orange-border: oklch(90.1% 0.073 70.7);
   --status-progress-bg: oklch(97.0% 0.014 254.6);
   --status-progress-ink: oklch(42.4% 0.181 265.6);
+  --status-progress-border: oklch(88.2% 0.059 254.1);
   --status-review-bg: oklch(98.7% 0.026 102.2);
   --status-review-ink: oklch(55.4% 0.121 66.4);
+  --status-review-border: oklch(92.4% 0.120 95.7);
   --status-error-bg: oklch(97.1% 0.013 17.4);
+  --status-error-border: oklch(88.5% 0.062 18.3);
   --status-neutral-bg: oklch(96.8% 0.007 247.9);
   --status-neutral-ink: oklch(37.2% 0.039 257.3);
 
@@ -80,9 +83,12 @@
   --color-civic-orange-border: var(--civic-orange-border);
   --color-status-progress-bg: var(--status-progress-bg);
   --color-status-progress-ink: var(--status-progress-ink);
+  --color-status-progress-border: var(--status-progress-border);
   --color-status-review-bg: var(--status-review-bg);
   --color-status-review-ink: var(--status-review-ink);
+  --color-status-review-border: var(--status-review-border);
   --color-status-error-bg: var(--status-error-bg);
+  --color-status-error-border: var(--status-error-border);
   --color-status-neutral-bg: var(--status-neutral-bg);
   --color-status-neutral-ink: var(--status-neutral-ink);
 

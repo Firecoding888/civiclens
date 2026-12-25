@@ -19,8 +19,11 @@ import {
   PublicSessionUserSchema,
   sanitizeNextPath,
   type DemoPersonaKey,
-  type UserRole,
 } from '@/core/domain/auth';
+import {
+  CALLOUT_BANNER_STYLES,
+  ROLE_BADGE_STYLES,
+} from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -35,12 +38,6 @@ export interface SignInClientProps {
   publicCognitoConfig: PublicCognitoClientConfig | null;
   nextPath?: string | null;
 }
-
-const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
-  residents: 'border-[#CBE9DE] bg-[#EAF7F2] text-[#115E48]',
-  moderators: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]',
-  analysts: 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]',
-};
 
 let configuredUserPoolClientId: string | null = null;
 
@@ -305,7 +302,10 @@ export function SignInClient({
         {errorMessage && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-[14px] leading-[1.5] font-normal text-[#B91C1C]"
+            className={cn(
+              'mb-4 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
+              CALLOUT_BANNER_STYLES.error,
+            )}
           >
             {errorMessage}
           </div>
@@ -314,7 +314,10 @@ export function SignInClient({
         {authMode === 'cognito' && !publicCognitoConfig && (
           <div
             role="status"
-            className="mb-4 flex items-start gap-2 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-4 py-3 text-[14px] leading-[1.5] font-normal text-[#C2410C]"
+            className={cn(
+              'mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
+              CALLOUT_BANNER_STYLES.warning,
+            )}
           >
             <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>{t.auth.cognitoUnavailableNotice}</span>
@@ -324,7 +327,10 @@ export function SignInClient({
         {isLocalMode && (
           <div
             role="status"
-            className="mb-5 flex items-start gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-[14px] leading-[1.5] font-normal text-[#1E40AF]"
+            className={cn(
+              'mb-5 flex items-start gap-2 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
+              CALLOUT_BANNER_STYLES.info,
+            )}
           >
             <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>{t.auth.localAuthNotice}</span>
@@ -547,10 +553,10 @@ export function SignInClient({
         <section
           aria-labelledby="demo-personas-heading"
           data-testid="demo-personas-panel"
-          className="rounded-2xl border border-[#CBE9DE] bg-[#EAF7F2]/60 p-6 md:p-8 shadow-[var(--shadow-card)]"
+          className="rounded-2xl border border-[var(--mint-border)] bg-[var(--mint)]/60 p-6 md:p-8 shadow-[var(--shadow-card)]"
         >
           <div className="mb-6 space-y-3">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#FED7AA] bg-[#FFF7ED] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[#C2410C]">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--civic-orange)]">
               <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
               <span>{t.auth.personasBadge}</span>
             </span>
@@ -597,7 +603,7 @@ export function SignInClient({
                       <span
                         className={cn(
                           'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold',
-                          ROLE_BADGE_CLASSES[persona.role],
+                          ROLE_BADGE_STYLES[persona.role],
                         )}
                       >
                         {badgeLabel}
@@ -621,7 +627,7 @@ export function SignInClient({
                     {summary}
                   </p>
 
-                  <span className="text-[14px] leading-[1.5] font-semibold text-[#115E48] tabular-nums">
+                  <span className="text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)] tabular-nums">
                     {isSubmittingThis
                       ? t.auth.redirectingNotice
                       : persona.defaultRedirect}

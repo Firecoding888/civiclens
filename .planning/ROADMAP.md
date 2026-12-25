@@ -13,7 +13,7 @@
 
 ### v1.1 Phases (11–15)
 
-- [ ] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (unclipped main `Card`, clipping only on media wrappers), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`.
+- [x] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (unclipped main `Card`, clipping only on media wrappers), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`. (verified 2026-12-25; awaiting approval for Phase 12)
 - [ ] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy.
 - [ ] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity.
 - [ ] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`.
@@ -33,7 +33,7 @@
   4. Keyboard users see a skip-to-content link targeting `#main-content` across public and dashboard shells, and `PublicHeader` reflects active routes with `aria-current="page"`.
   5. `typecheck`, `typecheck:amplify`, `lint`, `npm test`, and `npm run build` pass with zero functional changes.
 
-**Plans:** 11-01 (drafted in `.planning/phases/11-tokens-primitives-and-shell-hygiene/11-PLAN.md` — awaiting review & approval)
+**Plans:** 1/1 plan complete (`11-PLAN.md`, `11-VERIFICATION.md` — awaiting review & approval before Phase 12)
 **UI hint**: yes
 
 #### Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)
@@ -97,7 +97,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 11. Tokens, Primitives & Shell Hygiene | 0/1 | Planned (awaiting approval) | — |
+| 11. Tokens, Primitives & Shell Hygiene | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 0/TBD | Pending | — |
 | 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 0/TBD | Pending | — |
 | 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/TBD | Pending | — |

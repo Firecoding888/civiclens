@@ -17,6 +17,7 @@ export interface Dictionary {
     returnHome: string;
     openMenu: string;
     closeMenu: string;
+    skipToContent: string;
     languageGroupLabel: string;
     brandWordmark: string;
   };
@@ -764,6 +765,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       returnHome: 'Return to Home',
       openMenu: 'Open navigation menu',
       closeMenu: 'Close navigation menu',
+      skipToContent: 'Skip to main content',
       languageGroupLabel: 'Interface language',
       brandWordmark: 'CivicLens',
     },
@@ -1612,6 +1614,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       returnHome: 'होम पर लौटें',
       openMenu: 'नेविगेशन मेनू खोलें',
       closeMenu: 'नेविगेशन मेनू बंद करें',
+      skipToContent: 'मुख्य सामग्री पर जाएं',
       languageGroupLabel: 'इंटरफ़ेस भाषा',
       brandWordmark: 'CivicLens',
     },

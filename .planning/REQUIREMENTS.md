@@ -14,10 +14,10 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 ### Tokens, Primitives & Shell Hygiene (Phase 11)
 
-- [ ] **POL-TOK-01**: Shared style constants (`src/lib/civic-styles.ts` or equivalent) centralize semantic status badge styles, role badge styles, severity badge styles, and Recharts chart palette tokens backed by `globals.css` OKLCH CSS variables; raw hex literals in `SignInClient`, `UserSessionPill`, `StepAiReview`, and `AnalystDrawer` are replaced without changing the CivicLens palette.
-- [ ] **POL-TOK-02**: Unused `dark:` Tailwind utility classes are removed from light-only primitives (`src/components/ui/{badge,button,dropdown-menu,input,select,textarea}.tsx`), and duplicated `STATUS_BADGE_STYLES` maps across feature components reuse the shared token module.
-- [ ] **POL-TOK-03**: `src/components/ui/card.tsx` aligns with CivicLens's crisp hairline border (`border-border`), ambient elevation (`shadow-[var(--shadow-card)]`), and clean default padding while **removing `overflow-hidden` and NOT applying `overflow-clip` indiscriminately**—keeping the main card unclipped so focus rings, popovers, dropdowns, and sticky descendants are never cut off (clipping applies only to specific media wrappers that need rounded corners). `src/components/ui/badge.tsx` supports unclipped `14px` / `leading-[1.5]` pills cleanly with Devanagari matra safety.
-- [ ] **POL-A11Y-01**: Public and authenticated shells (`PublicHeader`, `DashboardShell`, layouts) include a keyboard-visible skip-to-content link targeting `#main-content`, and `PublicHeader` indicates the active route visually and via `aria-current="page"`.
+- [x] **POL-TOK-01**: Shared style constants (`src/lib/civic-styles.ts` or equivalent) centralize semantic status badge styles, role badge styles, severity badge styles, and Recharts chart palette tokens backed by `globals.css` OKLCH CSS variables; raw hex literals in `SignInClient`, `UserSessionPill`, `StepAiReview`, and `AnalystDrawer` are replaced without changing the CivicLens palette.
+- [x] **POL-TOK-02**: Unused `dark:` Tailwind utility classes are removed from light-only primitives (`src/components/ui/{badge,button,dropdown-menu,input,select,textarea}.tsx`), and duplicated `STATUS_BADGE_STYLES` maps across feature components reuse the shared token module.
+- [x] **POL-TOK-03**: `src/components/ui/card.tsx` aligns with CivicLens's crisp hairline border (`border-border`), ambient elevation (`shadow-[var(--shadow-card)]`), and clean default padding while **removing `overflow-hidden` and NOT applying `overflow-clip` indiscriminately**—keeping the main card unclipped so focus rings, popovers, dropdowns, and sticky descendants are never cut off (clipping applies only to specific media wrappers that need rounded corners). `src/components/ui/badge.tsx` supports unclipped `14px` / `leading-[1.5]` pills cleanly with Devanagari matra safety.
+- [x] **POL-A11Y-01**: Public and authenticated shells (`PublicHeader`, `DashboardShell`, layouts) include a keyboard-visible skip-to-content link targeting `#main-content`, and `PublicHeader` indicates the active route visually and via `aria-current="page"`.
 
 ### Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) (Phase 12)
 
@@ -65,10 +65,10 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| POL-TOK-01 | Phase 11 | Pending |
-| POL-TOK-02 | Phase 11 | Pending |
-| POL-TOK-03 | Phase 11 | Pending |
-| POL-A11Y-01 | Phase 11 | Pending |
+| POL-TOK-01 | Phase 11 | Complete |
+| POL-TOK-02 | Phase 11 | Complete |
+| POL-TOK-03 | Phase 11 | Complete |
+| POL-A11Y-01 | Phase 11 | Complete |
 | POL-ASSET-01 | Phase 12 | Pending |
 | POL-LAND-01 | Phase 12 | Pending |
 | POL-LAND-02 | Phase 12 | Pending |

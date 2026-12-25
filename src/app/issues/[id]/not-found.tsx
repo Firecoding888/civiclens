@@ -16,7 +16,7 @@ export default async function IssueNotFoundPage() {
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
       <PublicHeader />
-      <main className="flex flex-1 items-center justify-center px-4 py-12 md:px-6 lg:px-8">
+      <main id="main-content" tabIndex={-1} className="flex flex-1 items-center justify-center px-4 py-12 md:px-6 lg:px-8 focus:outline-none">
         <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-8 text-center">
           <div className="mx-auto mb-4 inline-flex size-12 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground">
             <SearchXIcon aria-hidden="true" className="size-6" />

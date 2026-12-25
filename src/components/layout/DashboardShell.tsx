@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { BrandMark } from './BrandMark';
 import { LanguageToggle } from './LanguageToggle';
 import { LocalDemoPill } from './LocalDemoPill';
+import { SkipToContentLink } from './SkipToContentLink';
 import { UserSessionPill } from './UserSessionPill';
 
 export interface DashboardShellProps {
@@ -92,7 +93,9 @@ export function DashboardShell({
   );
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-background lg:flex">
+    <>
+      <SkipToContentLink />
+      <div className="min-h-screen w-full overflow-x-clip bg-background lg:flex">
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[240px] lg:shrink-0 lg:flex-col border-r border-border bg-card">
         <div className="flex h-16 items-center border-b border-border px-5">
           <Link
@@ -202,8 +205,11 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 md:p-6 lg:p-8 focus:outline-none">
+          {children}
+        </main>
       </div>
     </div>
+    </>
   );
 }
