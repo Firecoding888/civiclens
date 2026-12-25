@@ -382,7 +382,7 @@ export function MapFilterBar({
 
   return (
     <div
-      className="pointer-events-auto rounded-2xl border border-border bg-card/95 p-2 shadow-[var(--shadow-card)] backdrop-blur-sm md:p-2.5"
+      className="pointer-events-auto rounded-2xl border border-border/80 bg-card/95 p-2 shadow-[var(--shadow-card-hover)] backdrop-blur-md md:p-2.5"
       aria-label={t.map.filtersTitle}
     >
       {/* Desktop floating filter strip */}

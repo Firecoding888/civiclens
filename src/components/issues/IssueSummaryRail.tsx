@@ -20,6 +20,7 @@ import {
   getJurisdictionRoutingHint,
 } from '@/core/domain/jurisdictions';
 import type { PublicIssueDTO, WorkflowStatus } from '@/core/domain/public-dto';
+import { WORKFLOW_STATUS_BADGE_STYLES } from '@/lib/civic-styles';
 import { formatIstDateTime, hasDevanagari } from '@/lib/format-ist';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 
@@ -36,21 +37,6 @@ export interface IssueSummaryRailProps {
   resolvedMeta: ResolvedProofMeta;
   onConfirmSuccess: (res: ConfirmIssueResponse) => void;
   onOpenReopen: () => void;
-}
-
-function getWorkflowBadgeClass(status: WorkflowStatus): string {
-  switch (status) {
-    case 'resolved':
-      return 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]';
-    case 'in_progress':
-      return 'border-[var(--status-progress-ink)]/20 bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]';
-    case 'needs_review':
-      return 'border-[var(--status-review-ink)]/25 bg-[var(--status-review-bg)] text-[var(--status-review-ink)]';
-    case 'reopened':
-      return 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]';
-    default:
-      return 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]';
-  }
 }
 
 export function IssueSummaryRail({
@@ -102,7 +88,7 @@ export function IssueSummaryRail({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge
               lang={locale === 'hi' ? 'hi' : undefined}
-              className={`min-h-7 max-w-full rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold whitespace-normal break-words [overflow-wrap:anywhere] ${getWorkflowBadgeClass(issue.workflowStatus)}`}
+              className={`min-h-7 max-w-full rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold whitespace-normal break-words [overflow-wrap:anywhere] ${WORKFLOW_STATUS_BADGE_STYLES[issue.workflowStatus]}`}
             >
               {workflowLabelMap[issue.workflowStatus]}
             </Badge>

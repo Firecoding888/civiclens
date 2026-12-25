@@ -326,12 +326,16 @@ export function TimelineEventCard({
 
       {/* Media block */}
       {safeAssetPath ? (
-        <div className="mt-4 min-w-0 overflow-hidden rounded-xl border border-border bg-muted">
+        <div className="mt-4 min-w-0 overflow-hidden rounded-xl border border-border bg-muted/30">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={safeAssetPath}
             alt={event.summary}
-            className="max-h-72 w-full rounded-xl border border-border object-cover"
+            className={`max-h-72 w-full ${
+              safeAssetPath.toLowerCase().endsWith('.svg')
+                ? 'aspect-[16/10] object-contain'
+                : 'object-cover'
+            }`}
           />
         </div>
       ) : hasPrivatePhoto ? (

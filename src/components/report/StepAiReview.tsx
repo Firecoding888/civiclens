@@ -34,6 +34,9 @@ import {
   type Jurisdiction,
   type LanguageCode,
 } from '@/core/domain/types';
+import {
+  CALLOUT_BANNER_STYLES,
+} from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -106,7 +109,7 @@ export function StepAiReview({
       {/* Editable Transcript Gate (D-08) */}
       {showTranscriptGate && (
         <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-          <CardHeader className="px-6 pt-2">
+          <CardHeader className="px-6">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <CardTitle className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
                 {t.reportWizard.transcriptGateHeading}
@@ -124,7 +127,7 @@ export function StepAiReview({
               {t.reportWizard.transcriptGateHint}
             </p>
           </CardHeader>
-          <CardContent className="space-y-4 px-6 pb-2">
+          <CardContent className="space-y-4 px-6">
             <div className="space-y-1.5">
               <label
                 htmlFor="report-edited-transcript"
@@ -212,7 +215,10 @@ export function StepAiReview({
       {errorMessage && (
         <div
           role="alert"
-          className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-[var(--status-error-bg)] px-4 py-3 text-[14px] leading-[1.5] text-destructive"
+          className={cn(
+            'flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-[14px] leading-[1.5]',
+            CALLOUT_BANNER_STYLES.error,
+          )}
         >
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">
             {errorMessage}
@@ -222,7 +228,7 @@ export function StepAiReview({
             variant="outline"
             disabled={isBusy}
             onClick={onAnalyzeWithTranscript}
-            className="min-h-12 shrink-0 rounded-xl border-destructive/30 bg-card px-4 text-[14px] leading-[1.5] font-semibold text-destructive hover:bg-muted"
+            className="min-h-12 shrink-0 rounded-xl border-[var(--status-error-border)] bg-card px-4 text-[14px] leading-[1.5] font-semibold text-destructive hover:bg-muted"
           >
             {t.reportWizard.retryCta}
           </Button>
@@ -232,12 +238,12 @@ export function StepAiReview({
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6">
         {/* Editable Core Fields (D-10) */}
         <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-          <CardHeader className="px-6 pt-2">
+          <CardHeader className="px-6">
             <CardTitle className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
               {t.reportWizard.editableFieldsHeading}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 px-6 pb-2">
+          <CardContent className="space-y-4 px-6">
             <div className="space-y-1.5">
               <label
                 htmlFor="report-title-en"
@@ -416,12 +422,12 @@ export function StepAiReview({
 
         {/* Read-Only Advisory AI Insights (D-10) */}
         <Card className="min-w-0 max-w-full border border-border bg-muted/20 shadow-[var(--shadow-card)]">
-          <CardHeader className="px-6 pt-2">
+          <CardHeader className="px-6">
             <CardTitle className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
               {t.reportWizard.advisoryInsightsHeading}
             </CardTitle>
           </CardHeader>
-          <CardContent className="px-6 pb-2">
+          <CardContent className="px-6">
             {extraction ? (
               <dl className="space-y-4">
                 <div className="min-w-0">

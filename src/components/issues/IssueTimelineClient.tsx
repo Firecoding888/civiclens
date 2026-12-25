@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import {
   classifyTimelineBucket,
   computeTimelineBucketCounts,
+  isReopenedTimelineEvent,
   sortTimelineEvents,
   type ConfirmIssueResponse,
   type IssueViewerState,
@@ -333,13 +334,32 @@ export function IssueTimelineClient({
                 </div>
               </div>
             ) : (
-              <ol className="min-w-0 max-w-full space-y-4">
+              <ol className="relative min-w-0 max-w-full space-y-4 pl-7 sm:pl-9">
+                {/* Continuous vertical accountability timeline spine */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-6 bottom-6 left-[9px] w-px bg-border sm:left-[11px]"
+                />
                 {visibleEvents.map((event) => {
                   const linkedEvidence = event.evidenceKey
                     ? evidenceByKey.get(event.evidenceKey)
                     : undefined;
+                  const bucket = classifyTimelineBucket(event.eventType);
+                  const isReopenedNode = isReopenedTimelineEvent(event);
+                  const nodeDotClass = isReopenedNode
+                    ? 'border-[var(--civic-orange)] bg-[var(--civic-orange-surface)] ring-2 ring-[var(--civic-orange-border)]'
+                    : bucket === 'ai'
+                      ? 'border-[var(--status-progress-ink)] bg-[var(--status-progress-bg)] ring-2 ring-[var(--status-progress-border)]'
+                      : bucket === 'evidence'
+                        ? 'border-[var(--mint-ink)] bg-[var(--mint)] ring-2 ring-[var(--mint-border)]'
+                        : 'border-muted-foreground bg-muted ring-2 ring-border';
+
                   return (
-                    <li key={event.id} className="min-w-0 max-w-full">
+                    <li key={event.id} className="relative min-w-0 max-w-full">
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute top-6 -left-[25px] size-3 rounded-full border-2 sm:-left-[31px] sm:size-3.5 ${nodeDotClass}`}
+                      />
                       <TimelineEventCard
                         event={event}
                         evidence={linkedEvidence}

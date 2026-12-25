@@ -5,9 +5,15 @@ import {
   ArrowRightIcon,
   Building2Icon,
   ClockIcon,
+  ConstructionIcon,
+  DropletsIcon,
   FilterXIcon,
   InfoIcon,
+  LightbulbOffIcon,
   MapPinIcon,
+  Trash2Icon,
+  WavesIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -17,6 +23,7 @@ import {
 } from '@/core/domain/jurisdictions';
 import type { MapFeature } from '@/core/domain/map-analytics';
 import { mapWorkflowToSampleStatus } from '@/core/domain/public-dto';
+import type { IssueCategory } from '@/core/domain/types';
 import {
   getSeverityBadgeClass,
   ISSUE_STATUS_BADGE_STYLES,
@@ -31,6 +38,14 @@ export interface MapFallbackListProps {
   onSelectIssue: (feature: MapFeature) => void;
   onResetFilters: () => void;
 }
+
+const CATEGORY_ICONS: Record<IssueCategory, LucideIcon> = {
+  pothole: ConstructionIcon,
+  garbage: Trash2Icon,
+  water_leakage: DropletsIcon,
+  streetlight: LightbulbOffIcon,
+  drainage: WavesIcon,
+};
 
 function fillTemplate(
   template: string,
@@ -54,7 +69,7 @@ export function MapFallbackList({
   return (
     <div
       data-lenis-prevent
-      className="h-full overflow-y-auto bg-background p-4 pt-36 md:p-6 md:pt-24"
+      className="h-full overflow-y-auto bg-background p-4 pt-44 min-[400px]:pt-36 md:p-6 md:pt-24"
     >
       <div className="mx-auto max-w-7xl space-y-5 pb-16">
         <div
@@ -102,6 +117,7 @@ export function MapFallbackList({
               const routingHint = getJurisdictionRoutingHint(properties.jurisdiction);
               const slaWindow = formatSlaWindow(routingHint.targetSlaHours, locale);
               const titleIsHindi = hasDevanagari(properties.title);
+              const CategoryIcon = CATEGORY_ICONS[properties.category];
 
               return (
                 <article
@@ -109,7 +125,8 @@ export function MapFallbackList({
                   className="civic-card flex h-full min-w-0 flex-col gap-3 p-4"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-sm font-semibold leading-[1.5] text-foreground">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-sm font-semibold leading-[1.5] text-muted-foreground">
+                      <CategoryIcon className="size-3.5 shrink-0" aria-hidden="true" />
                       {t.categories[properties.category]}
                     </span>
                     <span

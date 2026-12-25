@@ -16,7 +16,7 @@
 - [x] **Phase 11: Tokens, Primitives & Shell Hygiene** - Centralize semantic badge/chart style tokens, remove dead `dark:` branches, align `Card`/`Badge` primitives (unclipped main `Card`, clipping only on media wrappers), add skip-to-content links (`#main-content`), and add active route state (`aria-current="page"`) on `PublicHeader`. (verified 2026-12-25; awaiting approval for Phase 12)
 - [x] **Phase 12: Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`)** - Upgrade all 5 `public/seed-evidence/*.svg` illustrations to cohesive CivicLens editorial vectors, polish `/` hero backdrop, eyebrow, approved `lg+` hero `<h1>` exception, convergence connector spine, and `ImpactKpiBand` EN↔HI stability, and refine `/sign-in` split-card hierarchy. (approved 2026-12-25; live browser shots deferred to Phase 15 `POL-VER-03`)
 - [x] **Phase 13: Authenticated Workspaces (`/dashboard` & `/moderator`)** - De-densify Resident Dashboard table pills, tighten filter grid rhythm, refine Activity Feed cues, bring mobile controls up to accessible touch targets, and polish Moderator queue tabs, `DuplicateReviewCard` comparison framing (`Source → Target`), and image framing parity. (verified 2026-12-25; awaiting approval for Phase 14)
-- [ ] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`.
+- [x] **Phase 14: Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`)** - Unify frosted floating elevation on `MapFilterBar`/`IssuePreviewCard`, fix mobile map/list toggle height & `MapFallbackList` top clearance at `320–399px`, remove `/report` card padding hacks and enrich capture states, and add a continuous vertical timeline spine to `/issues/[id]`. (verified 2026-12-25; awaiting approval for Phase 15)
 - [ ] **Phase 15: Single-RAF Motion, A11y Sweep & Final Verification** - Centralize `ScrollTrigger` registration, prefer CSS for simple transitions (`transform`/`opacity`), pause off-screen animations, complete EN/HI `320px–1440px` A11y sweep, run all automated gates, and perform explicit Chromium-based visual verification with screenshots (reporting `human_needed` if Chromium is unavailable).
 
 ### v1.1 Phase Details
@@ -76,7 +76,7 @@
   3. `/issues/[id]` renders a continuous vertical timeline spine with semantic node dots aligned to event cards, sharpens `IssueSummaryRail` hierarchy, and frames SVG evidence previews cleanly without distortion.
   4. Zero changes to MapLibre logic, AI pipeline, uploads, duplicate scoring, or timeline mutations; all tests pass.
 
-**Plans:** 14-01 (drafted in `.planning/phases/14-map-report-and-timeline/14-PLAN.md` — awaiting review & approval)
+**Plans:** 1/1 plan complete (`14-PLAN.md`, `14-VERIFICATION.md` — awaiting review & approval before Phase 15)
 **UI hint**: yes
 
 #### Phase 15: Single-RAF Motion, A11y Sweep & Final Verification
@@ -100,7 +100,7 @@
 | 11. Tokens, Primitives & Shell Hygiene | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 12. Editorial Assets, Landing (`/`) & Sign-In (`/sign-in`) | 1/1 | Complete (approved) | 2026-12-25 |
 | 13. Authenticated Workspaces (`/dashboard` & `/moderator`) | 1/1 | Complete (awaiting approval) | 2026-12-25 |
-| 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 0/1 | Planned (awaiting approval) | — |
+| 14. Map (`/map`), AI Report (`/report`) & Timeline (`/issues/[id]`) | 1/1 | Complete (awaiting approval) | 2026-12-25 |
 | 15. Single-RAF Motion, A11y Sweep & Final Verification | 0/TBD | Pending | — |
 
 ---

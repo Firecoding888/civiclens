@@ -75,7 +75,7 @@ export function IssuePreviewCard({
       aria-label={properties.title}
       data-lenis-prevent
       className={cn(
-        'pointer-events-auto relative max-h-[75vh] w-full max-w-[380px] overflow-y-auto rounded-2xl border border-border bg-card shadow-[var(--shadow-card-hover)]',
+        'pointer-events-auto relative max-h-[75vh] w-full max-w-[380px] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-[var(--shadow-card-hover)]',
         className,
       )}
     >

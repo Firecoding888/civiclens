@@ -224,7 +224,7 @@ export function MapWorkspaceClient({
             type="button"
             variant="outline"
             onClick={() => setListViewOverride((prev) => !prev)}
-            className="pointer-events-auto min-h-9 rounded-full border-border bg-card/95 px-3 text-sm font-semibold leading-[1.5] text-foreground shadow-sm backdrop-blur-sm hover:bg-card"
+            className="pointer-events-auto min-h-12 md:min-h-10 rounded-full border-border/80 bg-card/95 px-3.5 text-sm font-semibold leading-[1.5] text-foreground shadow-[var(--shadow-card)] backdrop-blur-md hover:bg-card"
           >
             {listViewOverride ? (
               <>

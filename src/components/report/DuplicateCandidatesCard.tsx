@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { DuplicateCandidatePreview } from '@/core/domain/duplicate-detection';
+import { ISSUE_STATUS_BADGE_STYLES } from '@/lib/civic-styles';
 import type { Dictionary } from '@/lib/i18n/dictionaries';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -101,7 +102,7 @@ export function DuplicateCandidatesCard({
           : 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)]',
       )}
     >
-      <CardHeader className="space-y-2 px-6 pt-2">
+      <CardHeader className="space-y-2 px-6">
         <div className="flex min-w-0 items-start gap-3">
           <div
             className={cn(
@@ -138,7 +139,7 @@ export function DuplicateCandidatesCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 px-6 pb-2">
+      <CardContent className="space-y-4 px-6">
         <div
           data-lenis-prevent
           className="grid min-w-0 max-w-full grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4"
@@ -160,7 +161,7 @@ export function DuplicateCandidatesCard({
               <article
                 key={candidate.canonicalIssueId}
                 className={cn(
-                  'flex min-w-0 max-w-full flex-col justify-between gap-4 rounded-2xl border bg-card p-4 transition-opacity',
+                  'flex h-full min-w-0 max-w-full flex-col gap-4 rounded-2xl border bg-card p-4 transition-opacity',
                   isAutoLink
                     ? 'border-mint-border'
                     : 'border-[var(--civic-orange-border)]',
@@ -170,14 +171,16 @@ export function DuplicateCandidatesCard({
                 <div className="min-w-0 space-y-3">
                   <div className="flex min-w-0 items-start gap-3">
                     {safePreviewSrc ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={safePreviewSrc}
-                        alt={candidate.title}
-                        className="size-16 shrink-0 rounded-xl border border-border bg-muted/30 object-cover"
-                      />
+                      <div className="aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-xl border border-border bg-muted/30">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={safePreviewSrc}
+                          alt={candidate.title}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
                     ) : (
-                      <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-mint text-mint-ink">
+                      <div className="flex aspect-[16/10] w-24 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-mint text-mint-ink">
                         <MapPinIcon aria-hidden="true" className="size-6" />
                       </div>
                     )}
@@ -211,13 +214,7 @@ export function DuplicateCandidatesCard({
                     <Badge
                       className={cn(
                         'min-h-7 rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold',
-                        statusKey === 'resolved'
-                          ? 'border-mint-border bg-mint text-mint-ink'
-                          : statusKey === 'reopened'
-                            ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]'
-                            : statusKey === 'needs_review'
-                              ? 'border-[var(--status-review-bg)] bg-[var(--status-review-bg)] text-[var(--status-review-ink)]'
-                              : 'border-border bg-card text-foreground',
+                        ISSUE_STATUS_BADGE_STYLES[statusKey],
                       )}
                     >
                       {t.statuses[statusKey]}
@@ -243,7 +240,7 @@ export function DuplicateCandidatesCard({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => onConfirmAttach(candidate.canonicalIssueId)}
-                    className="min-h-12 w-full rounded-xl bg-primary px-4 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+                    className="mt-auto min-h-12 w-full rounded-xl bg-primary px-4 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
                   >
                     <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
                     <span className="min-w-0 break-words [overflow-wrap:anywhere]">

@@ -222,12 +222,12 @@ export function StepConfirmSubmit({
     <div className="min-w-0 max-w-full space-y-6">
       {/* Compact Review Summary */}
       <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-        <CardHeader className="px-6 pt-2">
+        <CardHeader className="px-6">
           <CardTitle className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
             {t.reportWizard.reviewSummaryHeading}
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-6 pb-2">
+        <CardContent className="px-6">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-5">
             {photoPreviewUrl && (
               <div className="overflow-hidden rounded-2xl border border-border bg-muted/30">
@@ -329,7 +329,7 @@ export function StepConfirmSubmit({
 
       {/* Public Attribution Privacy Switch (D-01, >= 48px mobile hit target) */}
       <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-        <CardHeader className="px-6 pt-2">
+        <CardHeader className="px-6">
           <CardTitle className="flex items-center gap-2 font-display text-[24px] leading-[1.3] font-semibold text-foreground">
             <EyeOffIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
             <span className="min-w-0 break-words [overflow-wrap:anywhere]">
@@ -337,7 +337,7 @@ export function StepConfirmSubmit({
             </span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3 px-6 pb-2">
+        <CardContent className="space-y-3 px-6">
           <label
             htmlFor="report-hide-name-switch"
             className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-muted/25 px-4 py-3"

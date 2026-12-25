@@ -160,7 +160,7 @@ export function StepCapture({
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6">
         {/* Photo Evidence Card */}
         <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-          <CardHeader className="px-6 pt-2">
+          <CardHeader className="px-6">
             <CardTitle className="flex items-center gap-2 font-display text-[24px] leading-[1.3] font-semibold text-foreground">
               <CameraIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
               <span className="min-w-0 break-words [overflow-wrap:anywhere]">
@@ -171,7 +171,7 @@ export function StepCapture({
               {t.reportWizard.photoHint}
             </p>
           </CardHeader>
-          <CardContent className="space-y-4 px-6 pb-2">
+          <CardContent className="space-y-4 px-6">
             <input
               ref={photoInputRef}
               type="file"
@@ -236,7 +236,7 @@ export function StepCapture({
                   e.preventDefault();
                   void handlePhotoSelect(e.dataTransfer.files?.[0]);
                 }}
-                className="flex min-h-44 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-6 text-center transition-colors hover:border-primary hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+                className="flex min-h-44 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-6 text-center transition-[border-color,background-color] hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
               >
                 <div className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-[var(--shadow-card)]">
                   <CameraIcon aria-hidden="true" className="size-6" />
@@ -254,7 +254,7 @@ export function StepCapture({
             {photoError && (
               <p
                 role="alert"
-                className="rounded-xl border border-destructive/20 bg-[var(--status-error-bg)] px-3 py-2 text-[14px] leading-[1.5] font-normal text-destructive break-words [overflow-wrap:anywhere]"
+                className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-[14px] leading-[1.5] font-normal text-destructive break-words [overflow-wrap:anywhere]"
               >
                 {photoError}
               </p>
@@ -264,7 +264,7 @@ export function StepCapture({
 
         {/* Description & Voice Card */}
         <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-          <CardHeader className="px-6 pt-2">
+          <CardHeader className="px-6">
             <CardTitle className="flex items-center gap-2 font-display text-[24px] leading-[1.3] font-semibold text-foreground">
               <MicIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
               <span className="min-w-0 break-words [overflow-wrap:anywhere]">
@@ -275,7 +275,7 @@ export function StepCapture({
               {t.reportWizard.voiceHint}
             </p>
           </CardHeader>
-          <CardContent className="space-y-5 px-6 pb-2">
+          <CardContent className="space-y-5 px-6">
             <div className="space-y-2">
               <label
                 htmlFor="report-description"
@@ -370,9 +370,9 @@ export function StepCapture({
                   <span
                     role="status"
                     aria-live="polite"
-                    className="inline-flex min-h-12 items-center gap-2 rounded-full border border-destructive/25 bg-[var(--status-error-bg)] px-3.5 text-[14px] leading-[1.5] font-semibold text-destructive tabular-nums"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3.5 text-[14px] leading-[1.5] font-semibold text-destructive tabular-nums"
                   >
-                    <span className="size-2 rounded-full bg-destructive" aria-hidden="true" />
+                    <span className="size-2 rounded-full bg-destructive motion-safe:animate-pulse" aria-hidden="true" />
                     <span>{t.reportWizard.recordingLabel}</span>
                     <span>
                       {formatDurationMmSs(voiceRecorder.durationMs)} /{' '}
@@ -419,7 +419,7 @@ export function StepCapture({
               {voiceErrorLabel && (
                 <p
                   role="alert"
-                  className="rounded-xl border border-destructive/20 bg-[var(--status-error-bg)] px-3 py-2 text-[14px] leading-[1.5] font-normal text-destructive break-words [overflow-wrap:anywhere]"
+                  className="rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-[14px] leading-[1.5] font-normal text-destructive break-words [overflow-wrap:anywhere]"
                 >
                   {voiceErrorLabel}
                 </p>
@@ -431,12 +431,12 @@ export function StepCapture({
 
       {/* Location Picker Card */}
       <Card className="min-w-0 max-w-full border border-border bg-card shadow-[var(--shadow-card)]">
-        <CardHeader className="px-6 pt-2">
+        <CardHeader className="px-6">
           <CardTitle className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
             {t.reportWizard.locationHeading}
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-6 pb-2">
+        <CardContent className="px-6">
           <ReportLocationPicker
             lat={lat}
             lng={lng}

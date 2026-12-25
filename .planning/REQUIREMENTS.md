@@ -34,9 +34,9 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 
 ### Map (`/map`), AI Report Wizard (`/report`) & Timeline (`/issues/[id]`) (Phase 14)
 
-- [ ] **POL-MAP-01**: Map workspace (`/map`) unifies frosted floating elevation across `MapFilterBar` and `IssuePreviewCard`, updates `MapWorkspaceClient`'s map/list toggle to `min-h-12 md:min-h-10` on mobile, ensures `MapFallbackList` clears the wrapped filter bar cleanly at `320px–399px`, and adds visual preview header parity while preserving all `AnalystDrawer` `320px–1440px` responsiveness and `48×48` close target.
-- [ ] **POL-RPT-01**: AI Reporting Assistant (`/report`) removes `Card` `pt-2 pb-2` spacing hacks, enriches photo dropzone and active recording states (reduced-motion safe), and aligns `DuplicateCandidatesCard` match score/distance/action footers across responsive columns.
-- [ ] **POL-TIME-01**: Evidence Timeline (`/issues/[id]`) introduces a continuous vertical timeline spine with semantic node markers (`Evidence`, `AI Decision`, `Accountability`, `Reopened`), sharpens `IssueSummaryRail` hierarchy, and ensures SVG evidence previews use clean non-distorting framing (`object-contain` or harmonized aspect framing).
+- [x] **POL-MAP-01**: Map workspace (`/map`) unifies frosted floating elevation across `MapFilterBar` and `IssuePreviewCard`, updates `MapWorkspaceClient`'s map/list toggle to `min-h-12 md:min-h-10` on mobile, ensures `MapFallbackList` clears the wrapped filter bar cleanly at `320px–399px`, and adds visual preview header parity while preserving all `AnalystDrawer` `320px–1440px` responsiveness and `48×48` close target.
+- [x] **POL-RPT-01**: AI Reporting Assistant (`/report`) removes `Card` `pt-2 pb-2` spacing hacks, enriches photo dropzone and active recording states (reduced-motion safe), and aligns `DuplicateCandidatesCard` match score/distance/action footers across responsive columns.
+- [x] **POL-TIME-01**: Evidence Timeline (`/issues/[id]`) introduces a continuous vertical timeline spine with semantic node markers (`Evidence`, `AI Decision`, `Accountability`, `Reopened`), sharpens `IssueSummaryRail` hierarchy, and ensures SVG evidence previews use clean non-distorting framing (`object-contain` or harmonized aspect framing).
 
 ### Single-RAF Motion, A11y Sweep & Final Verification (Phase 15)
 
@@ -76,9 +76,9 @@ Visual refinement, editorial cohesion, responsive hygiene, accessibility, and si
 | POL-DASH-01 | Phase 13 | Complete |
 | POL-DASH-02 | Phase 13 | Complete |
 | POL-MOD-01 | Phase 13 | Complete |
-| POL-MAP-01 | Phase 14 | Pending |
-| POL-RPT-01 | Phase 14 | Pending |
-| POL-TIME-01 | Phase 14 | Pending |
+| POL-MAP-01 | Phase 14 | Complete |
+| POL-RPT-01 | Phase 14 | Complete |
+| POL-TIME-01 | Phase 14 | Complete |
 | POL-MOT-01 | Phase 15 | Pending |
 | POL-MOT-02 | Phase 15 | Pending |
 | POL-VER-01 | Phase 15 | Pending |
