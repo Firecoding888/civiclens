@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftIcon, PaletteIcon } from 'lucide-react';
+import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -47,17 +47,6 @@ export function PhasePreviewCard({ routeKey, children }: PhasePreviewCardProps) 
             <Link href="/">
               <ArrowLeftIcon aria-hidden="true" className="mr-2 size-4" />
               <span>{t.nav.returnHome}</span>
-            </Link>
-          </Button>
-
-          <Button
-            asChild
-            variant="outline"
-            className="min-h-12 md:min-h-11 rounded-xl px-5 text-[14px] leading-[1.5] font-semibold"
-          >
-            <Link href="/design-system">
-              <PaletteIcon aria-hidden="true" className="mr-2 size-4" />
-              <span>{t.previews.openDesignSystem}</span>
             </Link>
           </Button>
         </div>

@@ -110,4 +110,46 @@ describe('Shell accessibility (skip link & active route)', () => {
       document.querySelectorAll('a[href="/design-system"]'),
     ).toHaveLength(0);
   });
+
+  it.each([
+    { activePath: '/dashboard', expectedActiveLabel: 'Dashboard' },
+    { activePath: '/moderator', expectedActiveLabel: 'Moderator' },
+  ])(
+    'omits Design System links from DashboardShell sidebar & mobile drawer ($activePath)',
+    ({ activePath, expectedActiveLabel }) => {
+      mockPathname = activePath;
+      renderWithProviders(
+        <DashboardShell
+          isDemoMode={false}
+          activePath={activePath}
+          pageTitle={expectedActiveLabel}
+        >
+          <p>Authenticated content</p>
+        </DashboardShell>,
+        'en',
+      );
+
+      expect(
+        screen.queryByRole('link', { name: /design system/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        document.querySelectorAll('a[href="/design-system"]'),
+      ).toHaveLength(0);
+
+      expect(
+        screen.getByRole('link', { name: expectedActiveLabel }),
+      ).toHaveAttribute('aria-current', 'page');
+
+      // Open mobile drawer and verify absence there too.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Open navigation menu' }),
+      );
+      expect(
+        screen.queryByRole('link', { name: /design system/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        document.querySelectorAll('a[href="/design-system"]'),
+      ).toHaveLength(0);
+    },
+  );
 });

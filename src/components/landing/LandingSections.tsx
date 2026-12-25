@@ -230,7 +230,7 @@ export function LandingSections({
                   variant="outline"
                   className="min-h-12 md:min-h-11 rounded-xl px-6 text-[14px] leading-[1.5] font-semibold"
                 >
-                  <Link href="/design-system">{t.previews.openDesignSystem}</Link>
+                  <Link href="/map">{t.hero.primaryCta}</Link>
                 </Button>
               </div>
             </div>

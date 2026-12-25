@@ -4,7 +4,6 @@ import {
   LayoutDashboardIcon,
   MapIcon,
   MenuIcon,
-  PaletteIcon,
   PlusCircleIcon,
   ShieldCheckIcon,
   XIcon,
@@ -56,7 +55,6 @@ export function DashboardShell({
     { href: '/report', label: t.nav.reportIssue, icon: PlusCircleIcon },
     { href: '/map', label: t.nav.map, icon: MapIcon },
     { href: '/moderator', label: t.nav.moderator, icon: ShieldCheckIcon },
-    { href: '/design-system', label: t.nav.designSystem, icon: PaletteIcon },
   ];
 
   const renderNavLinks = (onNavigate?: () => void) => (
