@@ -4,7 +4,11 @@ frontend:
     preBuild:
       commands:
         - nvm install 24 && nvm use 24
-        - npm ci --cache .npm --prefer-offline
+        # Workaround for upstream bundled-dependency lock mismatch in
+        # @aws-amplify/data-construct@1.17.10 and @aws-amplify/graphql-api-construct@1.22.5
+        # (zod@3.24.2 / @opentelemetry/core@2.8.0 inside bundleDependencies).
+        # Keep exact pins in package-lock.json intact without --force or --legacy-peer-deps.
+        - npm install --no-audit --no-fund --prefer-offline --cache .npm
     build:
       commands:
         - rm -f .env.production

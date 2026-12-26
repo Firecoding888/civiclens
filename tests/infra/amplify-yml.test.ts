@@ -11,12 +11,16 @@ const activeLines = content
   .join('\n');
 
 describe('amplify.yml build specification and secret hygiene', () => {
-  it('pins Node 24 and runs deterministic npm ci instead of npm install', () => {
+  it('pins Node 24 and runs npm install workaround without --force or --legacy-peer-deps', () => {
     expect(activeLines).toContain('version: 1');
     expect(activeLines).toContain('nvm install 24');
     expect(activeLines).toContain('nvm use 24');
-    expect(activeLines).toMatch(/\bnpm ci\b/);
-    expect(activeLines).not.toMatch(/\bnpm install\b/);
+    expect(activeLines).toContain(
+      'npm install --no-audit --no-fund --prefer-offline --cache .npm',
+    );
+    expect(activeLines).not.toMatch(/\bnpm ci\b/);
+    expect(activeLines).not.toContain('--force');
+    expect(activeLines).not.toContain('--legacy-peer-deps');
   });
 
   it('removes stale .env.production before writing allowlisted keys and running build', () => {
