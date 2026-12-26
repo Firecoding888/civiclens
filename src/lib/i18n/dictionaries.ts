@@ -330,6 +330,15 @@ export interface Dictionary {
     emptyFilteredHeading: string;
     emptyFilteredBody: string;
     hotspotMetricsTemplate: string;
+    panelHeading: string;
+    panelScopeLabel: string;
+    backToOverview: string;
+    severityDistributionHeading: string;
+    issuesFeedHeading: string;
+    centerOnMap: string;
+    resetView: string;
+    heatmapToggle: string;
+    inspectPanelCta: string;
     slaBuckets: {
       lt24h: string;
       d1_3: string;
@@ -1172,6 +1181,15 @@ export const dictionaries: Record<Locale, Dictionary> = {
       emptyFilteredBody:
         'Reset category, severity, status, or jurisdiction filters to view all active Delhi NCR pins.',
       hotspotMetricsTemplate: '{issues} issues · {evidence} evidence · Max S{severity}',
+      panelHeading: 'Civic Intelligence',
+      panelScopeLabel: 'Matching active map filters',
+      backToOverview: 'Back to overview',
+      severityDistributionHeading: 'Severity Distribution',
+      issuesFeedHeading: 'Active Issues',
+      centerOnMap: 'Center on map',
+      resetView: 'Reset view',
+      heatmapToggle: 'Heatmap',
+      inspectPanelCta: 'Inspect',
       slaBuckets: {
         lt24h: '<24h',
         d1_3: '1–3d',
@@ -2065,6 +2083,15 @@ export const dictionaries: Record<Locale, Dictionary> = {
       emptyFilteredBody:
         'सभी सक्रिय दिल्ली एनसीआर पिन देखने के लिए श्रेणी, गंभीरता, स्थिति या क्षेत्राधिकार फ़िल्टर रीसेट करें।',
       hotspotMetricsTemplate: '{issues} समस्याएं · {evidence} साक्ष्य · अधिकतम S{severity}',
+      panelHeading: 'नागरिक इंटेलिजेंस',
+      panelScopeLabel: 'सक्रिय मैप फ़िल्टर के अनुसार',
+      backToOverview: 'सारांश पर लौटें',
+      severityDistributionHeading: 'गंभीरता वितरण',
+      issuesFeedHeading: 'सक्रिय समस्याएं',
+      centerOnMap: 'मैप पर केंद्रित करें',
+      resetView: 'दृश्य रीसेट',
+      heatmapToggle: 'हीटमैप',
+      inspectPanelCta: 'विवरण देखें',
       slaBuckets: {
         lt24h: '<24h',
         d1_3: '1–3d',

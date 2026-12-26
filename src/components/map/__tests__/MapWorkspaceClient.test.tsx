@@ -125,7 +125,9 @@ beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes('prefers-reduced-motion'),
+      matches:
+        query.includes('prefers-reduced-motion') ||
+        (query.includes('min-width: 1024px') && window.innerWidth >= 1024),
       media: query,
       onchange: null,
       addListener: vi.fn(),
@@ -379,5 +381,83 @@ describe('MapWorkspaceClient', () => {
       expect(within(dialog).getByText('डुप्लिकेट शोर में कमी')).toBeInTheDocument();
       expect(within(dialog).getByText('एकीकृत डुप्लिकेट')).toBeInTheDocument();
     });
+  });
+
+  it('renders rounded workspace frame and bilingual marker severity legend on map view, hiding legend in list view', () => {
+    renderWorkspace(seedPayload);
+
+    const frame = screen.getByTestId('map-workspace-frame');
+    expect(frame.className).toContain('md:rounded-2xl');
+
+    const toolbar = screen.getByTestId('map-filter-toolbar');
+    expect(toolbar.className).toContain('civic-liquid-glass');
+    expect(toolbar.className).toContain('rounded-[22px]');
+
+    const legend = screen.getByTestId('map-marker-legend');
+    expect(legend).toHaveAttribute('aria-label', 'Map marker legend');
+    expect(legend).toHaveTextContent('S1–S3');
+    expect(legend).toHaveTextContent('Resolved');
+
+    // Switch to HI verifies localized legend
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to HI' }));
+    expect(screen.getByTestId('map-marker-legend')).toHaveAttribute(
+      'aria-label',
+      'मैप मार्कर संकेत',
+    );
+    expect(screen.getByTestId('map-marker-legend')).toHaveTextContent('समाधान');
+
+    // Switching to list view hides the map-only marker legend
+    fireEvent.click(screen.getByRole('button', { name: 'सूची दृश्य' }));
+    expect(screen.queryByTestId('map-marker-legend')).not.toBeInTheDocument();
+  });
+
+  it('shows live Intelligence Panel overview, filters by severity chip, flies to hotspot, transitions to detail view, and preserves single-font MapLibre glyph stack', async () => {
+    const actualCanvas = await vi.importActual<
+      typeof import('@/components/map/CivicMapCanvas')
+    >('@/components/map/CivicMapCanvas');
+    expect(actualCanvas.CLUSTER_COUNT_FONT).toEqual(['Noto Sans Bold']);
+
+    renderWorkspace(seedPayload);
+
+    const overview = screen.getByTestId('map-intelligence-overview');
+    expect(within(overview).getByTestId('intel-kpi-open')).toHaveTextContent(
+      String(seedPayload.analytics.openIssueCount),
+    );
+    expect(within(overview).getByTestId('intel-kpi-closed')).toHaveTextContent(
+      String(seedPayload.analytics.closedIssueCount),
+    );
+
+    // Quick severity chip filters map count directly
+    fireEvent.click(within(overview).getByRole('button', { name: 'S5' }));
+    const s5Count = seedPayload.features.filter((f) => f.properties.severity >= 5).length;
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-feature-count',
+      String(s5Count),
+    );
+
+    // Reset back to All via chip
+    fireEvent.click(within(overview).getByRole('button', { name: 'All' }));
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-feature-count',
+      String(seedPayload.features.length),
+    );
+
+    // Clicking an issue row switches Intelligence Panel to detail mode & flies map
+    fireEvent.click(within(overview).getByTestId('intel-issue-row-dl-rd-001'));
+    const detail = screen.getByTestId('map-intelligence-detail');
+    expect(detail).toBeInTheDocument();
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-selected-id',
+      'dl-rd-001',
+    );
+    expect(screen.getByTestId('mock-civic-map').getAttribute('data-flyto')).toContain('14.5');
+
+    // Back to overview restores overview rail and clears selection
+    fireEvent.click(within(detail).getByRole('button', { name: 'Back to overview' }));
+    expect(screen.getByTestId('map-intelligence-overview')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-civic-map')).toHaveAttribute(
+      'data-selected-id',
+      '',
+    );
   });
 });

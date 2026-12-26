@@ -3,6 +3,9 @@
 import {
   BarChart3Icon,
   FilterXIcon,
+  FlameIcon,
+  ListIcon,
+  MapIcon,
   MapPinIcon,
   SearchIcon,
   SlidersHorizontalIcon,
@@ -55,6 +58,11 @@ export interface MapFilterBarProps {
   onSelectLocality: (locality: DelhiNcrLocality) => void;
   onOpenAnalytics: () => void;
   analyticsOpen: boolean;
+  showHeatmap?: boolean;
+  onToggleHeatmap?: () => void;
+  isListView?: boolean;
+  onToggleListView?: () => void;
+  showListViewToggle?: boolean;
 }
 
 const ALL_CATEGORIES = IssueCategorySchema.options;
@@ -96,6 +104,11 @@ export function MapFilterBar({
   onSelectLocality,
   onOpenAnalytics,
   analyticsOpen,
+  showHeatmap = false,
+  onToggleHeatmap,
+  isListView = false,
+  onToggleListView,
+  showListViewToggle = false,
 }: MapFilterBarProps) {
   const { locale, t, formatNumber } = useI18n();
   const [localityQuery, setLocalityQuery] = useState('');
@@ -208,7 +221,7 @@ export function MapFilterBar({
           aria-controls={listboxId}
           role="combobox"
           autoComplete="off"
-          className="h-12 w-full rounded-xl border-border bg-card pr-11 pl-9 text-base leading-[1.5] text-foreground md:h-10 md:pr-9 md:text-sm"
+          className="civic-liquid-glass-control h-12 w-full rounded-full pr-11 pl-9 text-base leading-[1.5] text-foreground placeholder:text-foreground/65 md:h-10 md:pr-9 md:text-sm"
         />
         {localityQuery.length > 0 && (
           <button
@@ -282,8 +295,8 @@ export function MapFilterBar({
 
   function renderSelectControls(isMobile: boolean) {
     const triggerClass = cn(
-      'rounded-xl border-border bg-card text-sm font-normal leading-[1.5] text-foreground',
-      isMobile ? 'h-12 min-h-12 w-full' : 'h-10 w-[150px] shrink-0',
+      'civic-liquid-glass-control rounded-full text-sm font-normal leading-[1.5] text-foreground',
+      isMobile ? 'h-12 min-h-12 w-full' : 'h-10 w-[148px] shrink-0',
     );
 
     return (
@@ -382,17 +395,25 @@ export function MapFilterBar({
 
   return (
     <div
-      className="pointer-events-auto rounded-2xl border border-border/80 bg-card/95 p-2 shadow-[var(--shadow-card-hover)] backdrop-blur-md md:p-2.5"
+      data-testid="map-filter-toolbar"
+      className="civic-liquid-glass pointer-events-auto rounded-[22px] p-2 ring-1 ring-foreground/8 md:p-2.5"
       aria-label={t.map.filtersTitle}
     >
-      {/* Desktop floating filter strip */}
+      {/* Desktop docked command strip */}
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         {renderLocalitySearch('desktop')}
 
         {renderSelectControls(false)}
 
-        <div className="ml-auto flex items-center gap-2">
-          <span className="inline-flex h-10 shrink-0 items-center rounded-full border border-border bg-muted px-3 text-sm font-semibold leading-[1.5] text-foreground tabular-nums">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              'inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-sm font-semibold leading-[1.5] tabular-nums',
+              hasFilters
+                ? 'border-[var(--status-progress-border)] bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]'
+                : 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]',
+            )}
+          >
             {countLabel}
           </span>
 
@@ -401,11 +422,70 @@ export function MapFilterBar({
               type="button"
               variant="outline"
               onClick={onReset}
-              className="h-10 shrink-0 rounded-xl px-3 text-sm font-semibold leading-[1.5]"
+              className="civic-liquid-glass-control h-10 shrink-0 rounded-full px-3 text-sm font-semibold leading-[1.5] text-foreground"
             >
               <FilterXIcon className="size-4" aria-hidden="true" />
               {t.map.resetFilters}
             </Button>
+          )}
+
+          {onToggleHeatmap && !isListView && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={showHeatmap}
+              onClick={onToggleHeatmap}
+              className={cn(
+                'h-10 shrink-0 rounded-full px-3 text-sm font-semibold leading-[1.5]',
+                showHeatmap
+                  ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)]/80 text-[var(--civic-orange)] backdrop-blur-md hover:bg-[var(--civic-orange-surface)]'
+                  : 'civic-liquid-glass-control text-foreground',
+              )}
+            >
+              <FlameIcon className="size-4" aria-hidden="true" />
+              <span>{t.map.heatmapToggle}</span>
+            </Button>
+          )}
+
+          {showListViewToggle && onToggleListView && (
+            <div
+              role="group"
+              aria-label={locale === 'hi' ? 'दृश्य चुनें' : 'Toggle view'}
+              className="civic-liquid-glass-control inline-flex h-10 items-center rounded-full p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={!isListView}
+                onClick={() => {
+                  if (isListView) onToggleListView();
+                }}
+                className={cn(
+                  'inline-flex h-full items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold leading-[1.4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  !isListView
+                    ? 'bg-card/85 text-foreground shadow-sm'
+                    : 'text-foreground/75 hover:text-foreground',
+                )}
+              >
+                <MapIcon className="size-3.5" aria-hidden="true" />
+                <span>{locale === 'hi' ? 'मैप' : 'Map'}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={isListView}
+                onClick={() => {
+                  if (!isListView) onToggleListView();
+                }}
+                className={cn(
+                  'inline-flex h-full items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold leading-[1.4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  isListView
+                    ? 'bg-card/85 text-foreground shadow-sm'
+                    : 'text-foreground/75 hover:text-foreground',
+                )}
+              >
+                <ListIcon className="size-3.5" aria-hidden="true" />
+                <span>{locale === 'hi' ? 'सूची' : 'List'}</span>
+              </button>
+            </div>
           )}
 
           <Button
@@ -414,10 +494,10 @@ export function MapFilterBar({
             onClick={onOpenAnalytics}
             aria-expanded={analyticsOpen}
             className={cn(
-              'h-10 shrink-0 rounded-xl px-3.5 text-sm font-semibold leading-[1.5]',
+              'h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold leading-[1.5] focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-safe:hover:-translate-y-px',
               analyticsOpen
-                ? 'bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]'
-                : 'border-primary/40 text-primary hover:bg-primary/5 hover:text-primary',
+                ? 'bg-foreground text-card shadow-[var(--shadow-card)] hover:bg-foreground/90'
+                : 'civic-liquid-glass-control text-foreground ring-1 ring-foreground/10 hover:shadow-[var(--shadow-card)]',
             )}
           >
             <BarChart3Icon className="size-4" aria-hidden="true" />

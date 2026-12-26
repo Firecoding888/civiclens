@@ -21,9 +21,13 @@ export default async function MapPage({
   const focusIssueId = parsedFocus?.success ? parsedFocus.data : null;
 
   return (
-    <div className="flex h-screen flex-col overflow-x-clip">
+    <div className="flex h-screen flex-col overflow-x-clip bg-muted/30">
       <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="relative h-[calc(100vh-4rem)] min-h-[520px] w-full flex-1 overflow-x-clip focus:outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative h-[calc(100vh-4rem)] min-h-[520px] w-full flex-1 overflow-x-clip focus:outline-none md:p-3"
+      >
         <MapWorkspaceClient
           initialPayload={initialPayload}
           isDemoMode={isDemoMode}

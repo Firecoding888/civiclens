@@ -69,7 +69,7 @@ export function MapFallbackList({
   return (
     <div
       data-lenis-prevent
-      className="h-full overflow-y-auto bg-background p-4 pt-44 min-[400px]:pt-36 md:p-6 md:pt-24"
+      className="h-full overflow-y-auto bg-background p-4 pt-40 min-[400px]:pt-32 md:p-6 md:pt-28"
     >
       <div className="mx-auto max-w-7xl space-y-5 pb-16">
         <div

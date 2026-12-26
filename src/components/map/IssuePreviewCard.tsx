@@ -36,6 +36,7 @@ export interface IssuePreviewCardProps {
   feature: MapFeature;
   onClose: () => void;
   className?: string;
+  embedded?: boolean;
 }
 
 const CATEGORY_ICONS: Record<IssueCategory, LucideIcon> = {
@@ -60,6 +61,7 @@ export function IssuePreviewCard({
   feature,
   onClose,
   className,
+  embedded = false,
 }: IssuePreviewCardProps) {
   const { locale, t, formatNumber } = useI18n();
   const { properties } = feature;
@@ -75,22 +77,38 @@ export function IssuePreviewCard({
       aria-label={properties.title}
       data-lenis-prevent
       className={cn(
-        'pointer-events-auto relative max-h-[75vh] w-full max-w-[380px] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-[var(--shadow-card-hover)]',
+        embedded
+          ? 'relative w-full bg-card'
+          : 'pointer-events-auto relative max-h-[70vh] w-full max-w-[420px] overflow-y-auto rounded-2xl border border-border/80 bg-card/95 backdrop-blur-md shadow-[var(--shadow-elevated)]',
         className,
       )}
     >
       <div className="relative">
         {properties.previewAssetPath ? (
-          <div className="aspect-[16/10] max-h-44 w-full overflow-hidden rounded-t-2xl border-b border-border/60 bg-muted/30">
+          <div
+            className={cn(
+              'relative aspect-[16/10] w-full overflow-hidden border-b border-border/60 bg-muted/30',
+              embedded ? 'max-h-48' : 'max-h-40 rounded-t-2xl',
+            )}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={properties.previewAssetPath}
               alt={properties.title}
               className="h-full w-full object-cover"
             />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-foreground/45 via-foreground/15 to-transparent"
+            />
           </div>
         ) : (
-          <div className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-t-2xl border-b border-[var(--mint-border)] bg-[var(--mint)]/70 px-4 text-[var(--mint-ink)]">
+          <div
+            className={cn(
+              'flex h-28 w-full flex-col items-center justify-center gap-1.5 border-b border-[var(--mint-border)] bg-gradient-to-br from-[var(--mint)] via-[var(--mint)]/75 to-card px-4 text-[var(--mint-ink)]',
+              !embedded && 'rounded-t-2xl',
+            )}
+          >
             <CategoryIcon className="size-7" aria-hidden="true" />
             <span className="text-sm font-normal leading-[1.5]">
               {t.map.noPreviewAsset}
@@ -98,16 +116,18 @@ export function IssuePreviewCard({
           </div>
         )}
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label={t.map.closePreview}
-          className="absolute top-2 right-2 min-h-12 min-w-12 rounded-xl border border-border bg-card/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-card md:min-h-9 md:min-w-9"
-        >
-          <XIcon className="size-4" aria-hidden="true" />
-        </Button>
+        {!embedded && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label={t.map.closePreview}
+            className="absolute top-2 right-2 min-h-12 min-w-12 rounded-xl border border-border bg-card/90 text-foreground shadow-sm backdrop-blur-sm hover:bg-card md:min-h-9 md:min-w-9"
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       <div className="space-y-3 p-4">
@@ -157,19 +177,19 @@ export function IssuePreviewCard({
         </div>
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,116px),1fr))] gap-2">
-          <div className="min-w-0 rounded-xl border border-border bg-background px-3 py-2">
-            <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
+          <div className="min-w-0 rounded-xl border border-border bg-muted/35 px-3 py-2.5">
+            <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.4] text-muted-foreground">
               {t.map.evidenceCountLabel}
             </p>
-            <p className="text-base font-semibold leading-[1.5] text-foreground tabular-nums">
+            <p className="mt-0.5 text-base font-semibold leading-[1.3] text-foreground tabular-nums">
               {formatNumber(properties.evidenceCount)}
             </p>
           </div>
-          <div className="min-w-0 rounded-xl border border-border bg-background px-3 py-2">
-            <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.5] text-muted-foreground">
+          <div className="min-w-0 rounded-xl border border-[var(--mint-border)] bg-[var(--mint)]/55 px-3 py-2.5">
+            <p className="break-words [overflow-wrap:anywhere] text-sm font-normal leading-[1.4] text-[var(--mint-ink)]">
               {t.map.confirmCountLabel}
             </p>
-            <p className="text-base font-semibold leading-[1.5] text-foreground tabular-nums">
+            <p className="mt-0.5 text-base font-semibold leading-[1.3] text-[var(--mint-ink)] tabular-nums">
               {formatNumber(properties.confirmCount)}
             </p>
           </div>
@@ -214,7 +234,7 @@ export function IssuePreviewCard({
 
         <Button
           asChild
-          className="min-h-12 w-full rounded-xl bg-primary text-sm font-semibold leading-[1.5] text-primary-foreground hover:bg-[var(--primary-hover)] md:min-h-10"
+          className="min-h-12 w-full rounded-xl bg-foreground text-sm font-semibold leading-[1.5] text-card shadow-[var(--shadow-card)] hover:bg-foreground/90 md:min-h-10"
         >
           <Link href={`/issues/${encodeURIComponent(properties.id)}`}>
             <span>{t.map.viewTimelineCta}</span>

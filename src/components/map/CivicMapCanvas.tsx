@@ -33,6 +33,12 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 
 export const CLUSTERED_SOURCE_ID = 'issues-clustered-source';
 export const HEATMAP_SOURCE_ID = 'issues-heatmap-source';
+/**
+ * OpenFreeMap Positron serves single-font glyph stacks only (Noto Sans Bold /
+ * Regular / Italic). Multi-font arrays cause MapLibre to request a comma-joined
+ * fontstack URL that returns HTTP 404.
+ */
+export const CLUSTER_COUNT_FONT = ['Noto Sans Bold'] as const;
 
 export interface FlyToTarget {
   lng: number;
@@ -44,9 +50,12 @@ export interface FlyToTarget {
 export interface CivicMapCanvasProps {
   featureCollection: MapFeatureCollection;
   selectedIssueId: string | null;
+  hoveredIssueId?: string | null;
   showHeatmap: boolean;
   flyToTarget: FlyToTarget | null;
+  resetViewNonce?: number;
   onSelectIssue: (feature: MapFeature | null) => void;
+  onHoverIssue?: (issueId: string | null) => void;
   onResetFilters: () => void;
   onTileErrorChange?: (hasError: boolean) => void;
   onSwitchToListView?: () => void;
@@ -104,6 +113,33 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+const CLUSTER_HALO_LAYER: LayerProps = {
+  id: 'clusters-halo',
+  type: 'circle',
+  source: CLUSTERED_SOURCE_ID,
+  filter: ['has', 'point_count'],
+  paint: {
+    'circle-color': [
+      'case',
+      ['>=', ['coalesce', ['get', 'maxSeverity'], 1], 5],
+      '#B91C1C',
+      ['==', ['coalesce', ['get', 'maxSeverity'], 1], 4],
+      '#C2410C',
+      '#1D4ED8',
+    ],
+    'circle-radius': [
+      'step',
+      ['get', 'point_count'],
+      30,
+      5,
+      38,
+      12,
+      46,
+    ],
+    'circle-opacity': 0.18,
+  },
+};
+
 const CLUSTER_LAYER: LayerProps = {
   id: 'clusters',
   type: 'circle',
@@ -127,20 +163,20 @@ const CLUSTER_LAYER: LayerProps = {
       12,
       30,
     ],
-    'circle-stroke-width': 2,
+    'circle-stroke-width': 2.5,
     'circle-stroke-color': '#FFFFFF',
-    'circle-opacity': 0.94,
+    'circle-opacity': 0.96,
   },
 };
 
-const CLUSTER_COUNT_LAYER: LayerProps = {
+export const CLUSTER_COUNT_LAYER: LayerProps = {
   id: 'cluster-count',
   type: 'symbol',
   source: CLUSTERED_SOURCE_ID,
   filter: ['has', 'point_count'],
   layout: {
     'text-field': '{point_count_abbreviated}',
-    'text-font': ['Noto Sans Bold', 'Noto Sans Regular'],
+    'text-font': [...CLUSTER_COUNT_FONT],
     'text-size': 13,
     'text-allow-overlap': true,
   },
@@ -158,9 +194,12 @@ const CLUSTER_PROPERTIES: Record<string, unknown> = {
 export function CivicMapCanvas({
   featureCollection,
   selectedIssueId,
+  hoveredIssueId = null,
   showHeatmap,
   flyToTarget,
+  resetViewNonce = 0,
   onSelectIssue,
+  onHoverIssue,
   onResetFilters,
   onTileErrorChange,
   onSwitchToListView,
@@ -168,6 +207,7 @@ export function CivicMapCanvas({
   const { locale, t } = useI18n();
   const mapRef = useRef<MapRef | null>(null);
   const lastHandledNonceRef = useRef<number | null>(null);
+  const lastResetNonceRef = useRef<number>(resetViewNonce);
   const [tileError, setTileError] = useState(false);
   const [tileBannerDismissed, setTileBannerDismissed] = useState(false);
 
@@ -249,6 +289,44 @@ export function CivicMapCanvas({
     [showHeatmap],
   );
 
+  const hoveredPointRingLayer = useMemo<LayerProps>(
+    () => ({
+      id: 'hovered-point-ring',
+      type: 'circle',
+      source: CLUSTERED_SOURCE_ID,
+      filter: [
+        'all',
+        ['!', ['has', 'point_count']],
+        ['==', ['get', 'id'], hoveredIssueId ?? ''],
+      ],
+      paint: {
+        'circle-color': '#1D4ED8',
+        'circle-radius': 17,
+        'circle-opacity': 0.22,
+      },
+    }),
+    [hoveredIssueId],
+  );
+
+  const selectedPointRingLayer = useMemo<LayerProps>(
+    () => ({
+      id: 'unclustered-point-ring',
+      type: 'circle',
+      source: CLUSTERED_SOURCE_ID,
+      filter: [
+        'all',
+        ['!', ['has', 'point_count']],
+        ['==', ['get', 'id'], selectedIssueId ?? ''],
+      ],
+      paint: {
+        'circle-color': '#0F1E3A',
+        'circle-radius': 22,
+        'circle-opacity': 0.2,
+      },
+    }),
+    [selectedIssueId],
+  );
+
   const unclusteredPointLayer = useMemo<LayerProps>(
     () => ({
       id: 'unclustered-point',
@@ -269,19 +347,33 @@ export function CivicMapCanvas({
         'circle-radius': [
           'case',
           ['==', ['get', 'id'], selectedIssueId ?? ''],
-          11,
+          12,
+          ['==', ['get', 'id'], hoveredIssueId ?? ''],
+          10.5,
           8,
         ],
+        'circle-opacity': selectedIssueId
+          ? [
+              'case',
+              ['==', ['get', 'id'], selectedIssueId],
+              1,
+              ['==', ['get', 'id'], hoveredIssueId ?? ''],
+              0.95,
+              0.52,
+            ]
+          : 0.96,
         'circle-stroke-width': [
           'case',
           ['==', ['get', 'id'], selectedIssueId ?? ''],
-          3,
+          3.5,
+          ['==', ['get', 'id'], hoveredIssueId ?? ''],
+          2.5,
           2,
         ],
         'circle-stroke-color': '#FFFFFF',
       },
     }),
-    [selectedIssueId],
+    [hoveredIssueId, selectedIssueId],
   );
 
   if (webgl2Supported === true) {
@@ -304,6 +396,22 @@ export function CivicMapCanvas({
       duration: prefersReducedMotion() ? 0 : 750,
     });
   }, [flyToTarget]);
+
+  // Handle explicit reset-view action returning to full Delhi NCR bounds.
+  useEffect(() => {
+    if (resetViewNonce === lastResetNonceRef.current) {
+      return;
+    }
+    lastResetNonceRef.current = resetViewNonce;
+    const mapInstance = mapRef.current?.getMap();
+    if (!mapInstance) {
+      return;
+    }
+    mapInstance.fitBounds(DELHI_NCR_BOUNDS, {
+      padding: { top: 120, right: 56, bottom: 72, left: 56 },
+      duration: prefersReducedMotion() ? 0 : 650,
+    });
+  }, [resetViewNonce]);
 
   // Defensive teardown to avoid React 19 Strict Mode WebGL2 context leaks.
   useEffect(() => {
@@ -381,12 +489,26 @@ export function CivicMapCanvas({
     }
   }, []);
 
+  const handleMouseMove = useCallback(
+    (event: MapLayerMouseEvent) => {
+      const feature = event.features?.[0];
+      const props = feature?.properties as Record<string, unknown> | undefined;
+      if (props && props.cluster !== true && typeof props.id === 'string') {
+        onHoverIssue?.(props.id);
+      } else {
+        onHoverIssue?.(null);
+      }
+    },
+    [onHoverIssue],
+  );
+
   const handleMouseLeave = useCallback(() => {
     const canvas = mapRef.current?.getMap()?.getCanvas();
     if (canvas) {
       canvas.style.cursor = '';
     }
-  }, []);
+    onHoverIssue?.(null);
+  }, [onHoverIssue]);
 
   const handleMapError = useCallback(() => {
     setTileError(true);
@@ -431,11 +553,14 @@ export function CivicMapCanvas({
         mapStyle={mapStyleUrl}
         initialViewState={{
           bounds: DELHI_NCR_BOUNDS,
-          fitBoundsOptions: { padding: 72 },
+          fitBoundsOptions: {
+            padding: { top: 120, right: 56, bottom: 72, left: 56 },
+          },
         }}
         interactiveLayerIds={['clusters', 'unclustered-point']}
         onClick={handleMapClick}
         onMouseEnter={handleMouseEnter}
+        onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onError={handleMapError}
         onLoad={handleMapLoad}
@@ -462,8 +587,11 @@ export function CivicMapCanvas({
           clusterRadius={50}
           clusterProperties={CLUSTER_PROPERTIES}
         >
+          <Layer {...CLUSTER_HALO_LAYER} />
           <Layer {...CLUSTER_LAYER} />
           <Layer {...CLUSTER_COUNT_LAYER} />
+          <Layer {...hoveredPointRingLayer} />
+          <Layer {...selectedPointRingLayer} />
           <Layer {...unclusteredPointLayer} />
         </Source>
 
