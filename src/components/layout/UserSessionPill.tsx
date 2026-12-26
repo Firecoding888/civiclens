@@ -25,12 +25,23 @@ import { cn } from '@/lib/utils';
 export interface UserSessionPillProps {
   className?: string;
   align?: 'start' | 'center' | 'end';
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  variant?: 'header' | 'sidebar';
   onActionComplete?: () => void;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CL';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
 export function UserSessionPill({
   className,
   align = 'end',
+  side = 'bottom',
+  variant = 'header',
   onActionComplete,
 }: UserSessionPillProps) {
   const router = useRouter();
@@ -120,35 +131,67 @@ export function UserSessionPill({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={t.auth.accountMenuLabel}
-          data-testid="user-session-pill"
-          className={cn(
-            'inline-flex min-h-12 md:min-h-9 max-w-full items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[14px] leading-[1.5] font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-            className,
-          )}
-        >
-          <span className="max-w-[100px] sm:max-w-[140px] truncate leading-[1.5]">
-            {user.displayName}
-          </span>
-          <span
+        {variant === 'sidebar' ? (
+          <button
+            type="button"
+            aria-label={t.auth.accountMenuLabel}
+            data-testid="user-session-pill"
             className={cn(
-              'hidden sm:inline-flex items-center rounded-full border px-2 py-0.5 text-[14px] leading-[1.5] font-semibold',
-              roleBadgeClass,
+              'flex min-h-12 w-full items-center gap-3 rounded-xl border border-white/12 bg-white/8 px-3 py-2.5 text-left transition-colors hover:bg-white/14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 focus-visible:ring-offset-foreground',
+              className,
             )}
           >
-            {roleLabel}
-          </span>
-          <ChevronDownIcon
-            aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-        </button>
+            <span
+              aria-hidden="true"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--mint)] text-[14px] leading-none font-semibold text-foreground"
+            >
+              {getInitials(user.displayName)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] leading-[1.35] font-semibold text-card">
+                {user.displayName}
+              </span>
+              <span className="block truncate text-[14px] leading-[1.35] font-normal text-white/75">
+                {roleLabel}
+              </span>
+            </span>
+            <ChevronDownIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 text-white/70"
+            />
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={t.auth.accountMenuLabel}
+            data-testid="user-session-pill"
+            className={cn(
+              'inline-flex min-h-12 md:min-h-9 max-w-full items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[14px] leading-[1.5] font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+              className,
+            )}
+          >
+            <span className="max-w-[100px] sm:max-w-[140px] truncate leading-[1.5]">
+              {user.displayName}
+            </span>
+            <span
+              className={cn(
+                'hidden sm:inline-flex items-center rounded-full border px-2 py-0.5 text-[14px] leading-[1.5] font-semibold',
+                roleBadgeClass,
+              )}
+            >
+              {roleLabel}
+            </span>
+            <ChevronDownIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </button>
+        )}
       </PopoverTrigger>
 
       <PopoverContent
         align={align}
+        side={side}
         sideOffset={8}
         data-lenis-prevent
         className="w-72 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card-hover)]"
