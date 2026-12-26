@@ -44,17 +44,58 @@
 
 ## Product Preview
 
-> **Screenshot Status:** Live Chromium screenshots are **not yet committed** to `docs/assets/screenshots/` (headless Chromium was not installed in the build environment). Rather than fabricating or mocking captures, use the checklist below—and [`docs/assets/screenshots/README.md`](docs/assets/screenshots/README.md)—to add verified screenshots once captured from a running browser.
+Captured locally from seeded Delhi NCR demo fixtures (`DATA_SOURCE=local`, `AUTH_MODE=local`) at `1440×900` desktop via Chrome. No live production metrics or real user data are shown.
 
-| Experience | Route | Target Asset Path | Status |
-| --- | --- | --- | --- |
-| **Landing Page** (Hero + `3→1` Convergence) | `/` | `docs/assets/screenshots/landing-desktop.png` | Pending capture |
-| **Resident Dashboard** (KPIs + Scoped Cluster Chart) | `/dashboard` | `docs/assets/screenshots/dashboard-desktop.png` | Pending capture |
-| **Civic Intelligence Map** (Split Workbench + Liquid Glass Bar) | `/map` | `docs/assets/screenshots/map-desktop.png` | Pending capture |
-| **AI Reporting Studio** (2-Column Wizard + Guidance Rail) | `/report` | `docs/assets/screenshots/report-desktop.png` | Pending capture |
-| **Moderator Workbench** (Queue + Duplicate Spotlight) | `/moderator` | `docs/assets/screenshots/moderator-desktop.png` | Pending capture |
-| **Issue Accountability Timeline** (`8/4` Layout + Evidence Gallery) | `/issues/dl-rd-001` | `docs/assets/screenshots/timeline-desktop.png` | Pending capture |
-| **Sign In & Demo Personas** (Segmented Form + Persona Rows) | `/sign-in` | `docs/assets/screenshots/sign-in-desktop.png` | Pending capture |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/landing-desktop.png"><img src="docs/assets/screenshots/landing-desktop.png" alt="CivicLens landing page hero with 3-to-1 Bezier convergence diagram and Delhi NCR skyline backdrop" width="100%" /></a><br/>
+      <sub><strong>Landing Page</strong> (<code>/</code>) — Editorial hero &amp; 3→1 evidence convergence</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/dashboard-desktop.png"><img src="docs/assets/screenshots/dashboard-desktop.png" alt="CivicLens Resident Dashboard showing floating Deep Navy sidebar, four KPI cards, scoped cluster impact chart, and recent evidence activity" width="100%" /></a><br/>
+      <sub><strong>Resident Dashboard</strong> (<code>/dashboard</code>) — KPIs &amp; resident-scoped cluster chart</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/map-desktop.png"><img src="docs/assets/screenshots/map-desktop.png" alt="CivicLens Civic Intelligence Map split workbench with OpenFreeMap Delhi NCR clusters, Liquid Glass floating toolbar, and contextual Intelligence Panel" width="100%" /></a><br/>
+      <sub><strong>Civic Intelligence Map</strong> (<code>/map</code>) — Split workbench &amp; Liquid Glass toolbar</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/report-desktop.png"><img src="docs/assets/screenshots/report-desktop.png" alt="CivicLens two-column AI Reporting Studio with Mint editorial guidance rail, connected three-step stepper, photo upload zone, and voice note selector" width="100%" /></a><br/>
+      <sub><strong>AI Reporting Studio</strong> (<code>/report</code>) — 2-column wizard &amp; guidance rail</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/moderator-desktop.png"><img src="docs/assets/screenshots/moderator-desktop.png" alt="CivicLens Moderator Triage Workspace on the Duplicate Review tab with pinned Duplicate Comparison spotlight comparing dl-rh-004 and dl-wl-003" width="100%" /></a><br/>
+      <sub><strong>Moderator Workbench</strong> (<code>/moderator</code>) — Duplicate Review &amp; pinned comparison</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/timeline-desktop.png"><img src="docs/assets/screenshots/timeline-desktop.png" alt="CivicLens Issue Accountability Timeline for hr-gg-002 water main overflow showing connected vertical events, AI Decision provenance popover trigger, evidence gallery, and issue details rail" width="100%" /></a><br/>
+      <sub><strong>Accountability Timeline</strong> (<code>/issues/hr-gg-002</code>) — Connected spine &amp; evidence gallery</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>More Views — Sign In &amp; Civic Analyst Drawer</strong></summary>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/sign-in-desktop.png"><img src="docs/assets/screenshots/sign-in-desktop.png" alt="CivicLens Sign In page with centered segmented control, Cognito info notice, and compact horizontal demo persona rows for Resident, Moderator, and Analyst" width="100%" /></a><br/>
+      <sub><strong>Sign In &amp; Demo Personas</strong> (<code>/sign-in</code>) — Segmented auth form &amp; persona rows</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/assets/screenshots/map-analyst-drawer.png"><img src="docs/assets/screenshots/map-analyst-drawer.png" alt="CivicLens floating Civic Analyst Drawer over blurred Deep Navy map scrim showing duplicate noise reduction and SLA aging bucket bar chart" width="100%" /></a><br/>
+      <sub><strong>Civic Analyst Drawer</strong> (<code>/map</code>) — Floating analytics panel &amp; SLA aging chart</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
 
 <details>
 <summary><strong>Preview included editorial evidence vectors (5 SVGs in <code>public/seed-evidence/</code>)</strong></summary>
@@ -64,6 +105,29 @@
 | <img src="public/seed-evidence/pothole-preview.svg" width="150" alt="Pothole evidence illustration" /> | <img src="public/seed-evidence/drainage-preview.svg" width="150" alt="Drainage evidence illustration" /> | <img src="public/seed-evidence/garbage-preview.svg" width="150" alt="Garbage evidence illustration" /> | <img src="public/seed-evidence/streetlight-preview.svg" width="150" alt="Streetlight evidence illustration" /> | <img src="public/seed-evidence/water-leak-preview.svg" width="150" alt="Water leakage evidence illustration" /> |
 
 </details>
+
+### Responsive &amp; Bilingual Experience (Mobile &amp; Hindi)
+
+All layouts adapt down to `390×844` mobile viewports with zero horizontal overflow, and toggle cleanly between English and Hindi (`Noto Sans Devanagari`, Western `0–9` numerals).
+
+<table>
+  <tr>
+    <td align="center" width="24%">
+      <a href="docs/assets/screenshots/landing-mobile.png"><img src="docs/assets/screenshots/landing-mobile.png" alt="CivicLens landing page rendered on a 390 by 844 mobile viewport with zero horizontal overflow" width="200" /></a><br/>
+      <sub><strong>Landing (Mobile)</strong><br/><code>390×844</code></sub>
+    </td>
+    <td align="center" width="24%">
+      <a href="docs/assets/screenshots/map-mobile.png"><img src="docs/assets/screenshots/map-mobile.png" alt="CivicLens Civic Intelligence Map on a 390 by 844 mobile viewport showing compact floating search card, cluster map, and bottom summary bar" width="200" /></a><br/>
+      <sub><strong>Intelligence Map (Mobile)</strong><br/><code>390×844</code></sub>
+    </td>
+    <td align="center" width="52%">
+      <a href="docs/assets/screenshots/dashboard-hi-desktop.png"><img src="docs/assets/screenshots/dashboard-hi-desktop.png" alt="CivicLens Resident Dashboard switched to Hindi showing Devanagari UI labels, KPI cards, and scoped cluster chart with Western numerals" width="100%" /></a><br/>
+      <sub><strong>Resident Dashboard (Hindi · <code>हिं</code>)</strong><br/><code>1440×900</code> · <code>Noto Sans Devanagari</code></sub>
+    </td>
+  </tr>
+</table>
+
+See [`docs/assets/screenshots/README.md`](docs/assets/screenshots/README.md) for the complete asset manifest and capture notes.
 
 ---
 
@@ -282,7 +346,7 @@ civiclens/
 │   ├── functions/              # ai-pipeline & health-probe Lambdas
 │   └── storage/                # S3 evidence bucket rules
 ├── docs/                       # Architecture, demo script & deployment runbooks
-│   ├── assets/screenshots/     # Screenshot capture checklist & future PNG captures
+│   ├── assets/screenshots/     # Verified desktop, mobile & Hindi PNG captures + manifest
 │   └── runbooks/               # Sandbox bootstrap reference
 ├── drizzle/                    # SQL migrations (PostGIS + pgvector)
 ├── e2e/                        # Playwright E2E smoke suite
@@ -342,7 +406,7 @@ npm run smoke:aws           # Live AWS smoke checks (requires provisioned stack)
 
 - [x] **v1.0 — Hackathon MVP:** Core architecture, local & AWS hexagonal adapters, Auth/RBAC, Resident Dashboard, MapLibre map, AI Reporting Assistant, Duplicate Detection, Evidence Timeline, Moderator Workbench, tests, and docs.
 - [x] **v1.1 — Premium UI/UX Polish:** Editorial design tokens, upgraded evidence SVGs, landing `3→1` Bezier convergence diagram, scoped Resident impact chart, Moderator `7/5` workbench, Map split workbench + Liquid Glass toolbar + OpenFreeMap glyph fix, 2-column Reporting Studio, Sign-In redesign, floating rounded drawers/dialogs/sidebar, Timeline `8/4` gallery layout, and single-RAF motion hygiene.
-- [ ] **Next — Live AWS Provisioning & Calibration:** Provision `ap-south-1` stack (`INFRA-01`–`INFRA-04`), capture committed browser screenshots under `docs/assets/screenshots/`, run Playwright E2E in CI, calibrate Hinglish Transcribe accuracy, and tune duplicate scoring thresholds (`0.60`/`0.88`) on live Bedrock embeddings.
+- [ ] **Next — Live AWS Provisioning & Calibration:** Provision `ap-south-1` stack (`INFRA-01`–`INFRA-04`), run Playwright E2E in CI, calibrate Hinglish Transcribe accuracy, and tune duplicate scoring thresholds (`0.60`/`0.88`) on live Bedrock embeddings.
 
 ---
 
