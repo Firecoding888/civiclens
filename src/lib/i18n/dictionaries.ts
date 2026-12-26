@@ -349,6 +349,11 @@ export interface Dictionary {
   reportWizard: {
     pageTitle: string;
     pageSubtitle: string;
+    railHeading: string;
+    railChecklist1: string;
+    railChecklist2: string;
+    railChecklist3: string;
+    railPrivacyNote: string;
     step1Title: string;
     step2Title: string;
     step3Title: string;
@@ -1201,6 +1206,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       pageTitle: 'AI Reporting Assistant',
       pageSubtitle:
         'Capture photo, voice, or text evidence in English, Hindi, or Hinglish to create a verified Delhi NCR civic record.',
+      railHeading: 'Report an issue in 3 simple steps',
+      railChecklist1: 'Capture evidence (photo, voice, or text)',
+      railChecklist2: 'AI classifies & checks for duplicates',
+      railChecklist3: 'Submit for transparent civic action',
+      railPrivacyNote:
+        'EXIF location metadata is stripped in your browser before upload.',
       step1Title: 'Capture',
       step2Title: 'AI Review',
       step3Title: 'Confirm & Submit',
@@ -2103,6 +2114,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       pageTitle: 'AI रिपोर्टिंग सहायक',
       pageSubtitle:
         'सत्यापित दिल्ली एनसीआर नागरिक रिकॉर्ड बनाने के लिए अंग्रेज़ी, हिंदी या हिंग्लिश में फोटो, आवाज़ या टेक्स्ट साक्ष्य दर्ज करें।',
+      railHeading: '3 आसान चरणों में समस्या दर्ज करें',
+      railChecklist1: 'साक्ष्य दर्ज करें (फोटो, आवाज़ या टेक्स्ट)',
+      railChecklist2: 'AI वर्गीकरण और डुप्लिकेट जांच करता है',
+      railChecklist3: 'पारदर्शी नागरिक कार्रवाई के लिए जमा करें',
+      railPrivacyNote:
+        'अपलोड से पहले आपके ब्राउज़र में EXIF मेटाडेटा स्वतः हटा दिया जाता है।',
       step1Title: 'साक्ष्य दर्ज करें',
       step2Title: 'AI समीक्षा',
       step3Title: 'पुष्टि और जमा करें',

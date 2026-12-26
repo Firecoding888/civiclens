@@ -807,4 +807,41 @@ describe('ReportWizardClient and ReportLocationPicker', () => {
       expect(content).not.toContain('public/vendor/maplibre-gl-worker.mjs');
     }
   });
+
+  it('renders the Mint editorial guidance rail with synced checklist and connected horizontal stepper in EN and HI', () => {
+    const { unmount } = render(
+      <I18nProvider initialLocale="en">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+
+    const rail = screen.getByTestId('report-guidance-rail');
+    expect(rail).toHaveTextContent('Report an issue in 3 simple steps');
+    expect(rail).toHaveTextContent('Capture evidence (photo, voice, or text)');
+    expect(rail).toHaveTextContent('EXIF location metadata is stripped');
+
+    const stepper = screen.getByRole('list', { name: 'Step 1 of 3' });
+    const step1 = stepper.querySelector('li[aria-current="step"]');
+    expect(step1).not.toBeNull();
+    expect(step1).toHaveTextContent('Capture');
+
+    unmount();
+
+    render(
+      <I18nProvider initialLocale="hi">
+        <ReportWizardClient
+          initialHideNamePublicly={false}
+          userDisplayName="Aarav Mehta"
+          isDemoMode={true}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('report-guidance-rail')).toHaveTextContent(
+      '3 आसान चरणों में समस्या दर्ज करें',
+    );
+  });
 });

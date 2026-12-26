@@ -188,7 +188,7 @@ export function StepConfirmSubmit({
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <Button
               asChild
-              className="min-h-12 rounded-xl bg-primary px-5 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+              className="min-h-12 rounded-xl bg-foreground px-5 text-[14px] leading-[1.5] font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
             >
               <Link href={`/issues/${submitResult.canonicalPublicKey}`}>
                 {t.reportWizard.viewIssueTimelineCta}
@@ -230,12 +230,12 @@ export function StepConfirmSubmit({
         <CardContent className="px-6">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-5">
             {photoPreviewUrl && (
-              <div className="overflow-hidden rounded-2xl border border-border bg-muted/30">
+              <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border bg-muted/30">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={photoPreviewUrl}
                   alt={t.reportWizard.photoHeading}
-                  className="h-48 w-full object-cover"
+                  className="h-full w-full object-cover"
                 />
               </div>
             )}
@@ -393,7 +393,7 @@ export function StepConfirmSubmit({
           type="button"
           disabled={isSubmitting}
           onClick={onSubmit}
-          className="min-h-12 rounded-xl bg-primary px-6 text-[16px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+          className="min-h-12 rounded-xl bg-foreground px-6 text-[16px] leading-[1.5] font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
         >
           <SendIcon aria-hidden="true" className="size-4" />
           <span>

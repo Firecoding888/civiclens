@@ -9,6 +9,7 @@ import {
   Trash2Icon,
   UploadIcon,
   WandSparklesIcon,
+  XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -80,6 +81,7 @@ export function StepCapture({
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [compressing, setCompressing] = useState(false);
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const photoPreviewUrl = useMemo(
     () => (photo ? URL.createObjectURL(photo.file) : null),
     [photo],
@@ -183,13 +185,25 @@ export function StepCapture({
 
             {photo && photoPreviewUrl ? (
               <div className="space-y-3">
-                <div className="overflow-hidden rounded-2xl border border-border bg-muted/30">
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border bg-muted/30">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photoPreviewUrl}
                     alt={t.reportWizard.photoHeading}
-                    className="h-52 w-full object-cover"
+                    className="h-full w-full object-cover"
                   />
+                  <button
+                    type="button"
+                    disabled={isBusy || compressing}
+                    onClick={() => {
+                      setPhotoError(null);
+                      onPhotoChange(null);
+                    }}
+                    aria-label={t.reportWizard.photoRemove}
+                    className="absolute top-2.5 right-2.5 inline-flex size-9 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-card hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                  >
+                    <XIcon aria-hidden="true" className="size-4" />
+                  </button>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge className="min-h-7 max-w-full rounded-full border border-mint-border bg-mint px-3 py-1 text-[14px] leading-[1.5] font-semibold text-mint-ink tabular-nums whitespace-normal break-words [overflow-wrap:anywhere]">
@@ -198,32 +212,16 @@ export function StepCapture({
                       formatBytesKb(photo.compressedBytes),
                     )}
                   </Badge>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={isBusy || compressing}
-                      onClick={() => photoInputRef.current?.click()}
-                      className="min-h-12 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold"
-                    >
-                      <UploadIcon aria-hidden="true" className="size-4" />
-                      {t.reportWizard.photoReplace}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={isBusy || compressing}
-                      onClick={() => {
-                        setPhotoError(null);
-                        onPhotoChange(null);
-                      }}
-                      aria-label={t.reportWizard.photoRemove}
-                      className="min-h-12 min-w-12 rounded-xl px-3 text-[14px] leading-[1.5] font-semibold text-destructive hover:bg-[var(--status-error-bg)] hover:text-destructive"
-                    >
-                      <Trash2Icon aria-hidden="true" className="size-4" />
-                      <span>{t.reportWizard.photoRemove}</span>
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isBusy || compressing}
+                    onClick={() => photoInputRef.current?.click()}
+                    className="min-h-11 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold"
+                  >
+                    <UploadIcon aria-hidden="true" className="size-4" />
+                    {t.reportWizard.photoReplace}
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -231,15 +229,25 @@ export function StepCapture({
                 type="button"
                 disabled={isBusy || compressing}
                 onClick={() => photoInputRef.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingPhoto(true);
+                }}
+                onDragLeave={() => setIsDraggingPhoto(false)}
                 onDrop={(e) => {
                   e.preventDefault();
+                  setIsDraggingPhoto(false);
                   void handlePhotoSelect(e.dataTransfer.files?.[0]);
                 }}
-                className="flex min-h-44 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-6 text-center transition-[border-color,background-color] hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+                className={cn(
+                  'flex min-h-48 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-6 text-center transition-[border-color,background-color,transform] focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50',
+                  isDraggingPhoto
+                    ? 'border-primary bg-primary/8 scale-[1.01]'
+                    : 'border-border bg-muted/25 hover:border-primary/50 hover:bg-primary/5',
+                )}
               >
-                <div className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-[var(--shadow-card)]">
-                  <CameraIcon aria-hidden="true" className="size-6" />
+                <div className="flex size-12 items-center justify-center rounded-full border border-border bg-card text-primary shadow-[var(--shadow-card)]">
+                  <UploadIcon aria-hidden="true" className="size-5" />
                 </div>
                 <span className="text-[16px] leading-[1.5] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
                   {compressing
@@ -479,7 +487,7 @@ export function StepCapture({
           type="button"
           disabled={isBusy || voiceRecorder.isRecording || !canProceed}
           onClick={onRunPrimaryAction}
-          className="min-h-12 rounded-xl bg-primary px-6 text-[16px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+          className="min-h-12 rounded-xl bg-foreground px-6 text-[16px] leading-[1.5] font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
         >
           <WandSparklesIcon aria-hidden="true" className="size-4" />
           <span>

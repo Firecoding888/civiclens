@@ -526,7 +526,7 @@ export function StepAiReview({
           type="button"
           disabled={isBusy || !canContinueToConfirm}
           onClick={onNext}
-          className="min-h-12 rounded-xl bg-primary px-6 text-[16px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+          className="min-h-12 rounded-xl bg-foreground px-6 text-[16px] leading-[1.5] font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
         >
           <span>{t.reportWizard.next}</span>
           <ArrowRightIcon aria-hidden="true" className="size-4" />

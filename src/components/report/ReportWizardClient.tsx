@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckIcon } from 'lucide-react';
+import { CameraIcon, CheckIcon, ShieldCheckIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Progress } from '@/components/ui/progress';
@@ -817,83 +817,201 @@ export function ReportWizardClient({
     { num: 3, label: t.reportWizard.step3Title },
   ];
 
+  const hasCapturedEvidence =
+    Boolean(photo) ||
+    descriptionText.trim().length > 0 ||
+    Boolean(voiceRecorder.audioBlob);
+
+  const railChecklist: ReadonlyArray<{
+    key: string;
+    label: string;
+    done: boolean;
+    active: boolean;
+  }> = [
+    {
+      key: 'capture',
+      label: t.reportWizard.railChecklist1,
+      done: hasCapturedEvidence || step > 1 || Boolean(submitResult),
+      active: step === 1 && !submitResult,
+    },
+    {
+      key: 'review',
+      label: t.reportWizard.railChecklist2,
+      done: extraction !== null || step > 2 || Boolean(submitResult),
+      active: step === 2 && !submitResult,
+    },
+    {
+      key: 'submit',
+      label: t.reportWizard.railChecklist3,
+      done: Boolean(submitResult),
+      active: step === 3 && !submitResult,
+    },
+  ];
+
+  const isHi = locale === 'hi';
+
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6 overflow-x-clip">
-      {/* Header & Stepper */}
-      <div className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] md:p-6">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <h2 className="font-display text-[24px] leading-[1.3] font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+    <div className="mx-auto w-full min-w-0 max-w-6xl overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] lg:flex">
+      {/* Left: Mint Editorial Guidance Rail */}
+      <aside
+        data-testid="report-guidance-rail"
+        className="relative flex flex-col justify-between gap-6 border-b border-[var(--mint-border)] bg-gradient-to-b from-[var(--mint)] via-[var(--mint)]/75 to-card p-6 lg:w-[320px] lg:shrink-0 lg:border-r lg:border-b-0 lg:p-7 xl:w-[348px]"
+      >
+        <div className="space-y-5">
+          {/* Calm editorial emblem card */}
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex size-14 items-center justify-center rounded-2xl border border-[var(--mint-border)] bg-card/90 text-foreground shadow-[var(--shadow-card)]">
+              <CameraIcon aria-hidden="true" className="size-6 text-primary" />
+            </span>
+            {isDemoMode && (
+              <span className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-3 py-0.5 text-[14px] leading-[1.4] font-semibold text-[var(--civic-orange)]">
+                {t.footer.localDemoMode}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <p
+              lang={isHi ? 'hi' : undefined}
+              className="text-[14px] leading-[1.4] font-semibold text-[var(--mint-ink)]"
+            >
               {t.reportWizard.pageTitle}
+            </p>
+            <h2
+              lang={isHi ? 'hi' : undefined}
+              className={cn(
+                'font-display text-[24px] font-semibold text-foreground break-words [overflow-wrap:anywhere]',
+                isHi ? 'leading-[1.5]' : 'leading-[1.25]',
+              )}
+            >
+              {t.reportWizard.railHeading}
             </h2>
-            <p className="text-[16px] leading-[1.6] font-normal text-muted-foreground break-words [overflow-wrap:anywhere]">
+            <p className="text-[14px] leading-[1.55] font-normal text-muted-foreground break-words [overflow-wrap:anywhere]">
               {t.reportWizard.pageSubtitle}
             </p>
           </div>
-          {isDemoMode && (
-            <span className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--civic-orange)]">
-              {t.footer.localDemoMode}
-            </span>
-          )}
-        </div>
 
-        <ol
-          aria-label={t.reportWizard.stepOfTemplate
-            .replace('{current}', String(step))
-            .replace('{total}', '3')}
-          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-2"
-        >
-          {stepItems.map((item) => {
-            const isCurrent = step === item.num && !submitResult;
-            const isDone = step > item.num || Boolean(submitResult);
-            return (
-              <li
-                key={item.num}
-                aria-current={isCurrent ? 'step' : undefined}
-                className={cn(
-                  'flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl border px-3.5 py-2 text-[14px] leading-[1.5] font-semibold',
-                  isDone
-                    ? 'border-mint-border bg-mint text-mint-ink'
-                    : isCurrent
-                      ? 'border-primary bg-primary/5 text-foreground'
-                      : 'border-border bg-muted/30 text-muted-foreground',
-                )}
-              >
+          {/* Live synced 3-step checklist */}
+          <ul className="space-y-3" aria-label={t.reportWizard.railHeading}>
+            {railChecklist.map((item) => (
+              <li key={item.key} className="flex items-start gap-2.5">
                 <span
+                  aria-hidden="true"
                   className={cn(
-                    'flex size-6 shrink-0 items-center justify-center rounded-full text-[14px] leading-[1.5] font-semibold tabular-nums',
-                    isDone
-                      ? 'bg-mint-ink text-card'
-                      : isCurrent
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-card text-muted-foreground border border-border',
+                    'mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                    item.done
+                      ? 'border-[var(--mint-ink)] bg-[var(--mint-ink)] text-card'
+                      : item.active
+                        ? 'border-foreground bg-foreground text-card'
+                        : 'border-border bg-card text-muted-foreground',
                   )}
                 >
-                  {isDone ? (
-                    <CheckIcon aria-hidden="true" className="size-3.5" />
+                  {item.done ? (
+                    <CheckIcon className="size-3" />
                   ) : (
-                    item.num
+                    <span className="size-1.5 rounded-full bg-current" />
                   )}
                 </span>
                 <span
-                  className="min-w-0 break-words [overflow-wrap:anywhere]"
-                  lang={locale === 'hi' ? 'hi' : undefined}
+                  lang={isHi ? 'hi' : undefined}
+                  className={cn(
+                    'text-[14px] leading-[1.45] break-words [overflow-wrap:anywhere]',
+                    item.done || item.active
+                      ? 'font-semibold text-foreground'
+                      : 'font-normal text-muted-foreground',
+                  )}
                 >
                   {item.label}
                 </span>
               </li>
-            );
-          })}
-        </ol>
+            ))}
+          </ul>
+        </div>
 
-        <Progress
-          value={progressValue}
-          aria-label={t.reportWizard.stepOfTemplate
-            .replace('{current}', String(step))
-            .replace('{total}', '3')}
-          className="h-2 w-full"
-        />
-      </div>
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--mint-border)]/80 bg-card/80 px-3.5 py-2.5 text-[14px] leading-[1.45] text-muted-foreground">
+          <ShieldCheckIcon
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-[var(--mint-ink)]"
+          />
+          <p lang={isHi ? 'hi' : undefined}>{t.reportWizard.railPrivacyNote}</p>
+        </div>
+      </aside>
+
+      {/* Right: Spacious Assistant Workspace + Connected Horizontal Stepper */}
+      <div className="min-w-0 flex-1 space-y-6 p-5 sm:p-6 md:p-7">
+        <div className="space-y-4">
+          <ol
+            aria-label={t.reportWizard.stepOfTemplate
+              .replace('{current}', String(step))
+              .replace('{total}', '3')}
+            className="flex items-center justify-between gap-2"
+          >
+            {stepItems.map((item, idx) => {
+              const isCurrent = step === item.num && !submitResult;
+              const isDone = step > item.num || Boolean(submitResult);
+              const isLast = idx === stepItems.length - 1;
+              return (
+                <li
+                  key={item.num}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className={cn(
+                    'flex min-w-0 items-center gap-2',
+                    !isLast && 'flex-1',
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={cn(
+                        'flex size-8 shrink-0 items-center justify-center rounded-full border text-[14px] leading-[1] font-semibold tabular-nums transition-colors',
+                        isDone
+                          ? 'border-[var(--mint-ink)] bg-[var(--mint-ink)] text-card'
+                          : isCurrent
+                            ? 'border-foreground bg-foreground text-card shadow-[var(--shadow-card)]'
+                            : 'border-border bg-muted/40 text-muted-foreground',
+                      )}
+                    >
+                      {isDone ? (
+                        <CheckIcon aria-hidden="true" className="size-4" />
+                      ) : (
+                        item.num
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        'hidden min-w-0 truncate text-[14px] leading-[1.4] sm:inline',
+                        isCurrent || isDone
+                          ? 'font-semibold text-foreground'
+                          : 'font-normal text-muted-foreground',
+                      )}
+                      lang={isHi ? 'hi' : undefined}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                  {!isLast && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'mx-1 h-0.5 flex-1 rounded-full transition-colors',
+                        step > item.num || Boolean(submitResult)
+                          ? 'bg-[var(--mint-ink)]'
+                          : 'bg-border',
+                      )}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+
+          <Progress
+            value={progressValue}
+            aria-label={t.reportWizard.stepOfTemplate
+              .replace('{current}', String(step))
+              .replace('{total}', '3')}
+            className="h-1.5 w-full"
+          />
+        </div>
 
       {step === 1 && (
         <StepCapture
@@ -985,6 +1103,7 @@ export function ReportWizardClient({
           onReset={handleResetWizard}
         />
       )}
+      </div>
     </div>
   );
 }
