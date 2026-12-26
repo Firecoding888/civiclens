@@ -862,7 +862,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       viewTimeline: 'View Evidence Timeline',
       emptyHeading: 'No sample issues available yet',
       emptyBody:
-        'Local demo fixtures have not loaded for this filter. Reset the active filter or inspect seeded states on /design-system.',
+        'Local demo fixtures have not loaded for this filter. Reset the active filter or explore active issues on the Civic Intelligence Map.',
       evidenceLabel: 'Evidence reports',
       confirmLabel: 'Confirmations',
     },
@@ -1775,7 +1775,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       viewTimeline: 'साक्ष्य टाइमलाइन देखें',
       emptyHeading: 'अभी कोई नमूना समस्या उपलब्ध नहीं है',
       emptyBody:
-        'इस फ़िल्टर के लिए लोकल डेमो डेटा लोड नहीं हुआ है। फ़िल्टर रीसेट करें या /design-system पर सैंपल स्थिति देखें।',
+        'इस फ़िल्टर के लिए लोकल डेमो डेटा लोड नहीं हुआ है। फ़िल्टर रीसेट करें या सिविक इंटेलिजेंस मैप पर सक्रिय समस्याएं देखें।',
       evidenceLabel: 'साक्ष्य रिपोर्ट',
       confirmLabel: 'पुष्टियाँ',
     },

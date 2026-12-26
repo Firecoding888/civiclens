@@ -1,8 +1,7 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { gsap } from '@/lib/gsap-setup';
 import {
   ArrowRightIcon,
   CheckCircle2Icon,
@@ -20,8 +19,6 @@ import { cn } from '@/lib/utils';
 import { DelhiSkylineBackdrop } from './DelhiSkylineBackdrop';
 import { HeroConvergencePreview } from './HeroConvergencePreview';
 import { ImpactKpiBand } from './ImpactKpiBand';
-
-gsap.registerPlugin(ScrollTrigger);
 
 const SAMPLE_PREVIEW_ASSETS: Record<IssueCategory, string> = {
   pothole: '/seed-evidence/pothole-preview.svg',

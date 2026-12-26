@@ -1,12 +1,9 @@
 'use client';
 
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { gsap, ScrollTrigger } from '@/lib/gsap-setup';
 import { ReactLenis, useLenis, type LenisRef } from 'lenis/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-
-gsap.registerPlugin(ScrollTrigger);
 
 // Hoisted to module scope: lenis-react compares JSON.stringify(options)
 export const LENIS_OPTIONS = {

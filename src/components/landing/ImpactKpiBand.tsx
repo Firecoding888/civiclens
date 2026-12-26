@@ -1,8 +1,7 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { gsap, ScrollTrigger } from '@/lib/gsap-setup';
 import { AlertCircleIcon, RefreshCwIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
@@ -12,8 +11,6 @@ import type { ImpactStats } from '@/core/domain/types';
 import { CALLOUT_BANNER_STYLES } from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
-
-gsap.registerPlugin(ScrollTrigger);
 
 export interface ImpactKpiBandProps {
   stats: ImpactStats | null;

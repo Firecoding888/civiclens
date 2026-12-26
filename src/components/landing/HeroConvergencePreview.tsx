@@ -194,7 +194,7 @@ export function HeroConvergencePreview({ issue }: HeroConvergencePreviewProps) {
         </div>
 
         {/* Right: Hero-focal Canonical Issue mint card */}
-        <article className="flex min-w-0 flex-col gap-3.5 rounded-2xl border border-[var(--mint-border)] bg-gradient-to-b from-[var(--mint)] to-[#F4FBF8] p-4 shadow-[var(--shadow-elevated)] sm:p-5">
+        <article className="flex min-w-0 flex-col gap-3.5 rounded-2xl border border-[var(--mint-border)] bg-gradient-to-b from-[var(--mint)] to-card p-4 shadow-[var(--shadow-elevated)] sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-ink)] px-3 py-1 text-[14px] leading-[1.3] font-semibold text-card">
               <CheckCircle2Icon aria-hidden="true" className="size-4 shrink-0" />
