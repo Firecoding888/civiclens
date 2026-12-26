@@ -1,116 +1,370 @@
-# CivicLens
+<div align="center">
 
-**Turn duplicate civic complaints into one verified, auditable issue — built for the AWS Amplify Your Ideas hackathon.**
+<!-- Visual header accent matching CivicLens Deep Navy & Mint identity -->
+<h1>CivicLens</h1>
 
-CivicLens is a bilingual (English + Hindi / Hinglish) civic intelligence web application for Delhi NCR built on **Next.js `16.5.3`**, **React `19.3.1`**, **TypeScript `5.9.3`**, **AWS Amplify Gen 2 (`@aws-amplify/backend@1.25.1`)**, **Aurora PostgreSQL Serverless v2** (`postgis` + `pgvector`), **Amazon Bedrock**, **Amazon Transcribe**, **Amazon S3**, and **MapLibre GL JS (`6.23.1`)**.
+<p><strong>Every report strengthens one verified civic record.</strong></p>
 
----
+<p>
+  Bilingual (English &amp; Hindi / Hinglish) civic intelligence platform for Delhi NCR.<br/>
+  Built with Next.js, AWS Amplify Gen 2, Aurora PostgreSQL, Amazon Bedrock, Amazon Transcribe, and MapLibre.<br/>
+  <em>Developed for the AWS Amplify Your Ideas Hackathon.</em>
+</p>
 
-## Problem Statement
+<p>
+  <a href="https://github.com/Firecoding888/civiclens"><img src="https://img.shields.io/badge/GitHub-Firecoding888%2Fciviclens-0F1E3A?style=flat-square&logo=github&logoColor=white" alt="GitHub Repository" /></a>
+  <img src="https://img.shields.io/badge/Status-Local_Demo_Ready-115E48?style=flat-square" alt="Local Demo Ready" />
+  <img src="https://img.shields.io/badge/AWS_Deployment-Not_Provisioned-C2410C?style=flat-square" alt="AWS Not Provisioned" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1D4ED8?style=flat-square" alt="MIT License" /></a>
+</p>
 
-When a deep pothole, overflowing drain, or broken streetlight persists in Delhi NCR, dozens of residents submit separate reports across disconnected municipal channels (`MCD`, `PWD`, `DJB`, `NDMC`, `DDA`, `Noida Authority`, `GMDA`). Instead of strengthening the case for action, those reports fragment into isolated duplicates — obscuring true severity, slowing triage, and leaving residents with zero visibility into whether a closure was actually fixed.
+<p>
+  <img src="https://img.shields.io/badge/Next.js-16.5.3-0F1E3A?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16.5.3" />
+  <img src="https://img.shields.io/badge/React-19.3.1-0F1E3A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19.3.1" />
+  <img src="https://img.shields.io/badge/TypeScript-5.9.3-1D4ED8?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9.3" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4.3.5-115E48?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4.3.5" />
+  <img src="https://img.shields.io/badge/MapLibre_GL-6.23.1-1D4ED8?style=flat-square" alt="MapLibre GL 6.23.1" />
+</p>
 
-## Core Innovation — Evidence-to-Accountability Engine
+<p>
+  <a href="#getting-started"><strong>Quickstart</strong></a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How It Works</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="docs/demo-script.md">Demo Script</a> &nbsp;·&nbsp;
+  <a href="docs/deployment-runbook.md">Deployment Runbook</a>
+</p>
 
-Multiple resident reports converge into **one canonical civic issue** with a transparent, append-only Evidence-to-Accountability timeline:
-
-1. **Multimodal Intake (`/report`):** Residents submit photo, voice (`hi-IN` / `en-IN` via **Amazon Transcribe Batch**), and English/Hindi/Hinglish text. Uploads bypass Next.js SSR via direct-to-S3 presigned URLs.
-2. **Structured AI Extraction (`civiclens-ai-pipeline`):** **Amazon Bedrock** (`amazon.nova-lite-v1:0` via `ConverseCommand` with strict tool schema & Zod validation) classifies category, severity, jurisdiction routing hint, and English normalization while preserving the original HI/Hinglish text.
-3. **Hybrid Spatial + Multilingual Deduplication:** Combines `geography(Point, 4326)` proximity (`CATEGORY_RADII`), **1024-dim cross-lingual embeddings** (`cohere.embed-multilingual-v3` or fallback `amazon.titan-embed-text-v2:0` via `InvokeModelCommand`), category match, and temporal decay into **3 confidence bands**:
-   - `>= 0.88` (`auto_link`) — attaches evidence automatically with an unlink escape hatch.
-   - `0.60–0.87` (`confirm_prompt`) — prompts the resident to confirm `"+1 Confirm & Attach My Evidence"` or create a separate issue.
-   - `< 0.60` (`new_issue`) — creates a new canonical issue.
-4. **Unified Accountability Timeline (`/issues/[id]`):** Public timeline with HI↔EN toggle, `"Why?"` AI provenance popovers, `"Verified Resident"` privacy masking, idempotent `"+1 Confirm / Follow"`, and `"Not Actually Fixed — Reopen"` accountability.
-5. **Reversible Moderation (`/moderator`):** Role-gated moderators review flagged clusters, perform transactional **Merge / Unmerge / Split** operations backed by `issue_merges` snapshots, override AI tags, and run advisory closing-photo verification checks.
-
-On the seeded Delhi NCR dataset (**`6` hubs**, **`54` reports / `54` evidence items**, **`22` canonical issues**: `21` active + `1` merged), convergence yields a **`61%` duplicate noise reduction**.
-
----
-
-## Routes Overview
-
-| Route | Access | Purpose |
-|---|---|---|
-| `/` | Public | Editorial landing page, EN/HI toggle, live duplicate noise-reduction KPI, and Rajiv Chowk `dl-rd-001` (`3→1`) preview |
-| `/map` | Public | Interactive MapLibre Delhi NCR clusters, jurisdiction filter chips, and collapsible **Analyst Drawer** (heatmap, SLA aging, consolidation metrics) |
-| `/issues/[id]` | Public | Unified Evidence-to-Accountability timeline, HI↔EN toggle, `"Why?"` AI provenance, `"+1 Confirm / Follow"`, and reopen action |
-| `/sign-in` | Public | Local demo persona buttons (`AUTH_MODE=local`) or Amazon Cognito sign-in (`AUTH_MODE=cognito`) |
-| `/dashboard` | Resident | Personal submissions, followed/confirmed issues, and `"Hide Name Publicly"` privacy control |
-| `/report` | Authenticated | 3-step AI Reporting Assistant (photo/voice/text intake, Bedrock extraction, duplicate check & submit) |
-| `/moderator` | Moderator | Role-gated triage queue, Merge / Unmerge / Split dialogs, AI override, and advisory closing-photo verification |
-| `/api/health` | Public / Token | Minimal 6-key status JSON (`GET /api/health`) and token-gated live AWS probe (`?probe=live`) |
-| `/design-system` | Public | Shared UI tokens and component reference sandbox |
+</div>
 
 ---
 
-## Local Zero-AWS Quickstart
+> **Live Demo Status:** **Not yet deployed.** CivicLens currently runs in zero-AWS local seeded demo mode (`DATA_SOURCE=local`, `AI_MODE=mock`, `STORAGE_MODE=local`, `AUTH_MODE=local`). Live AWS provisioning (`ap-south-1`) is implemented as code and ready via [docs/deployment-runbook.md](docs/deployment-runbook.md).
 
-CivicLens runs completely offline with zero AWS credentials or Docker required.
+---
 
-**Prerequisites:** Node.js `22+` (`24` recommended to match Amplify Hosting SSR) and `npm`.
+## Product Preview
+
+> **Screenshot Status:** Live Chromium screenshots are **not yet committed** to `docs/assets/screenshots/` (headless Chromium was not installed in the build environment). Rather than fabricating or mocking captures, use the checklist below—and [`docs/assets/screenshots/README.md`](docs/assets/screenshots/README.md)—to add verified screenshots once captured from a running browser.
+
+| Experience | Route | Target Asset Path | Status |
+| --- | --- | --- | --- |
+| **Landing Page** (Hero + `3→1` Convergence) | `/` | `docs/assets/screenshots/landing-desktop.png` | Pending capture |
+| **Resident Dashboard** (KPIs + Scoped Cluster Chart) | `/dashboard` | `docs/assets/screenshots/dashboard-desktop.png` | Pending capture |
+| **Civic Intelligence Map** (Split Workbench + Liquid Glass Bar) | `/map` | `docs/assets/screenshots/map-desktop.png` | Pending capture |
+| **AI Reporting Studio** (2-Column Wizard + Guidance Rail) | `/report` | `docs/assets/screenshots/report-desktop.png` | Pending capture |
+| **Moderator Workbench** (Queue + Duplicate Spotlight) | `/moderator` | `docs/assets/screenshots/moderator-desktop.png` | Pending capture |
+| **Issue Accountability Timeline** (`8/4` Layout + Evidence Gallery) | `/issues/dl-rd-001` | `docs/assets/screenshots/timeline-desktop.png` | Pending capture |
+| **Sign In & Demo Personas** (Segmented Form + Persona Rows) | `/sign-in` | `docs/assets/screenshots/sign-in-desktop.png` | Pending capture |
+
+<details>
+<summary><strong>Preview included editorial evidence vectors (5 SVGs in <code>public/seed-evidence/</code>)</strong></summary>
+
+| Pothole | Drainage | Garbage | Streetlight | Water Leakage |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="public/seed-evidence/pothole-preview.svg" width="150" alt="Pothole evidence illustration" /> | <img src="public/seed-evidence/drainage-preview.svg" width="150" alt="Drainage evidence illustration" /> | <img src="public/seed-evidence/garbage-preview.svg" width="150" alt="Garbage evidence illustration" /> | <img src="public/seed-evidence/streetlight-preview.svg" width="150" alt="Streetlight evidence illustration" /> | <img src="public/seed-evidence/water-leak-preview.svg" width="150" alt="Water leakage evidence illustration" /> |
+
+</details>
+
+---
+
+## Why CivicLens
+
+When a deep pothole, overflowing drain, or broken streetlight persists in Delhi NCR, multiple residents report the same problem across separate municipal channels (`MCD`, `PWD`, `DJB`, `NDMC`, `DDA`, `Noida Authority`, `GMDA`). Instead of building stronger proof, those submissions scatter as isolated duplicates—obscuring severity, multiplying triage work, and leaving citizens with no way to confirm whether a closed ticket was actually resolved.
+
+CivicLens solves this with the **Evidence-to-Accountability Engine**:
+
+- **Duplicate convergence instead of fragmented tickets:** Nearby, semantically similar reports in English, Hindi, or Hinglish merge around **one canonical civic issue** with preserved provenance.
+- **Evidence provenance & explainability:** Every AI extraction persists its model ID, prompt version, execution mode (`live_aws` or `demo_fallback`), confidence score, contributing factors, and human overrides—inspectable behind `"Why?"` popovers.
+- **Human-owned moderation:** AI advises; moderators decide. Merges, unmerges, splits, category/severity overrides, and closing-photo checks are transactional, reversible, and auditable.
+- **Transparent resolution tracking:** Residents can add idempotent `+1` confirmations (kept strictly separate from evidence report counts), inspect resolution proof, and reopen unresolved issues back into triage.
+
+---
+
+## How It Works
+
+Automated AI steps are **advisory suggestions**; final linking, status transitions, and reversals belong to **residents and human moderators**.
+
+```mermaid
+flowchart LR
+    A["Resident Report<br/>(Photo · Voice hi-IN/en-IN · Text)"]
+
+    subgraph AI["Automated AI Suggestions (Advisory)"]
+        B["AI Analysis<br/>Transcribe Batch + Bedrock Nova Lite<br/>(Zod-validated extraction & provenance)"]
+        C["Hybrid Duplicate Detection<br/>Geo radius + 1024-d cosine + category + time<br/>&ge;0.88 auto · 0.60–0.87 prompt · &lt;0.60 new"]
+    end
+
+    D["Canonical Civic Issue<br/>(Evidence Graph record)"]
+
+    subgraph Human["Human-Owned Decisions"]
+        E["Resident Confirmation<br/>(+1 Confirm/Attach or File Separate,<br/>Unlink auto-linked report)"]
+        F["Human Moderation<br/>(Merge · Unmerge · Split · AI Override ·<br/>Advisory Closing-Photo Check)"]
+    end
+
+    G["Public Accountability Timeline<br/>(Original HI ↔ EN · Resolution Proof · Reopen)"]
+
+    A --> B --> C
+    C -->|"New or Auto-link"| D
+    C -.->|"0.60–0.87 match"| E --> D
+    D --> F --> G
+    G -.->|"Not Actually Fixed"| F
+```
+
+---
+
+## Key Features
+
+| Area | Capabilities |
+| --- | --- |
+| **Resident Dashboard** (`/dashboard`) | Floating rounded Deep Navy navigation shell, dimensional 4-KPI row with explicit scope tooltips, strictly resident-scoped `Your Activity — Linked Clusters` Recharts breakdown (no synthetic trends), vertical activity timeline, and searchable/filterable tracking tables. |
+| **AI Reporting Studio** (`/report`) | Two-column studio with Mint editorial guidance rail, live synced 3-step checklist, connected horizontal stepper, drag-and-drop photo capture (client-side EXIF stripping, `<= 1.5 MB` compression target, `5 MB` hard cap), `MediaRecorder` / audio upload fallback, MapLibre pin picker, editable transcript gate, and `"Hide Name Publicly"` privacy toggle. |
+| **Civic Intelligence Map** (`/map`) | Split workbench pairing a clustered MapLibre GL JS vector map (OpenFreeMap `positron`, single-font glyph stack, severity halo rings, hover/selected pin states, heatmap overlay) with a persistent contextual **Intelligence Panel** (live severity distribution bar, active ward hotspots, issue feed, embedded detail view), floating **Liquid Glass** toolbar, WebGL2 fallback list, and floating **Analyst Drawer** (Recharts SLA aging, category & agency charts). |
+| **Evidence Graph & Deduplication** | PostGIS `geography(Point, 4326)` GiST spatial pre-filter (`60–120 m` category radii) + `pgvector` HNSW `1024`-dim cosine similarity (`cohere.embed-multilingual-v3` primary, `amazon.titan-embed-text-v2:0` fallback, `embedding_model` guard), mirrored locally via Haversine + cosine parity. |
+| **Moderator Workbench** (`/moderator`) | Role-gated (`moderators`) `7/5` split workspace with 5 bounded queue tabs (`Needs Verification`, `Duplicate Review`, `Reopened`, `High Severity`, `Merged History`), thumbnail rows, pinned `Duplicate Comparison` spotlight, transactional reversible **Merge / Unmerge / Split** backed by `issue_merges` snapshots, optimistic concurrency (`409` conflict recovery), AI overrides, and advisory closing-photo review. |
+| **Accountability Timeline** (`/issues/[id]`) | Breadcrumb header, flipped `8/4` layout with a cohesive connected vertical timeline card, sticky `Evidence (N)` thumbnail gallery with floating preview modal, `Issue Details` key-value rail, HI↔EN toggle, `"Why?"` AI provenance popover, idempotent `+1 Confirm / Follow`, resolution proof card, and resident reopen dialog. |
+| **Bilingual & Accessible UI** | Full English and Hindi (`Noto Sans Devanagari`, `line-height >= 1.5`, Western `0–9` numerals), skip-to-content links (`#main-content`), single-RAF Lenis + GSAP `ScrollTrigger` sync (`respectReducedMotion: true`), `data-lenis-prevent` nested scrolling, and responsive layouts from `320px` to `1440px`. |
+
+> **Seeded Delhi NCR Demo Fixtures** *(offline demo dataset, not live production metrics)*: `6` NCR hubs · `54` reports / `54` evidence items · `22` canonical issues (`21` active + `1` merged `dl-cp-004-merged`) · `74` timeline events · `32` confirmations.
+
+---
+
+## Architecture
+
+UI components and route handlers never import `@aws-sdk/*` directly. All I/O routes through **6 hexagonal port interfaces** (`src/core/ports/index.ts`), switching cleanly between implemented local adapters and implemented AWS adapters via environment flags.
+
+```mermaid
+flowchart LR
+    Users["Residents · Moderators · Analysts · Public"]
+    Web["Next.js 16.5.3 App Router<br/>(SSR · React 19.3.1 · MapLibre · Lenis)"]
+    Ports["Hexagonal Ports & Adapters<br/>(6 interfaces · env-flag router)"]
+
+    subgraph AWS["Implemented AWS Adapters (Pending Provisioning · ap-south-1)"]
+        Cognito["Amazon Cognito<br/>(residents / moderators / analysts)"]
+        S3["Amazon S3<br/>(Direct presigned PUT/GET)"]
+        Lambda["Lambda civiclens-ai-pipeline"]
+        Transcribe["Amazon Transcribe Batch<br/>(hi-IN / en-IN)"]
+        Bedrock["Amazon Bedrock<br/>(Nova Lite · Cohere v3 / Titan v2)"]
+        Aurora["Aurora PostgreSQL Serverless v2<br/>(RDS Data API · postgis + pgvector)"]
+    end
+
+    subgraph Local["Active Local Demo Mode (Zero AWS Required)"]
+        LAuth["HMAC Cookie Personas<br/>(AUTH_MODE=local)"]
+        LStore["Seeded JSON Store & Uploads<br/>(DATA_SOURCE=local · STORAGE_MODE=local)"]
+        LAI["Deterministic Extractor & Embeddings<br/>(AI_MODE=mock)"]
+    end
+
+    Users -->|"HTTPS"| Web
+    Users -.->|"Presigned PUT (bypasses 6 MB SSR cap)"| S3
+    Web --> Ports
+    Ports -->|"AUTH_MODE=cognito"| Cognito
+    Ports -->|"STORAGE_MODE=s3"| S3
+    Ports -->|"AI_MODE=bedrock"| Lambda
+    Ports -->|"DATA_SOURCE=postgres"| Aurora
+    Lambda --> Transcribe
+    Lambda --> Bedrock
+    Lambda --> S3
+    Transcribe --> S3
+    Ports -.->|"local fallback"| LAuth
+    Ports -.->|"local fallback"| LStore
+    Ports -.->|"local fallback"| LAI
+```
+
+### Adapter Implementation vs. Provisioning Status
+
+| Subsystem | Port | Local Mode *(Active)* | AWS Adapter Code | Live AWS Provisioning |
+| --- | --- | --- | --- | --- |
+| **Database** | `IssueRepository`, `ReportRepository`, `ModerationRepository` | Seeded JSON store | Drizzle ORM (`aws-data-api/pg` & `pg`) | Not provisioned |
+| **AI & Voice** | `AiPipelinePort` | Deterministic mock | Lambda + Bedrock + Transcribe Batch | Not provisioned |
+| **Storage** | `StoragePort` | Local upload store | S3 presigned PUT/GET | Not provisioned |
+| **Auth / RBAC** | `AuthPort` | HMAC persona cookies | Amazon Cognito groups | Not provisioned |
+
+> **Fail-Closed Production Guard:** When `NODE_ENV=production` and `ALLOW_DEMO_FALLBACK=false`, local and mock adapter modes are rejected at boot.
+
+For deep architectural detail, security/privacy model, API constraints, and `ap-south-1` cost estimates, see **[docs/architecture.md](docs/architecture.md)**.
+
+---
+
+## Technology Stack
+
+**Frontend & Motion**
+<p>
+  <img src="https://img.shields.io/badge/Next.js-16.5.3-0F1E3A?style=flat-square&logo=next.js&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/React-19.3.1-0F1E3A?style=flat-square&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-5.9.3-1D4ED8?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4.3.5-115E48?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/shadcn%2Fui-Radix-0F1E3A?style=flat-square" alt="shadcn/ui Radix" />
+  <img src="https://img.shields.io/badge/MapLibre_GL-6.23.1-1D4ED8?style=flat-square" alt="MapLibre GL" />
+  <img src="https://img.shields.io/badge/Recharts-3.11.3-115E48?style=flat-square" alt="Recharts" />
+  <img src="https://img.shields.io/badge/GSAP-3.15.1-0F1E3A?style=flat-square" alt="GSAP" />
+  <img src="https://img.shields.io/badge/Lenis-1.3.32-0F1E3A?style=flat-square" alt="Lenis" />
+</p>
+
+**Cloud, AI & Data**
+<p>
+  <img src="https://img.shields.io/badge/AWS_Amplify_Gen_2-1.25.1-0F1E3A?style=flat-square&logo=awsamplify&logoColor=FF9900" alt="AWS Amplify Gen 2" />
+  <img src="https://img.shields.io/badge/Amazon_Bedrock-Nova_Lite_%2B_Cohere_v3-1D4ED8?style=flat-square" alt="Amazon Bedrock" />
+  <img src="https://img.shields.io/badge/Amazon_Transcribe-hi--IN_%2F_en--IN-1D4ED8?style=flat-square" alt="Amazon Transcribe" />
+  <img src="https://img.shields.io/badge/Aurora_PostgreSQL-PostGIS_%2B_pgvector-115E48?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Drizzle_ORM-0.45.4-0F1E3A?style=flat-square" alt="Drizzle ORM" />
+  <img src="https://img.shields.io/badge/Zod-4.6.7-1D4ED8?style=flat-square" alt="Zod" />
+</p>
+
+**Quality & Testing**
+<p>
+  <img src="https://img.shields.io/badge/Vitest-5.1.2-115E48?style=flat-square&logo=vitest&logoColor=white" alt="Vitest" />
+  <img src="https://img.shields.io/badge/Playwright-1.66.1-0F1E3A?style=flat-square" alt="Playwright" />
+  <img src="https://img.shields.io/badge/ESLint-9.39.5-1D4ED8?style=flat-square&logo=eslint&logoColor=white" alt="ESLint" />
+</p>
+
+---
+
+## Getting Started
+
+### Prerequisites
+- **Node.js** `22+` (`24` recommended to match Amplify Hosting SSR)
+- **npm** (use `npm ci` to honor `package-lock.json`)
+- *No AWS account or Docker required for local demo mode.*
+
+### Installation & Local Run
 
 ```bash
+git clone https://github.com/Firecoding888/civiclens.git
+cd civiclens
 npm ci
 cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. The default `.env.example` boots in local seeded mode (`DATA_SOURCE=local`, `AI_MODE=mock`, `STORAGE_MODE=local`, `AUTH_MODE=local`, `ALLOW_DEMO_FALLBACK=true`) with full map clustering, mock AI extraction, duplicate scoring, timeline actions, and reversible moderation backed by an isolated local store.
+Open **`http://localhost:3000`**. All routes work offline with seeded Delhi NCR fixtures (`ALLOW_DEMO_FALLBACK=true`).
+
+### Local Demo Personas (`/sign-in` when `AUTH_MODE=local`)
+
+| Persona | Name | Role Group | Default Route |
+| --- | --- | --- | --- |
+| `resident` | Aarav Mehta | `residents` | `/dashboard` |
+| `moderator` | Priya Sharma | `moderators` | `/moderator` |
+| `analyst` | Rohan Verma | `analysts` | `/map` |
+
+### Application Routes
+
+| Route | Access | Description |
+| --- | --- | --- |
+| `/` | Public | Editorial landing page with `3→1` convergence diagram & live impact counters |
+| `/map` | Public | Civic Intelligence Map split workbench, Liquid Glass toolbar & Analyst Drawer |
+| `/issues/[id]` | Public | Accountability Timeline, `Evidence (N)` gallery, `+1 Confirm` & reopen flow |
+| `/sign-in` | Public | Cognito Auth form (`AUTH_MODE=cognito`) or one-click demo personas (`AUTH_MODE=local`) |
+| `/dashboard` | Resident | Personal submissions, scoped cluster chart, activity feed & tracking tables |
+| `/report` | Authenticated | 2-column AI Reporting Studio (photo, voice, text, pin picker & dedup check) |
+| `/moderator` | Moderator | Role-gated triage workbench, duplicate spotlight & Merge/Unmerge/Split |
+| `/api/health` | Public / Token | Minimal status JSON (`?probe=live` requires `HEALTH_PROBE_TOKEN`) |
+| `/design-system` | Internal QA | Component & token sandbox *(intentionally excluded from user-facing navigation)* |
+
+### Environment Configuration
+
+| Variable | Local Default | Live AWS Value |
+| --- | --- | --- |
+| `DATA_SOURCE` | `local` | `postgres` |
+| `AI_MODE` | `mock` | `bedrock` |
+| `STORAGE_MODE` | `local` | `s3` |
+| `AUTH_MODE` | `local` | `cognito` |
+| `ALLOW_DEMO_FALLBACK` | `true` | `false` |
+
+See [`.env.example`](.env.example) for the complete list of optional AWS, Cognito, and MapLibre style variables. Never store `SESSION_SECRET`, `HEALTH_PROBE_TOKEN`, `AURORA_SECRET_ARN`, `AURORA_CLUSTER_ARN`, or AWS credentials in `NEXT_PUBLIC_*`, `amplify.yml`, or Git.
 
 ---
 
-## Environment Modes Matrix
+## Project Structure
 
-Each subsystem is decoupled behind hexagonal Ports & Adapters and configured independently:
-
-| Variable | Local / Demo Default | Live AWS Value | Notes |
-|---|---|---|---|
-| `DATA_SOURCE` | `local` | `postgres` | Seeded JSON store vs Drizzle ORM (`aws-data-api/pg` Aurora Data API or `pg`) |
-| `AI_MODE` | `mock` | `bedrock` | Deterministic local extractor/embeddings vs `civiclens-ai-pipeline` (Bedrock + Transcribe) |
-| `STORAGE_MODE` | `local` | `s3` | Local filesystem upload store vs direct-to-S3 presigned PUT/GET |
-| `AUTH_MODE` | `local` | `cognito` | HMAC-signed cookie persona sessions (`SESSION_SECRET`) vs Amazon Cognito groups |
-| `ALLOW_DEMO_FALLBACK` | `true` | **`false`** | **Fail-closed production guard:** `NODE_ENV=production` rejects local/mock modes unless explicitly set to `true` |
-
-Additional non-secret runtime/build keys allowlisted in [`amplify.yml`](amplify.yml) (19 total): `AWS_REGION`, `BEDROCK_REGION`, `BEDROCK_VISION_MODEL_ID`, `BEDROCK_EMBED_MODEL_ID`, `AI_PIPELINE_FUNCTION_NAME`, `BEDROCK_STRICT_TOOLS`, `AURORA_DATABASE_NAME`, `AURORA_MIN_ACU`, `EVIDENCE_BUCKET_NAME`, `ALLOWED_CORS_ORIGINS`, `NEXT_PUBLIC_MAP_STYLE_URL`, `NEXT_PUBLIC_COGNITO_USER_POOL_ID`, `NEXT_PUBLIC_COGNITO_CLIENT_ID`, and `NEXT_PUBLIC_COGNITO_REGION`.
-
-> **Security note:** Never place `SESSION_SECRET`, `HEALTH_PROBE_TOKEN`, `AURORA_SECRET_ARN`, `AURORA_CLUSTER_ARN`, or AWS credentials in `NEXT_PUBLIC_*`, `amplify.yml`, or committed files.
-
----
-
-## Local Demo Personas
-
-When `AUTH_MODE=local`, sign in via the persona selector on `/sign-in` (backed by `/api/auth/persona`). No passwords are used in local demo mode.
-
-| Persona Key | Display Name | Role Group | Badge Label (EN / HI) | Default Redirect |
-|---|---|---|---|---|
-| `resident` | Aarav Mehta | `residents` | Resident / निवासी | `/dashboard` |
-| `moderator` | Priya Sharma | `moderators` | Moderator / मॉडरेटर | `/moderator` |
-| `analyst` | Rohan Verma | `analysts` | Analyst / विश्लेषक | `/map` |
-
----
-
-## Scripts & Verification Commands
-
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Start Next.js `16.5.3` development server |
-| `npm run typecheck` | Strict TypeScript check (`tsc --noEmit`) |
-| `npm run typecheck:amplify` | Type-check Amplify Gen 2 backend (`amplify/tsconfig.json`) |
-| `npm run lint` | ESLint flat-config lint check |
-| `npm test` | Run Vitest (`5.1.2`) unit, component, infra, and adapter parity suites |
-| `npm run test:e2e` | Run Playwright (`1.66.1`) end-to-end smoke tests against local demo mode |
-| `npm run build` | Production Turbopack build (`next build`) |
-| `npm run seed` | Seed local store or PostgreSQL with Delhi NCR fixtures |
-| `npm run seed:reset` | Reset and re-seed Delhi NCR fixtures cleanly |
-| `npm run verify:db-extensions` | Enable/verify `pgcrypto`, `postgis`, and `pgvector >= 0.8.0` on Aurora via Data API |
-| `npm run smoke:aws` | Run live AWS smoke checks (add `-- --roundtrip` for S3 PUT/HEAD/DELETE) |
+```text
+civiclens/
+├── amplify/                    # Amplify Gen 2 backend (Auth, Storage, Aurora, Lambda)
+│   ├── auth/                   # Cognito user pool & role groups
+│   ├── custom/aurora.ts        # Aurora PostgreSQL Serverless v2 CDK construct
+│   ├── functions/              # ai-pipeline & health-probe Lambdas
+│   └── storage/                # S3 evidence bucket rules
+├── docs/                       # Architecture, demo script & deployment runbooks
+│   ├── assets/screenshots/     # Screenshot capture checklist & future PNG captures
+│   └── runbooks/               # Sandbox bootstrap reference
+├── drizzle/                    # SQL migrations (PostGIS + pgvector)
+├── e2e/                        # Playwright E2E smoke suite
+├── public/seed-evidence/       # 5 editorial SVG evidence illustrations
+├── scripts/                    # seed.ts, smoke-aws.ts, verify-db-extensions.ts
+├── src/
+│   ├── app/                    # Next.js App Router pages & API route handlers
+│   ├── components/             # Feature UI (auth, dashboard, map, report, issues, moderator, ui)
+│   ├── core/                   # Hexagonal domain logic, ports, seed & local/postgres adapters
+│   ├── db/                     # Drizzle schema & connection wiring
+│   ├── lib/                    # i18n (EN/HI), auth guards, civic-styles, gsap-setup
+│   └── proxy.ts                # Lightweight route gating
+├── tests/                      # Infra, AI pipeline & adapter parity suites
+├── amplify.yml                 # Amplify Hosting SSR build spec
+└── .env.example                # Safe local defaults & documented AWS keys
+```
 
 ---
 
-## Documentation
+## Testing & Quality
 
-- [Architecture & Cost Breakdown (`docs/architecture.md`)](docs/architecture.md) — Mermaid system diagram, hexagonal Ports & Adapters, AWS AI/media constraints, security/privacy model, and itemized `ap-south-1` cost estimates
-- [Under-3-Minute Demo Script (`docs/demo-script.md`)](docs/demo-script.md) — Reproducible timestamped hackathon walkthrough (`0:00–2:55`)
-- [Production Deployment Runbook (`docs/deployment-runbook.md`)](docs/deployment-runbook.md) — Step-by-step Amplify Hosting + Aurora Serverless v2 `ap-south-1` deployment, verification, and teardown guide
-- [AWS Sandbox Bootstrap Runbook (`docs/runbooks/aws-deployment.md`)](docs/runbooks/aws-deployment.md) — Phase 2 `ampx sandbox` bootstrap and troubleshooting reference
-- [License (`LICENSE`)](LICENSE) — MIT License (`2026 CivicLens Contributors`)
+All scripts are defined in [`package.json`](package.json):
+
+```bash
+npm run typecheck           # Strict TypeScript check (tsc --noEmit)
+npm run typecheck:amplify   # Amplify Gen 2 backend type check
+npm run lint                # ESLint flat-config check
+npm test                    # Vitest unit, component, infra & adapter parity tests
+npm run test:e2e            # Playwright E2E smoke tests (requires Chromium)
+npm run build               # Production Next.js Turbopack build
+```
+
+Useful database & seed commands:
+
+```bash
+npm run seed                # Seed local store or PostgreSQL
+npm run seed:reset          # Reset & re-seed Delhi NCR fixtures
+npm run db:generate         # Generate Drizzle SQL migrations
+npm run db:migrate          # Apply Drizzle migrations
+npm run verify:db-extensions # Check pgcrypto, postgis & pgvector >= 0.8.0
+npm run smoke:aws           # Live AWS smoke checks (requires provisioned stack)
+```
+
+> **Note:** In the current development environment, all unit/component/infra/parity suites, TypeScript checks, ESLint, and `next build` pass on `main`. Playwright Chromium execution requires installing browser binaries (`npx playwright install chromium`) locally or in CI.
+
+---
+
+## Deployment
+
+- **Current AWS Status:** **Not yet deployed.** Neither `amplify_outputs.json` nor live `ap-south-1` resources are provisioned in this repository.
+- **Step-by-Step Guide:** Follow **[docs/deployment-runbook.md](docs/deployment-runbook.md)** for Amplify Hosting SSR, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`), Cognito, S3, Transcribe, Bedrock, verification, and post-demo teardown.
+- **Sandbox Bootstrap:** See **[docs/runbooks/aws-deployment.md](docs/runbooks/aws-deployment.md)** for `ampx sandbox` setup and troubleshooting.
+
+---
+
+## Roadmap
+
+- [x] **v1.0 — Hackathon MVP:** Core architecture, local & AWS hexagonal adapters, Auth/RBAC, Resident Dashboard, MapLibre map, AI Reporting Assistant, Duplicate Detection, Evidence Timeline, Moderator Workbench, tests, and docs.
+- [x] **v1.1 — Premium UI/UX Polish:** Editorial design tokens, upgraded evidence SVGs, landing `3→1` Bezier convergence diagram, scoped Resident impact chart, Moderator `7/5` workbench, Map split workbench + Liquid Glass toolbar + OpenFreeMap glyph fix, 2-column Reporting Studio, Sign-In redesign, floating rounded drawers/dialogs/sidebar, Timeline `8/4` gallery layout, and single-RAF motion hygiene.
+- [ ] **Next — Live AWS Provisioning & Calibration:** Provision `ap-south-1` stack (`INFRA-01`–`INFRA-04`), capture committed browser screenshots under `docs/assets/screenshots/`, run Playwright E2E in CI, calibrate Hinglish Transcribe accuracy, and tune duplicate scoring thresholds (`0.60`/`0.88`) on live Bedrock embeddings.
+
+---
+
+## Contributing
+
+Contributions and hackathon review feedback are welcome:
+
+1. Fork the repository and create a feature branch from `main`.
+2. Keep backend/UI concerns separated through `src/core/ports/`—never import `@aws-sdk/*` inside React components.
+3. Keep English and Hindi strings synchronized in `src/lib/i18n/dictionaries.ts` and preserve `prefers-reduced-motion` and `data-lenis-prevent` behavior.
+4. Run `npm run typecheck`, `npm run typecheck:amplify`, `npm run lint`, `npm test`, and `npm run build` before opening a pull request.
+5. Never commit `.env*` secrets, `amplify_outputs.json`, `.local-data/`, or credentials.
+
+---
+
+## License
+
+Released under the **[MIT License](LICENSE)** © 2026 CivicLens Contributors.
+
+## Acknowledgements
+
+- **AWS Amplify Gen 2**, **Amazon Bedrock**, **Amazon Transcribe**, **Amazon Aurora PostgreSQL Serverless v2**, and **Amazon S3**
+- **MapLibre GL JS** & **OpenFreeMap** (`positron` vector basemap)
+- **Next.js**, **React**, **Tailwind CSS**, **shadcn/ui (Radix)**, **Drizzle ORM**, **Recharts**, **GSAP**, and **Lenis**
+- Fonts: **Fraunces**, **Plus Jakarta Sans**, and **Noto Sans Devanagari**
