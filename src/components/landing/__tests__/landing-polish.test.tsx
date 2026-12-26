@@ -10,6 +10,8 @@ const hoisted = vi.hoisted(() => ({
   to: vi.fn(),
   fromTo: vi.fn(),
   registerPlugin: vi.fn(),
+  scrollTriggerCreate: vi.fn(),
+  lastOnEnter: null as null | (() => void),
 }));
 
 vi.mock('gsap', () => ({
@@ -21,7 +23,13 @@ vi.mock('gsap', () => ({
 }));
 
 vi.mock('gsap/ScrollTrigger', () => ({
-  ScrollTrigger: {},
+  ScrollTrigger: {
+    create: (config: { onEnter?: () => void }) => {
+      hoisted.scrollTriggerCreate(config);
+      hoisted.lastOnEnter = config.onEnter ?? null;
+      return { kill: vi.fn() };
+    },
+  },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -34,11 +42,19 @@ vi.mock('next/navigation', () => ({
 }));
 
 const STATS: ImpactStats = {
-  canonicalIssues: 22,
-  totalEvidenceReports: 58,
-  duplicatesConsolidated: 36,
-  noiseReductionPercent: 62,
+  canonicalIssues: 21,
+  totalEvidenceReports: 54,
+  duplicatesConsolidated: 33,
+  noiseReductionPercent: 61,
   activeWards: 12,
+};
+
+const ZERO_STATS: ImpactStats = {
+  canonicalIssues: 0,
+  totalEvidenceReports: 0,
+  duplicatesConsolidated: 0,
+  noiseReductionPercent: 0,
+  activeWards: 0,
 };
 
 const SAMPLE_ISSUE: SampleIssue = {
@@ -91,7 +107,7 @@ function LocaleSwitchButton() {
   );
 }
 
-describe('Phase 12 landing polish', () => {
+describe('Phase 12 landing polish & ImpactKpiBand regression guards', () => {
   afterEach(() => {
     cleanup();
   });
@@ -99,6 +115,8 @@ describe('Phase 12 landing polish', () => {
   beforeEach(() => {
     hoisted.to.mockClear();
     hoisted.fromTo.mockClear();
+    hoisted.scrollTriggerCreate.mockClear();
+    hoisted.lastOnEnter = null;
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -110,7 +128,7 @@ describe('Phase 12 landing polish', () => {
     });
   });
 
-  it('renders hero eyebrow and single approved lg:text-[42px] exception on LandingSections', () => {
+  it('renders hero eyebrow, approved lg:text-[42px] exception, and matching authoritative stats', () => {
     render(
       <I18nProvider initialLocale="en">
         <LandingSections
@@ -128,9 +146,16 @@ describe('Phase 12 landing polish', () => {
     const h1 = screen.getByRole('heading', { level: 1 });
     expect(h1.className).toContain('text-[36px]');
     expect(h1.className).toContain('lg:text-[42px]');
+
+    // Before ScrollTrigger enters viewport, KPI cards MUST display exact real values — never 0.
+    expect(screen.getByTestId('impact-kpi-canonicalIssues')).toHaveTextContent('21');
+    expect(screen.getByTestId('impact-kpi-totalEvidenceReports')).toHaveTextContent('54');
+    expect(screen.getByTestId('impact-kpi-noiseReductionPercent')).toHaveTextContent('61%');
+    expect(screen.getByTestId('impact-kpi-activeWards')).toHaveTextContent('12');
+    expect(hoisted.to).not.toHaveBeenCalled();
   });
 
-  it('does not re-run GSAP count-up tween when toggling EN <-> HI on ImpactKpiBand', () => {
+  it('runs count-up only on ScrollTrigger enter and does not re-trigger on EN <-> HI toggle', () => {
     render(
       <I18nProvider initialLocale="en">
         <LocaleSwitchButton />
@@ -138,15 +163,69 @@ describe('Phase 12 landing polish', () => {
       </I18nProvider>,
     );
 
-    // Initial mount animates 4 KPI counters once.
-    expect(hoisted.to).toHaveBeenCalledTimes(4);
-    expect(screen.getByText('62%')).toBeInTheDocument();
+    // Not yet entered: real values shown, no GSAP tween started.
+    expect(screen.getByTestId('impact-kpi-noiseReductionPercent')).toHaveTextContent('61%');
+    expect(hoisted.scrollTriggerCreate).toHaveBeenCalledTimes(1);
+    expect(hoisted.to).not.toHaveBeenCalled();
 
+    // Entering viewport triggers the 4 counters once.
+    hoisted.lastOnEnter?.();
+    expect(hoisted.to).toHaveBeenCalledTimes(4);
+
+    // Switching locale must NOT re-trigger tweens or overwrite values with 0.
     fireEvent.click(screen.getByRole('button', { name: 'Switch Locale' }));
-
-    // Locale switch must NOT trigger additional count-up tweens or reset digits.
     expect(hoisted.to).toHaveBeenCalledTimes(4);
-    expect(screen.getByText('62%')).toBeInTheDocument();
+    expect(screen.getByTestId('impact-kpi-noiseReductionPercent')).toHaveTextContent('61%');
+  });
+
+  it('displays final authoritative values immediately when prefers-reduced-motion matches', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ImpactKpiBand stats={STATS} />
+      </I18nProvider>,
+    );
+
+    expect(hoisted.scrollTriggerCreate).not.toHaveBeenCalled();
+    expect(hoisted.to).not.toHaveBeenCalled();
+    expect(screen.getByTestId('impact-kpi-canonicalIssues')).toHaveTextContent('21');
+    expect(screen.getByTestId('impact-kpi-totalEvidenceReports')).toHaveTextContent('54');
+    expect(screen.getByTestId('impact-kpi-noiseReductionPercent')).toHaveTextContent('61%');
+    expect(screen.getByTestId('impact-kpi-activeWards')).toHaveTextContent('12');
+  });
+
+  it('distinguishes loading, zero-state, and error states cleanly', () => {
+    const { rerender } = render(
+      <I18nProvider initialLocale="en">
+        <ImpactKpiBand stats={null} loading />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+
+    rerender(
+      <I18nProvider initialLocale="en">
+        <ImpactKpiBand stats={ZERO_STATS} />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('impact-empty-state')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    rerender(
+      <I18nProvider initialLocale="en">
+        <ImpactKpiBand stats={null} errorMessage="STATS_UNAVAILABLE" />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('impact-empty-state')).not.toBeInTheDocument();
   });
 
   it('updates active snippet selection cleanly in HeroConvergencePreview', () => {
