@@ -175,20 +175,33 @@ export interface Dictionary {
     kpis: {
       submitted: string;
       submittedHint: string;
+      submittedTooltip: string;
       linkedConfirmed: string;
       linkedConfirmedHint: string;
+      linkedConfirmedTooltip: string;
       inProgress: string;
       inProgressHint: string;
+      inProgressTooltip: string;
       resolved: string;
       resolvedHint: string;
+      resolvedTooltip: string;
     };
     impact: {
       heading: string;
       description: string;
+      scopeNote: string;
       canonicalIssuesLabel: string;
+      canonicalIssuesHint: string;
+      canonicalIssuesTooltip: string;
       clusterEvidenceLabel: string;
+      clusterEvidenceHint: string;
+      clusterEvidenceTooltip: string;
       duplicatesConsolidatedLabel: string;
+      duplicatesConsolidatedHint: string;
+      duplicatesConsolidatedTooltip: string;
       noiseReductionLabel: string;
+      noiseReductionHint: string;
+      noiseReductionTooltip: string;
       confirmationsLabel: string;
     };
     tabs: {
@@ -969,22 +982,44 @@ export const dictionaries: Record<Locale, Dictionary> = {
       reportIssueCta: 'Report Issue',
       kpis: {
         submitted: 'Submitted',
-        submittedHint: 'Total evidence reports filed',
+        submittedHint: 'Your own submitted reports',
+        submittedTooltip:
+          'Every individual report you filed, including multiple submissions inside the same canonical issue.',
         linkedConfirmed: 'Linked / Confirmed',
-        linkedConfirmedHint: 'Canonical issues you confirmed',
+        linkedConfirmedHint: 'Unique canonical issues you confirmed',
+        linkedConfirmedTooltip:
+          'Distinct canonical issues where you added a +1 confirm/follow action. May differ from Canonical Issues Linked below, which counts only clusters containing a report you filed.',
         inProgress: 'In Progress',
-        inProgressHint: 'Active remediation underway',
+        inProgressHint: 'Across your reported & confirmed issues',
+        inProgressTooltip:
+          'Unique issues currently in progress across the union of issues you reported and issues you confirmed.',
         resolved: 'Resolved',
-        resolvedHint: 'Verified issues closed',
+        resolvedHint: 'Across your reported & confirmed issues',
+        resolvedTooltip:
+          'Unique issues verified as resolved across the union of issues you reported and issues you confirmed.',
       },
       impact: {
         heading: 'Your Civic Impact & Noise Reduction',
         description:
           'Every linked submission reinforces one canonical record so civic teams resolve root issues instead of triaging duplicates.',
+        scopeNote:
+          'Scoped strictly to canonical clusters linked to your submitted reports — includes other residents’ corroborating reports inside those clusters, not citywide Delhi NCR totals.',
         canonicalIssuesLabel: 'Canonical Issues Linked',
+        canonicalIssuesHint: 'Clusters with your reports',
+        canonicalIssuesTooltip:
+          'Distinct canonical issues containing at least one report filed by you (may be lower than Submitted if you filed multiple reports on one issue, and distinct from Linked / Confirmed).',
         clusterEvidenceLabel: 'Cluster Evidence',
+        clusterEvidenceHint: 'Yours + others in those clusters',
+        clusterEvidenceTooltip:
+          'Total evidence reports inside your linked canonical clusters — includes your own submissions plus corroborating reports filed by other residents.',
         duplicatesConsolidatedLabel: 'Duplicates Consolidated',
+        duplicatesConsolidatedHint: 'Extra reports merged into clusters',
+        duplicatesConsolidatedTooltip:
+          'Cluster Evidence minus Canonical Issues Linked — duplicate or corroborating reports folded into existing canonical issues.',
         noiseReductionLabel: 'Noise Reduction',
+        noiseReductionHint: 'Your clusters only (not citywide)',
+        noiseReductionTooltip:
+          'Share of reports consolidated inside clusters linked to your submissions (Duplicates ÷ Cluster Evidence). Can differ from the Delhi NCR-wide landing metric.',
         confirmationsLabel: 'Confirmations Added',
       },
       tabs: {
@@ -1819,22 +1854,44 @@ export const dictionaries: Record<Locale, Dictionary> = {
       reportIssueCta: 'समस्या रिपोर्ट करें',
       kpis: {
         submitted: 'दर्ज रिपोर्ट',
-        submittedHint: 'कुल दर्ज साक्ष्य रिपोर्ट',
+        submittedHint: 'आपकी अपनी दर्ज रिपोर्ट',
+        submittedTooltip:
+          'आपके द्वारा दर्ज की गई हर व्यक्तिगत रिपोर्ट, जिसमें एक ही मुख्य समस्या के भीतर कई रिपोर्ट भी शामिल हैं।',
         linkedConfirmed: 'जुड़ी / पुष्ट समस्याएं',
-        linkedConfirmedHint: 'आपकी पुष्ट मुख्य समस्याएं',
+        linkedConfirmedHint: 'आपकी पुष्ट अनूठी मुख्य समस्याएं',
+        linkedConfirmedTooltip:
+          'वे अलग मुख्य समस्याएं जिन पर आपने +1 पुष्टि/फ़ॉलो जोड़ा है। यह नीचे दिए गए "जुड़ी मुख्य समस्याएं" से भिन्न हो सकता है, जो केवल आपकी रिपोर्ट वाले क्लस्टर गिनता है।',
         inProgress: 'प्रगति पर',
-        inProgressHint: 'सक्रिय सुधार कार्य जारी',
+        inProgressHint: 'आपकी दर्ज और पुष्ट समस्याओं में',
+        inProgressTooltip:
+          'आपकी दर्ज और पुष्ट की गई सभी अनूठी समस्याओं में जो वर्तमान में प्रगति पर हैं।',
         resolved: 'समाधान हो गया',
-        resolvedHint: 'सत्यापित एवं बंद समस्याएं',
+        resolvedHint: 'आपकी दर्ज और पुष्ट समस्याओं में',
+        resolvedTooltip:
+          'आपकी दर्ज और पुष्ट की गई सभी अनूठी समस्याओं में जिनका सत्यापित समाधान हो चुका है।',
       },
       impact: {
         heading: 'आपका नागरिक प्रभाव और शोर में कमी',
         description:
           'हर जुड़ी रिपोर्ट एक ही मुख्य रिकॉर्ड को मजबूत करती है ताकि टीमें डुप्लिकेट छाँटने की बजाय असली समस्या सुलझाएं।',
+        scopeNote:
+          'केवल आपकी दर्ज रिपोर्ट से जुड़े मुख्य क्लस्टर पर आधारित — इसमें उन्हीं क्लस्टर में अन्य नागरिकों की पुष्टिकारक रिपोर्ट शामिल हैं, पूरे दिल्ली एनसीआर के कुल आँकड़े नहीं।',
         canonicalIssuesLabel: 'जुड़ी मुख्य समस्याएं',
+        canonicalIssuesHint: 'आपकी रिपोर्ट वाले क्लस्टर',
+        canonicalIssuesTooltip:
+          'वे अनूठी मुख्य समस्याएं जिनमें आपकी कम से कम एक रिपोर्ट शामिल है (एक ही समस्या पर कई रिपोर्ट होने पर दर्ज संख्या से कम, और पुष्टि की गई संख्या से भिन्न हो सकता है)।',
         clusterEvidenceLabel: 'क्लस्टर साक्ष्य',
+        clusterEvidenceHint: 'इन क्लस्टर में आपकी + अन्य रिपोर्ट',
+        clusterEvidenceTooltip:
+          'आपके जुड़े मुख्य क्लस्टर के सभी साक्ष्य — आपकी अपनी रिपोर्ट और अन्य नागरिकों द्वारा उसी समस्या पर दर्ज रिपोर्ट।',
         duplicatesConsolidatedLabel: 'एकीकृत डुप्लिकेट',
+        duplicatesConsolidatedHint: 'क्लस्टर में जोड़ी गई अतिरिक्त रिपोर्ट',
+        duplicatesConsolidatedTooltip:
+          'क्लस्टर साक्ष्य घटाव जुड़ी मुख्य समस्याएं — वे अतिरिक्त रिपोर्ट जो मौजूदा मुख्य समस्याओं में जोड़ी गईं।',
         noiseReductionLabel: 'शोर में कमी',
+        noiseReductionHint: 'केवल आपके क्लस्टर (शहरव्यापी नहीं)',
+        noiseReductionTooltip:
+          'आपकी रिपोर्ट से जुड़े क्लस्टर में एकीकृत रिपोर्ट का प्रतिशत (एकीकृत डुप्लिकेट ÷ क्लस्टर साक्ष्य)। यह होमपेज के दिल्ली एनसीआर-व्यापी आँकड़े से भिन्न हो सकता है।',
         confirmationsLabel: 'जोड़ी गई पुष्टियाँ',
       },
       tabs: {

@@ -1,6 +1,6 @@
 'use client';
 
-import { LayersIcon, PlusCircleIcon, SparklesIcon } from 'lucide-react';
+import { InfoIcon, LayersIcon, PlusCircleIcon, SparklesIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useSyncExternalStore } from 'react';
 import {
@@ -14,6 +14,11 @@ import {
 } from 'recharts';
 import { buildResidentClusterSeries } from '@/components/dashboard/impact-series';
 import { Button } from '@/components/ui/button';
+import {
+  Tooltip as UiTooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type {
   ResidentImpactSummary,
   ResidentIssueRow,
@@ -91,24 +96,32 @@ export function CivicImpactChart({ impact, myReports }: CivicImpactChartProps) {
     {
       key: 'canonical',
       label: t.dashboard.impact.canonicalIssuesLabel,
+      hint: t.dashboard.impact.canonicalIssuesHint,
+      tooltip: t.dashboard.impact.canonicalIssuesTooltip,
       value: formatNumber(impact.canonicalIssuesLinked),
       dotClass: 'bg-[var(--mint-ink)]',
     },
     {
       key: 'evidence',
       label: t.dashboard.impact.clusterEvidenceLabel,
+      hint: t.dashboard.impact.clusterEvidenceHint,
+      tooltip: t.dashboard.impact.clusterEvidenceTooltip,
       value: formatNumber(impact.totalClusterEvidence),
       dotClass: 'bg-foreground',
     },
     {
       key: 'duplicates',
       label: t.dashboard.impact.duplicatesConsolidatedLabel,
+      hint: t.dashboard.impact.duplicatesConsolidatedHint,
+      tooltip: t.dashboard.impact.duplicatesConsolidatedTooltip,
       value: formatNumber(impact.duplicateReportsConsolidated),
       dotClass: 'bg-primary',
     },
     {
       key: 'reduction',
       label: t.dashboard.impact.noiseReductionLabel,
+      hint: t.dashboard.impact.noiseReductionHint,
+      tooltip: t.dashboard.impact.noiseReductionTooltip,
       value: `${formatNumber(impact.clusterNoiseReductionPercent)}%`,
       dotClass: 'bg-[var(--civic-orange)]',
     },
@@ -125,7 +138,10 @@ export function CivicImpactChart({ impact, myReports }: CivicImpactChartProps) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mint-border)] bg-card/90 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)]">
+            <span
+              data-testid="impact-scope-badge"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--mint-border)] bg-card/90 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)]"
+            >
               <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0" />
               <span lang={isHi ? 'hi' : undefined}>
                 {isHi ? 'आपकी गतिविधि' : 'Your Activity'}
@@ -140,12 +156,11 @@ export function CivicImpactChart({ impact, myReports }: CivicImpactChartProps) {
             {isHi ? 'जुड़े क्लस्टर में आपका प्रभाव' : 'Your Activity — Linked Clusters'}
           </h3>
           <p
+            data-testid="impact-scope-note"
             lang={isHi ? 'hi' : undefined}
             className="max-w-xl text-[14px] leading-[1.5] font-normal text-muted-foreground"
           >
-            {isHi
-              ? 'यह चार्ट केवल आपकी दर्ज रिपोर्ट से जुड़े मुख्य क्लस्टर दिखाता है — पूरे दिल्ली एनसीआर के कुल आँकड़े नहीं।'
-              : 'Scoped strictly to canonical clusters linked to your submitted reports — not citywide Delhi NCR totals.'}
+            {t.dashboard.impact.scopeNote}
           </p>
         </div>
 
@@ -161,6 +176,9 @@ export function CivicImpactChart({ impact, myReports }: CivicImpactChartProps) {
             </p>
             <p className="text-[14px] leading-[1.3] font-semibold text-muted-foreground">
               {t.dashboard.impact.noiseReductionLabel}
+            </p>
+            <p className="text-[14px] leading-[1.3] font-normal text-muted-foreground">
+              {t.dashboard.impact.noiseReductionHint}
             </p>
           </div>
         </div>
@@ -324,20 +342,46 @@ export function CivicImpactChart({ impact, myReports }: CivicImpactChartProps) {
             key={metric.key}
             className="min-w-0 rounded-xl border border-[var(--mint-border)]/90 bg-card/85 px-3.5 py-3"
           >
-            <div className="flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className={`size-2 shrink-0 rounded-full ${metric.dotClass}`}
-              />
-              <p
-                data-testid={`impact-value-${metric.key}`}
-                className="font-display text-[24px] leading-[1.2] font-semibold tabular-nums text-foreground"
-              >
-                {metric.value}
-              </p>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${metric.dotClass}`}
+                />
+                <p
+                  data-testid={`impact-value-${metric.key}`}
+                  className="font-display text-[24px] leading-[1.2] font-semibold tabular-nums text-foreground"
+                >
+                  {metric.value}
+                </p>
+              </div>
+              <UiTooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid={`impact-info-${metric.key}`}
+                    aria-label={`${metric.label}: ${metric.tooltip}`}
+                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                  >
+                    <InfoIcon aria-hidden="true" className="size-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  className="max-w-xs text-[14px] leading-[1.45]"
+                >
+                  {metric.tooltip}
+                </TooltipContent>
+              </UiTooltip>
             </div>
             <p className="mt-1 text-[14px] leading-[1.4] font-semibold text-muted-foreground break-words">
               {metric.label}
+            </p>
+            <p
+              data-testid={`impact-hint-${metric.key}`}
+              className="mt-0.5 text-[14px] leading-[1.35] font-normal text-muted-foreground/90 break-words"
+            >
+              {metric.hint}
             </p>
           </div>
         ))}

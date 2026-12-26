@@ -137,6 +137,24 @@ describe('src/core/domain/resident-dashboard', () => {
       clusterNoiseReductionPercent: 75,
       confirmationsAdded: 1,
     });
+
+    // Adding extra confirmed-only issues must not alter clusterNoiseReductionPercent
+    const impactWithMoreFollowed = computeResidentImpact({
+      myReports: [sampleRows[0], sampleRows[1]],
+      followedIssues: [
+        sampleRows[2],
+        {
+          ...sampleRows[2],
+          id: 'dl-extra-999',
+          evidenceCount: 10,
+          relation: 'confirmed',
+        },
+      ],
+    });
+    expect(impactWithMoreFollowed.canonicalIssuesLinked).toBe(2);
+    expect(impactWithMoreFollowed.totalClusterEvidence).toBe(8);
+    expect(impactWithMoreFollowed.clusterNoiseReductionPercent).toBe(75);
+    expect(impactWithMoreFollowed.confirmationsAdded).toBe(2);
   });
 
   it('filters by query, category, status, jurisdiction and sorts deterministically across all 5 sort keys', () => {

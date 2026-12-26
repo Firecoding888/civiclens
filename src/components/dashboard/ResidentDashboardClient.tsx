@@ -10,6 +10,7 @@ import {
   DropletsIcon,
   FileTextIcon,
   FilterXIcon,
+  InfoIcon,
   LightbulbOffIcon,
   Link2Icon,
   MapIcon,
@@ -41,6 +42,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { UserRole } from '@/core/domain/auth';
 import {
   filterAndSortResidentIssues,
@@ -188,6 +195,7 @@ export function ResidentDashboardClient({
       key: 'submitted',
       label: t.dashboard.kpis.submitted,
       hint: t.dashboard.kpis.submittedHint,
+      tooltip: t.dashboard.kpis.submittedTooltip,
       value: data.kpis.submitted,
       icon: FileTextIcon,
       accentClass: 'text-foreground',
@@ -200,6 +208,7 @@ export function ResidentDashboardClient({
       key: 'linkedConfirmed',
       label: t.dashboard.kpis.linkedConfirmed,
       hint: t.dashboard.kpis.linkedConfirmedHint,
+      tooltip: t.dashboard.kpis.linkedConfirmedTooltip,
       value: data.kpis.linkedConfirmed,
       icon: Link2Icon,
       accentClass: 'text-foreground',
@@ -216,6 +225,7 @@ export function ResidentDashboardClient({
       key: 'inProgress',
       label: t.dashboard.kpis.inProgress,
       hint: t.dashboard.kpis.inProgressHint,
+      tooltip: t.dashboard.kpis.inProgressTooltip,
       value: data.kpis.inProgress,
       icon: ClockIcon,
       accentClass: 'text-foreground',
@@ -232,6 +242,7 @@ export function ResidentDashboardClient({
       key: 'resolved',
       label: t.dashboard.kpis.resolved,
       hint: t.dashboard.kpis.resolvedHint,
+      tooltip: t.dashboard.kpis.resolvedTooltip,
       value: data.kpis.resolved,
       icon: CheckCircle2Icon,
       accentClass: 'text-[var(--mint-ink)]',
@@ -564,7 +575,8 @@ export function ResidentDashboardClient({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
+    <TooltipProvider delayDuration={150}>
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
       {/* Band 1: Editorial Welcome Stage */}
       <section className="civic-hero-backdrop relative flex flex-col gap-5 rounded-2xl border border-border/80 p-6 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between md:p-7">
         <div className="min-w-0 space-y-2.5">
@@ -638,9 +650,29 @@ export function ResidentDashboardClient({
                 )}
               />
               <div className="flex items-start justify-between gap-3">
-                <p className="text-[14px] leading-[1.5] font-semibold text-muted-foreground break-words">
-                  {card.label}
-                </p>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <p className="text-[14px] leading-[1.5] font-semibold text-muted-foreground break-words">
+                    {card.label}
+                  </p>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        data-testid={`kpi-info-${card.key}`}
+                        aria-label={`${card.label}: ${card.tooltip}`}
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                      >
+                        <InfoIcon aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="max-w-xs text-[14px] leading-[1.45]"
+                    >
+                      {card.tooltip}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
                 <span
                   className={cn(
                     'inline-flex size-10 shrink-0 items-center justify-center rounded-full border',
@@ -661,7 +693,10 @@ export function ResidentDashboardClient({
                   >
                     {formatNumber(card.value)}
                   </p>
-                  <p className="text-[14px] leading-[1.45] font-normal text-muted-foreground">
+                  <p
+                    data-testid={`kpi-hint-${card.key}`}
+                    className="text-[14px] leading-[1.45] font-normal text-muted-foreground"
+                  >
                     {card.hint}
                   </p>
                 </div>
@@ -1030,6 +1065,7 @@ export function ResidentDashboardClient({
           </TabsContent>
         </Tabs>
       </section>
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }

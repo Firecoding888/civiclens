@@ -332,4 +332,104 @@ describe('ResidentDashboardClient', () => {
       expect.stringMatching(/^\/issues\/[a-zA-Z0-9_%-]+$/),
     );
   });
+
+  it('distinguishes metric scopes with explicit labels and accessible tooltips in EN and HI without altering values', () => {
+    const aaravScopedDto: ResidentDashboardDTO = {
+      ...FIXTURE_DTO,
+      kpis: {
+        submitted: 20,
+        linkedConfirmed: 21,
+        inProgress: 7,
+        resolved: 3,
+      },
+      impact: {
+        canonicalIssuesLinked: 17,
+        totalClusterEvidence: 46,
+        duplicateReportsConsolidated: 29,
+        clusterNoiseReductionPercent: 63,
+        confirmationsAdded: 21,
+      },
+    };
+
+    const { unmount } = renderDashboard(aaravScopedDto, 'en');
+
+    // Values remain strictly distinct across scopes (never forced to match)
+    expect(screen.getByTestId('kpi-value-submitted')).toHaveTextContent('20');
+    expect(screen.getByTestId('kpi-value-linkedConfirmed')).toHaveTextContent('21');
+    expect(screen.getByTestId('kpi-value-inProgress')).toHaveTextContent('7');
+    expect(screen.getByTestId('kpi-value-resolved')).toHaveTextContent('3');
+    expect(screen.getByTestId('impact-value-canonical')).toHaveTextContent('17');
+    expect(screen.getByTestId('impact-value-evidence')).toHaveTextContent('46');
+    expect(screen.getByTestId('impact-value-duplicates')).toHaveTextContent('29');
+    expect(screen.getByTestId('impact-value-reduction')).toHaveTextContent('63%');
+
+    // Explicit English KPI scope hints and info buttons
+    expect(screen.getByTestId('kpi-hint-submitted')).toHaveTextContent(
+      'Your own submitted reports',
+    );
+    expect(screen.getByTestId('kpi-hint-linkedConfirmed')).toHaveTextContent(
+      'Unique canonical issues you confirmed',
+    );
+    expect(screen.getByTestId('kpi-hint-inProgress')).toHaveTextContent(
+      'Across your reported & confirmed issues',
+    );
+    expect(screen.getByTestId('kpi-hint-resolved')).toHaveTextContent(
+      'Across your reported & confirmed issues',
+    );
+    expect(screen.getByTestId('kpi-info-submitted')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('multiple submissions inside the same canonical issue'),
+    );
+    expect(screen.getByTestId('kpi-info-linkedConfirmed')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('May differ from Canonical Issues Linked'),
+    );
+
+    // Explicit English chart scope note, hints, and info buttons
+    expect(screen.getByTestId('impact-scope-badge')).toHaveTextContent('Your Activity');
+    expect(screen.getByTestId('impact-scope-note')).toHaveTextContent(
+      /other residents.*corroborating reports.*not citywide Delhi NCR totals/i,
+    );
+    expect(screen.getByTestId('impact-hint-canonical')).toHaveTextContent(
+      'Clusters with your reports',
+    );
+    expect(screen.getByTestId('impact-hint-evidence')).toHaveTextContent(
+      'Yours + others in those clusters',
+    );
+    expect(screen.getByTestId('impact-hint-duplicates')).toHaveTextContent(
+      'Extra reports merged into clusters',
+    );
+    expect(screen.getByTestId('impact-hint-reduction')).toHaveTextContent(
+      'Your clusters only (not citywide)',
+    );
+    expect(screen.getByTestId('impact-info-evidence')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('corroborating reports filed by other residents'),
+    );
+    expect(screen.getByTestId('impact-info-reduction')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Delhi NCR-wide landing metric'),
+    );
+
+    unmount();
+
+    // Hindi locale renders localized scope labels and notes
+    renderDashboard(aaravScopedDto, 'hi');
+    expect(screen.getByTestId('kpi-hint-submitted')).toHaveTextContent(
+      'आपकी अपनी दर्ज रिपोर्ट',
+    );
+    expect(screen.getByTestId('kpi-hint-linkedConfirmed')).toHaveTextContent(
+      'आपकी पुष्ट अनूठी मुख्य समस्याएं',
+    );
+    expect(screen.getByTestId('impact-scope-badge')).toHaveTextContent('आपकी गतिविधि');
+    expect(screen.getByTestId('impact-scope-note')).toHaveTextContent(
+      'पूरे दिल्ली एनसीआर के कुल आँकड़े नहीं',
+    );
+    expect(screen.getByTestId('impact-hint-evidence')).toHaveTextContent(
+      'इन क्लस्टर में आपकी + अन्य रिपोर्ट',
+    );
+    expect(screen.getByTestId('impact-hint-reduction')).toHaveTextContent(
+      'केवल आपके क्लस्टर (शहरव्यापी नहीं)',
+    );
+  });
 });
