@@ -26,6 +26,13 @@
   --radius: 0.75rem;
 
   /* Extended CivicLens tokens */
+  --radius-card: 1rem;
+  --radius-panel: 1.25rem;
+  --radius-float: 1.375rem;
+  --surface-floating: color-mix(in oklch, var(--card) 94%, transparent);
+  --surface-overlay-scrim: color-mix(in oklch, var(--foreground) 18%, transparent);
+  --border-subtle: color-mix(in oklch, var(--border) 75%, transparent);
+
   --mint: oklch(96.5% 0.015 171.1);
   --mint-border: oklch(90.9% 0.035 171.4);
   --mint-ink: oklch(43.1% 0.080 168.5);
@@ -47,6 +54,7 @@
   --shadow-card: 0 1px 2px rgba(15, 30, 58, 0.04), 0 8px 24px -12px rgba(15, 30, 58, 0.08);
   --shadow-card-hover: 0 2px 6px rgba(15, 30, 58, 0.06), 0 16px 32px -12px rgba(15, 30, 58, 0.12);
   --shadow-elevated: 0 4px 12px rgba(15, 30, 58, 0.06), 0 20px 44px -16px rgba(15, 30, 58, 0.14);
+  --shadow-panel: 0 24px 64px -20px rgba(15, 30, 58, 0.24), 0 4px 16px rgba(15, 30, 58, 0.08);
 }
 
 @theme inline {

@@ -83,6 +83,36 @@ describe('Shell accessibility (skip link & active route)', () => {
     expect(main).toHaveAttribute('tabindex', '-1');
   });
 
+  it('uses floating rounded inset styling on DashboardShell desktop sidebar and shared SheetContent', () => {
+    mockPathname = '/dashboard';
+    renderWithProviders(
+      <DashboardShell isDemoMode activePath="/dashboard" pageTitle="Dashboard">
+        <p>Workspace body</p>
+      </DashboardShell>,
+      'en',
+    );
+
+    const sidebar = screen.getByTestId('dashboard-floating-sidebar');
+    expect(sidebar.className).toContain('lg:my-3');
+    expect(sidebar.className).toContain('lg:ml-3');
+    expect(sidebar.className).toContain('lg:rounded-[var(--radius-float)]');
+    expect(sidebar.className).toContain('shadow-[var(--shadow-panel)]');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open navigation menu' }),
+    );
+    const drawer = screen.getByRole('dialog');
+    expect(drawer.className).toContain('data-[side=left]:sm:inset-y-3');
+    expect(drawer.className).toContain('data-[side=left]:sm:left-3');
+    expect(drawer.className).toContain(
+      'data-[side=left]:sm:rounded-[var(--radius-panel)]',
+    );
+    expect(drawer.className).toContain(
+      'data-[side=right]:sm:rounded-[var(--radius-panel)]',
+    );
+    expect(drawer.className).toContain('shadow-[var(--shadow-panel)]');
+  });
+
   it('omits Design System links from PublicHeader (desktop & mobile) and PublicFooter', () => {
     renderWithProviders(
       <>

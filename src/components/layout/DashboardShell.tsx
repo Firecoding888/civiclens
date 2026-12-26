@@ -94,7 +94,10 @@ export function DashboardShell({
     <>
       <SkipToContentLink />
       <div className="min-h-screen w-full overflow-x-clip bg-background lg:flex">
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[248px] lg:shrink-0 lg:flex-col border-r border-white/10 bg-foreground text-card">
+        <aside
+          data-testid="dashboard-floating-sidebar"
+          className="hidden overflow-hidden border border-white/12 bg-foreground text-card shadow-[var(--shadow-panel)] lg:sticky lg:top-3 lg:my-3 lg:ml-3 lg:flex lg:h-[calc(100vh-1.5rem)] lg:w-[248px] lg:shrink-0 lg:flex-col lg:rounded-[var(--radius-float)]"
+        >
           <div className="flex h-16 items-center border-b border-white/10 px-5">
             <Link
               href="/"
@@ -139,7 +142,7 @@ export function DashboardShell({
                   <SheetContent
                     side="left"
                     showCloseButton={false}
-                    className="w-[272px] border-r border-white/10 bg-foreground p-0 text-card"
+                    className="w-[272px] border-white/12 bg-foreground p-0 text-card"
                   >
                     <SheetHeader className="flex flex-row items-center justify-between border-b border-white/10 px-4 py-3">
                       <SheetTitle className="flex items-center">

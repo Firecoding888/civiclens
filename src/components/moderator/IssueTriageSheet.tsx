@@ -1343,7 +1343,7 @@ export function IssueTriageSheet({
         side="right"
         showCloseButton={false}
         data-lenis-prevent
-        className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border bg-card p-0 text-foreground sm:max-w-xl"
+        className="flex h-full w-full flex-col gap-0 overflow-hidden border-[var(--border-subtle)] bg-card/95 p-0 text-foreground sm:max-w-xl"
       >
         <SheetHeader className="flex flex-row items-start justify-between gap-3 border-b border-border px-6 py-4 text-left">
           <div className="min-w-0 space-y-1">

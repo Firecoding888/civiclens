@@ -282,7 +282,7 @@ export function AnalystDrawer({
         side="right"
         showCloseButton={false}
         data-lenis-prevent
-        className="flex min-w-0 max-w-full flex-col gap-0 border-l border-border bg-card p-0 data-[side=right]:w-full data-[side=right]:max-w-full data-[side=right]:sm:max-w-[440px]"
+        className="flex min-w-0 max-w-full flex-col gap-0 border-[var(--border-subtle)] bg-card/95 p-0 data-[side=right]:w-full data-[side=right]:max-w-full data-[side=right]:sm:max-w-[440px]"
       >
         <SheetHeader className="flex-row items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
           <div className="min-w-0 flex-1">
