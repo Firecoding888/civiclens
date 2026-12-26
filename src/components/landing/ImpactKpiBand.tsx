@@ -137,32 +137,83 @@ export function ImpactKpiBand({ stats, errorMessage }: ImpactKpiBandProps) {
               type="button"
               variant="outline"
               onClick={() => router.refresh()}
-              className="min-h-12 shrink-0 gap-2 rounded-xl border-destructive/30 bg-card px-5 text-[14px] leading-[1.5] font-semibold text-destructive hover:bg-card/80"
+              className="min-h-12 shrink-0 gap-2 rounded-xl border-[var(--status-error-border)] bg-card px-5 text-[14px] leading-[1.5] font-semibold text-destructive hover:bg-card/80"
             >
               <RefreshCwIcon aria-hidden="true" className="size-4" />
               <span>{t.impact.retryCta}</span>
             </Button>
           </div>
         ) : (
-          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {items.map((item) => (
-              <div
-                key={item.key}
-                className="rounded-2xl border border-[var(--mint-border)] bg-card p-6 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-[var(--mint-ink)]/30 hover:shadow-[var(--shadow-card-hover)]"
-              >
-                <dd
-                  data-kpi-target={item.value}
-                  data-kpi-suffix={item.suffix}
-                  className="font-display text-[36px] leading-[1.2] font-semibold tabular-nums text-[var(--mint-ink)]"
+          <div className="space-y-6">
+            {/* Live consolidation ratio bar (real repository counts) */}
+            {stats.totalEvidenceReports > 0 && (
+              <div className="rounded-2xl border border-[var(--mint-border)] bg-card/90 p-5 shadow-[var(--shadow-card)]">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[14px] leading-[1.5]">
+                  <span className="inline-flex items-center gap-2 font-semibold text-foreground">
+                    <span className="size-2.5 rounded-full bg-[var(--mint-ink)]" aria-hidden="true" />
+                    <span className="tabular-nums">
+                      {formatNumber(stats.canonicalIssues)} {t.impact.canonicalIssues}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--status-progress-ink)]">
+                    <span className="size-2.5 rounded-full bg-primary" aria-hidden="true" />
+                    <span className="tabular-nums">
+                      {formatNumber(stats.duplicatesConsolidated)} {t.impact.noiseReduction} (
+                      {`${formatNumber(stats.noiseReductionPercent)}%`})
+                    </span>
+                  </span>
+                </div>
+                <div
+                  role="img"
+                  aria-label={`${stats.canonicalIssues} canonical issues vs ${stats.duplicatesConsolidated} duplicates consolidated`}
+                  className="flex h-3.5 w-full overflow-hidden rounded-full bg-muted"
                 >
-                  {`${formatNumber(item.value)}${item.suffix}`}
-                </dd>
-                <dt className="mt-2 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
-                  {item.label}
-                </dt>
+                  <div
+                    className="h-full bg-[var(--mint-ink)] transition-[width] duration-500"
+                    style={{
+                      width: `${Math.max(
+                        6,
+                        Math.round((stats.canonicalIssues / stats.totalEvidenceReports) * 100),
+                      )}%`,
+                    }}
+                  />
+                  <div
+                    className="h-full bg-primary/80 transition-[width] duration-500"
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        100 -
+                          Math.max(
+                            6,
+                            Math.round((stats.canonicalIssues / stats.totalEvidenceReports) * 100),
+                          ),
+                      )}%`,
+                    }}
+                  />
+                </div>
               </div>
-            ))}
-          </dl>
+            )}
+
+            <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {items.map((item) => (
+                <div
+                  key={item.key}
+                  className="rounded-2xl border border-[var(--mint-border)] bg-card p-6 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-[var(--mint-ink)]/30 hover:shadow-[var(--shadow-card-hover)]"
+                >
+                  <dd
+                    data-kpi-target={item.value}
+                    data-kpi-suffix={item.suffix}
+                    className="font-display text-[36px] leading-[1.2] font-semibold tabular-nums text-[var(--mint-ink)]"
+                  >
+                    {`${formatNumber(item.value)}${item.suffix}`}
+                  </dd>
+                  <dt className="mt-2 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
+                    {item.label}
+                  </dt>
+                </div>
+              ))}
+            </dl>
+          </div>
         )}
       </div>
     </section>
