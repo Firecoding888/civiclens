@@ -7,14 +7,15 @@
 
 <p>
   Bilingual (English &amp; Hindi / Hinglish) civic intelligence platform for Delhi NCR.<br/>
-  Built with Next.js, AWS Amplify Gen 2, Aurora PostgreSQL, Amazon Bedrock, Amazon Transcribe, and MapLibre.<br/>
+  Built with Next.js, AWS Amplify Gen 3 Hosting, Neon PostgreSQL, PostGIS, pgvector, and MapLibre.<br/>
   <em>Developed for the AWS Amplify Your Ideas Hackathon.</em>
 </p>
 
 <p>
   <a href="https://github.com/Firecoding888/civiclens"><img src="https://img.shields.io/badge/GitHub-Firecoding888%2Fciviclens-0F1E3A?style=flat-square&logo=github&logoColor=white" alt="GitHub Repository" /></a>
-  <img src="https://img.shields.io/badge/Status-Local_Demo_Ready-115E48?style=flat-square" alt="Local Demo Ready" />
-  <img src="https://img.shields.io/badge/AWS_Deployment-Not_Provisioned-C2410C?style=flat-square" alt="AWS Not Provisioned" />
+  <a href="https://civiclens-b3read.amplify.app"><img src="https://img.shields.io/badge/Live_Demo-Amplify_Gen_3-115E48?style=flat-square&logo=awsamplify&logoColor=white" alt="Live Amplify Gen 3 Demo" /></a>
+  <img src="https://img.shields.io/badge/Database-Neon_PostgreSQL-115E48?style=flat-square&logo=postgresql&logoColor=white" alt="Neon PostgreSQL" />
+  <img src="https://img.shields.io/badge/AI-Demo_Mock-C2410C?style=flat-square" alt="AI Mock Demo" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1D4ED8?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -38,13 +39,13 @@
 
 ---
 
-> **Live Demo Status:** **Not yet deployed.** CivicLens currently runs in zero-AWS local seeded demo mode (`DATA_SOURCE=local`, `AI_MODE=mock`, `STORAGE_MODE=local`, `AUTH_MODE=local`). Live AWS provisioning (`ap-south-1`) is implemented as code and ready via [docs/deployment-runbook.md](docs/deployment-runbook.md).
+> **Live Demo:** [https://civiclens-b3read.amplify.app](https://civiclens-b3read.amplify.app) — deployed on **AWS Amplify Gen 3 Hosting** in `ap-south-1` and connected to **Neon PostgreSQL** in Singapore. The hosted demo uses `DATA_SOURCE=aws`, `AI_MODE=mock`, `AUTH_MODE=local`, `STORAGE_MODE=local`, and `ALLOW_DEMO_FALLBACK=true`. PostGIS and pgvector are enabled. **Limitations:** AI processing is mocked, sign-in uses demo persona cookies rather than Cognito, and persistent S3 uploads are not enabled (new uploads are unavailable on the hosted demo). This is a seeded hackathon demo—not a service for unrestricted real-world civic submissions.
 
 ---
 
 ## Product Preview
 
-Captured locally from seeded Delhi NCR demo fixtures (`DATA_SOURCE=local`, `AUTH_MODE=local`) at `1440×900` desktop via Chrome. No live production metrics or real user data are shown.
+Captured from the seeded Delhi NCR demo experience at `1440×900` desktop via Chrome. Screenshots are illustrative product views, not real resident submissions or a guarantee of live operational workflows.
 
 <table>
   <tr>
@@ -146,7 +147,7 @@ CivicLens solves this with the **Evidence-to-Accountability Engine**:
 
 ## How It Works
 
-Automated AI steps are **advisory suggestions**; final linking, status transitions, and reversals belong to **residents and human moderators**.
+The product workflow is designed so automated AI steps are **advisory suggestions** and final linking, status transitions, and reversals belong to **residents and human moderators**. In the current hosted demo, AI runs in deterministic mock mode; live Bedrock and Transcribe processing is not enabled.
 
 ```mermaid
 flowchart LR
@@ -197,51 +198,43 @@ UI components and route handlers never import `@aws-sdk/*` directly. All I/O rou
 
 ```mermaid
 flowchart LR
-    Users["Residents · Moderators · Analysts · Public"]
-    Web["Next.js 16.5.3 App Router<br/>(SSR · React 19.3.1 · MapLibre · Lenis)"]
-    Ports["Hexagonal Ports & Adapters<br/>(6 interfaces · env-flag router)"]
-
-    subgraph AWS["Implemented AWS Adapters (Pending Provisioning · ap-south-1)"]
-        Cognito["Amazon Cognito<br/>(residents / moderators / analysts)"]
-        S3["Amazon S3<br/>(Direct presigned PUT/GET)"]
-        Lambda["Lambda civiclens-ai-pipeline"]
-        Transcribe["Amazon Transcribe Batch<br/>(hi-IN / en-IN)"]
-        Bedrock["Amazon Bedrock<br/>(Nova Lite · Cohere v3 / Titan v2)"]
-        Aurora["Aurora PostgreSQL Serverless v2<br/>(RDS Data API · postgis + pgvector)"]
+    Users["Residents · Demo Personas · Public"]
+    Hosting["AWS Amplify Gen 3 Hosting<br/>(Next.js SSR · ap-south-1)"]
+    App["Next.js 16.5.3 App Router<br/>(React 19 · MapLibre · Lenis)"]
+    Ports["Hexagonal Ports & Adapters"]
+    DB["Neon PostgreSQL 18<br/>(Singapore · pooled app connection)"]
+    Geo["PostGIS 3.6.4 + pgvector 0.8.7"]
+    MockAI["Deterministic Mock AI<br/>(AI_MODE=mock)"]
+    LocalAuth["HMAC Demo Personas<br/>(AUTH_MODE=local)"]
+    LocalStorage["Local Storage Adapter<br/>(hosted uploads unavailable)"]
+    Users --> Hosting --> App --> Ports
+    Ports --> DB --> Geo
+    Ports --> MockAI
+    Ports --> LocalAuth
+    Ports --> LocalStorage
+    subgraph Deferred["Implemented integrations — not active in hosted demo"]
+      Cognito["Amazon Cognito"]
+      S3["Amazon S3"]
+      Lambda["AWS Lambda AI Pipeline"]
+      Bedrock["Amazon Bedrock"]
+      Transcribe["Amazon Transcribe"]
+      Aurora["Aurora PostgreSQL Serverless v2"]
     end
-
-    subgraph Local["Active Local Demo Mode (Zero AWS Required)"]
-        LAuth["HMAC Cookie Personas<br/>(AUTH_MODE=local)"]
-        LStore["Seeded JSON Store & Uploads<br/>(DATA_SOURCE=local · STORAGE_MODE=local)"]
-        LAI["Deterministic Extractor & Embeddings<br/>(AI_MODE=mock)"]
-    end
-
-    Users -->|"HTTPS"| Web
-    Users -.->|"Presigned PUT (bypasses 6 MB SSR cap)"| S3
-    Web --> Ports
-    Ports -->|"AUTH_MODE=cognito"| Cognito
-    Ports -->|"STORAGE_MODE=s3"| S3
-    Ports -->|"AI_MODE=bedrock"| Lambda
-    Ports -->|"DATA_SOURCE=postgres"| Aurora
-    Lambda --> Transcribe
-    Lambda --> Bedrock
-    Lambda --> S3
-    Transcribe --> S3
-    Ports -.->|"local fallback"| LAuth
-    Ports -.->|"local fallback"| LStore
-    Ports -.->|"local fallback"| LAI
 ```
+
 
 ### Adapter Implementation vs. Provisioning Status
 
-| Subsystem | Port | Local Mode *(Active)* | AWS Adapter Code | Live AWS Provisioning |
-| --- | --- | --- | --- | --- |
-| **Database** | `IssueRepository`, `ReportRepository`, `ModerationRepository` | Seeded JSON store | Drizzle ORM (`aws-data-api/pg` & `pg`) | Not provisioned |
-| **AI & Voice** | `AiPipelinePort` | Deterministic mock | Lambda + Bedrock + Transcribe Batch | Not provisioned |
-| **Storage** | `StoragePort` | Local upload store | S3 presigned PUT/GET | Not provisioned |
-| **Auth / RBAC** | `AuthPort` | HMAC persona cookies | Amazon Cognito groups | Not provisioned |
+| Subsystem | Hosted demo configuration | Status |
+| --- | --- | --- |
+| **Hosting** | AWS Amplify Gen 3 SSR (`ap-south-1`) | **Active** |
+| **Database** | Neon PostgreSQL 18 via Drizzle (`DATA_SOURCE=aws`) | **Active**; seeded demo records |
+| **Geospatial & vectors** | PostGIS 3.6.4 + pgvector 0.8.7 | **Enabled** |
+| **AI & Voice** | Deterministic mock (`AI_MODE=mock`) | **Demo mode**; Bedrock/Transcribe deferred |
+| **Auth / RBAC** | HMAC demo persona cookies (`AUTH_MODE=local`) | **Demo mode**; Cognito deferred |
+| **Evidence storage** | Local adapter (`STORAGE_MODE=local`) | **Limited**; hosted uploads unavailable; S3 deferred |
 
-> **Fail-Closed Production Guard:** When `NODE_ENV=production` and `ALLOW_DEMO_FALLBACK=false`, local and mock adapter modes are rejected at boot.
+> **Demo safety note:** The hosted environment explicitly enables `ALLOW_DEMO_FALLBACK=true` so mock/local adapters can run. This configuration is not production-ready for public submissions or sensitive resident data.
 
 For deep architectural detail, security/privacy model, API constraints, and `ap-south-1` cost estimates, see **[docs/architecture.md](docs/architecture.md)**.
 
@@ -264,10 +257,11 @@ For deep architectural detail, security/privacy model, API constraints, and `ap-
 
 **Cloud, AI & Data**
 <p>
-  <img src="https://img.shields.io/badge/AWS_Amplify_Gen_2-1.25.1-0F1E3A?style=flat-square&logo=awsamplify&logoColor=FF9900" alt="AWS Amplify Gen 2" />
-  <img src="https://img.shields.io/badge/Amazon_Bedrock-Nova_Lite_%2B_Cohere_v3-1D4ED8?style=flat-square" alt="Amazon Bedrock" />
-  <img src="https://img.shields.io/badge/Amazon_Transcribe-hi--IN_%2F_en--IN-1D4ED8?style=flat-square" alt="Amazon Transcribe" />
-  <img src="https://img.shields.io/badge/Aurora_PostgreSQL-PostGIS_%2B_pgvector-115E48?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/AWS_Amplify_Gen_3-Hosting-0F1E3A?style=flat-square&logo=awsamplify&logoColor=FF9900" alt="AWS Amplify Gen 3 Hosting" />
+  <img src="https://img.shields.io/badge/Neon-PostgreSQL_18-115E48?style=flat-square&logo=postgresql&logoColor=white" alt="Neon PostgreSQL" />
+  <img src="https://img.shields.io/badge/PostGIS-3.6.4-1D4ED8?style=flat-square" alt="PostGIS" />
+  <img src="https://img.shields.io/badge/pgvector-0.8.7-1D4ED8?style=flat-square" alt="pgvector" />
+  <img src="https://img.shields.io/badge/Bedrock_·_Transcribe-Implemented%2FDeferred-64748B?style=flat-square" alt="Bedrock and Transcribe deferred" />
   <img src="https://img.shields.io/badge/Drizzle_ORM-0.45.4-0F1E3A?style=flat-square" alt="Drizzle ORM" />
   <img src="https://img.shields.io/badge/Zod-4.6.7-1D4ED8?style=flat-square" alt="Zod" />
 </p>
@@ -285,7 +279,7 @@ For deep architectural detail, security/privacy model, API constraints, and `ap-
 
 ### Prerequisites
 - **Node.js** `22+` (`24` recommended to match Amplify Hosting SSR)
-- **npm** (use `npm ci` to honor `package-lock.json`)
+- **npm** (use `npm install`; the current Amplify build uses this to work around an upstream bundled dependency lockfile mismatch)
 - *No AWS account or Docker required for local demo mode.*
 
 ### Installation & Local Run
@@ -293,7 +287,7 @@ For deep architectural detail, security/privacy model, API constraints, and `ap-
 ```bash
 git clone https://github.com/Firecoding888/civiclens.git
 cd civiclens
-npm ci
+npm install
 cp .env.example .env.local
 npm run dev
 ```
@@ -324,13 +318,16 @@ Open **`http://localhost:3000`**. All routes work offline with seeded Delhi NCR 
 
 ### Environment Configuration
 
-| Variable | Local Default | Live AWS Value |
+| Variable | Local default | Hosted demo value |
 | --- | --- | --- |
-| `DATA_SOURCE` | `local` | `postgres` |
-| `AI_MODE` | `mock` | `bedrock` |
-| `STORAGE_MODE` | `local` | `s3` |
-| `AUTH_MODE` | `local` | `cognito` |
-| `ALLOW_DEMO_FALLBACK` | `true` | `false` |
+| `DATA_SOURCE` | `local` | `aws` (Neon PostgreSQL adapter) |
+| `AI_MODE` | `mock` | `mock` |
+| `STORAGE_MODE` | `local` | `local` (hosted uploads unavailable) |
+| `AUTH_MODE` | `local` | `local` (demo persona cookies) |
+| `ALLOW_DEMO_FALLBACK` | `true` | `true` |
+| `ENABLE_AURORA` | `false` | `false` |
+| `DATABASE_URL` | local/optional | Amplify Gen 3 sensitive environment variable |
+| `SESSION_SECRET` | local/optional | Amplify Gen 3 sensitive environment variable |
 
 See [`.env.example`](.env.example) for the complete list of optional AWS, Cognito, and MapLibre style variables. Never store `SESSION_SECRET`, `HEALTH_PROBE_TOKEN`, `AURORA_SECRET_ARN`, `AURORA_CLUSTER_ARN`, or AWS credentials in `NEXT_PUBLIC_*`, `amplify.yml`, or Git.
 
@@ -340,7 +337,7 @@ See [`.env.example`](.env.example) for the complete list of optional AWS, Cognit
 
 ```text
 civiclens/
-├── amplify/                    # Amplify Gen 2 backend (Auth, Storage, Aurora, Lambda)
+├── amplify/                    # Amplify Gen 2 backend definitions (not active in hosted demo)
 │   ├── auth/                   # Cognito user pool & role groups
 │   ├── custom/aurora.ts        # Aurora PostgreSQL Serverless v2 CDK construct
 │   ├── functions/              # ai-pipeline & health-probe Lambdas
@@ -360,7 +357,7 @@ civiclens/
 │   ├── lib/                    # i18n (EN/HI), auth guards, civic-styles, gsap-setup
 │   └── proxy.ts                # Lightweight route gating
 ├── tests/                      # Infra, AI pipeline & adapter parity suites
-├── amplify.yml                 # Amplify Hosting SSR build spec
+├── amplify.yml                 # Classic Amplify Hosting build spec (Gen 3 uses its own build settings)
 └── .env.example                # Safe local defaults & documented AWS keys
 ```
 
@@ -396,9 +393,28 @@ npm run smoke:aws           # Live AWS smoke checks (requires provisioned stack)
 
 ## Deployment
 
-- **Current AWS Status:** **Not yet deployed.** Neither `amplify_outputs.json` nor live `ap-south-1` resources are provisioned in this repository.
-- **Step-by-Step Guide:** Follow **[docs/deployment-runbook.md](docs/deployment-runbook.md)** for Amplify Hosting SSR, Aurora PostgreSQL Serverless v2 (`postgis` + `pgvector`), Cognito, S3, Transcribe, Bedrock, verification, and post-demo teardown.
-- **Sandbox Bootstrap:** See **[docs/runbooks/aws-deployment.md](docs/runbooks/aws-deployment.md)** for `ampx sandbox` setup and troubleshooting.
+### Hosted demo
+
+- **Application:** [https://civiclens-b3read.amplify.app](https://civiclens-b3read.amplify.app)
+- **Hosting:** AWS Amplify Gen 3, production environment, `ap-south-1`.
+- **Database:** Neon PostgreSQL 18 in `aws-ap-southeast-1` (Singapore), using a pooled application connection. PostGIS 3.6.4 and pgvector 0.8.7 are enabled.
+- **Health check:** [`/api/health`](https://civiclens-b3read.amplify.app/api/health) reports the active adapter modes.
+
+### Current hosted configuration and limitations
+
+| Capability | Hosted status |
+| --- | --- |
+| Next.js SSR hosting | Active on Amplify Gen 3 |
+| PostgreSQL reads/writes | Active on Neon; seeded demo data loaded |
+| PostGIS / pgvector | Extensions enabled |
+| AI extraction and embeddings | Mock mode; no live Bedrock invocation |
+| Resident/moderator sign-in | Local HMAC demo personas; no Cognito authentication |
+| Evidence uploads | Local storage adapter; uploads unavailable on hosted filesystem |
+| Aurora / S3 / Lambda / Transcribe / Bedrock | Implemented or planned integrations, not active in this deployment |
+
+This is a **hackathon demonstration deployment**, not a production service for real resident reports or sensitive personal information. Do not submit sensitive or personally identifying information.
+
+For future AWS integration work, see **[docs/deployment-runbook.md](docs/deployment-runbook.md)** and **[docs/runbooks/aws-deployment.md](docs/runbooks/aws-deployment.md)**. These runbooks describe target integrations and do not mean those services are currently provisioned.
 
 ---
 
@@ -406,7 +422,8 @@ npm run smoke:aws           # Live AWS smoke checks (requires provisioned stack)
 
 - [x] **v1.0 — Hackathon MVP:** Core architecture, local & AWS hexagonal adapters, Auth/RBAC, Resident Dashboard, MapLibre map, AI Reporting Assistant, Duplicate Detection, Evidence Timeline, Moderator Workbench, tests, and docs.
 - [x] **v1.1 — Premium UI/UX Polish:** Editorial design tokens, upgraded evidence SVGs, landing `3→1` Bezier convergence diagram, scoped Resident impact chart, Moderator `7/5` workbench, Map split workbench + Liquid Glass toolbar + OpenFreeMap glyph fix, 2-column Reporting Studio, Sign-In redesign, floating rounded drawers/dialogs/sidebar, Timeline `8/4` gallery layout, and single-RAF motion hygiene.
-- [ ] **Next — Live AWS Provisioning & Calibration:** Provision `ap-south-1` stack (`INFRA-01`–`INFRA-04`), run Playwright E2E in CI, calibrate Hinglish Transcribe accuracy, and tune duplicate scoring thresholds (`0.60`/`0.88`) on live Bedrock embeddings.
+- [x] **Hosted Hackathon Demo:** Deployed Next.js SSR to AWS Amplify Gen 3 (`ap-south-1`), connected Neon PostgreSQL, enabled PostGIS and pgvector, loaded seeded Delhi NCR records, and verified public health, landing, map, issue detail, and API routes.
+- [ ] **Production Readiness:** Enable Cognito authentication and S3 evidence storage, validate secure uploads, integrate live Bedrock/Transcribe only after permissions and credit/cost eligibility are confirmed, tighten demo fallback settings, and complete browser E2E/security testing.
 
 ---
 
@@ -428,7 +445,7 @@ Released under the **[MIT License](LICENSE)** © 2026 CivicLens Contributors.
 
 ## Acknowledgements
 
-- **AWS Amplify Gen 2**, **Amazon Bedrock**, **Amazon Transcribe**, **Amazon Aurora PostgreSQL Serverless v2**, and **Amazon S3**
+- **AWS Amplify Gen 3 Hosting** (live demo), with future integration code for **Amazon Cognito**, **Amazon S3**, **AWS Lambda**, **Amazon Bedrock**, **Amazon Transcribe**, and **Aurora PostgreSQL Serverless v2**
 - **MapLibre GL JS** & **OpenFreeMap** (`positron` vector basemap)
 - **Next.js**, **React**, **Tailwind CSS**, **shadcn/ui (Radix)**, **Drizzle ORM**, **Recharts**, **GSAP**, and **Lenis**
 - Fonts: **Fraunces**, **Plus Jakarta Sans**, and **Noto Sans Devanagari**
