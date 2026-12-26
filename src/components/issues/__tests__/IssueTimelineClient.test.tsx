@@ -522,13 +522,45 @@ describe('IssueTimelineClient', () => {
 
     expect(screen.getByText('साक्ष्य संख्या')).toBeInTheDocument();
     expect(screen.getByText('पुष्टियाँ')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /सभी/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /साक्ष्य/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /AI निर्णय/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /जवाबदेही कार्रवाई/ })).toBeInTheDocument();
+    const hiFilterGroup = screen.getByRole('group', {
+      name: 'टाइमलाइन घटनाएं फ़िल्टर करें',
+    });
+    expect(within(hiFilterGroup).getByRole('button', { name: /सभी/ })).toBeInTheDocument();
+    expect(within(hiFilterGroup).getByRole('button', { name: /साक्ष्य/ })).toBeInTheDocument();
+    expect(within(hiFilterGroup).getByRole('button', { name: /AI निर्णय/ })).toBeInTheDocument();
+    expect(
+      within(hiFilterGroup).getByRole('button', { name: /जवाबदेही कार्रवाई/ }),
+    ).toBeInTheDocument();
 
     // Ensure Western digits 0-9 are rendered and zero Devanagari digits ०-९ appear
     expect(container.textContent).toMatch(/[0-9]/);
     expect(container.textContent).not.toMatch(/[\u0966-\u096F]/);
+    expect(screen.getByText('जवाबदेही टाइमलाइन')).toBeInTheDocument();
+    expect(screen.getByText('समस्या विवरण')).toBeInTheDocument();
+  });
+
+  it('renders the cohesive Accountability Timeline card, Evidence (N) thumbnail gallery modal, and Issue Details card', async () => {
+    const issue = await createLocalIssueRepository().getPublicIssueById('dl-rd-001', {
+      locale: 'en',
+    });
+    expect(issue).not.toBeNull();
+    renderTimeline(issue!);
+
+    const timelineCard = screen.getByTestId('accountability-timeline-card');
+    expect(within(timelineCard).getByText('Accountability Timeline')).toBeInTheDocument();
+
+    const detailsCard = screen.getByTestId('issue-details-card');
+    expect(within(detailsCard).getByText('Issue Details')).toBeInTheDocument();
+
+    const gallery = screen.getByTestId('issue-evidence-gallery');
+    expect(gallery).toHaveTextContent(`Evidence (${issue!.evidenceCount})`);
+
+    const thumbButtons = within(gallery).queryAllByRole('button');
+    if (thumbButtons.length > 0) {
+      fireEvent.click(thumbButtons[0]!);
+      expect(
+        await screen.findByRole('dialog'),
+      ).toHaveTextContent('Evidence Preview');
+    }
   });
 });

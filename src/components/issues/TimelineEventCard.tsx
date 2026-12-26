@@ -126,10 +126,10 @@ export function TimelineEventCard({
 
   return (
     <article
-      className={`relative min-w-0 max-w-full rounded-2xl border p-5 transition-shadow ${
+      className={`relative min-w-0 max-w-full rounded-xl border p-4 sm:p-5 transition-colors ${
         isReopened
-          ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] shadow-[var(--shadow-card)]'
-          : 'border-border bg-card shadow-[var(--shadow-card)]'
+          ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)]/80'
+          : 'border-border/80 bg-background/45 hover:bg-background/80'
       }`}
     >
       {/* Header row */}

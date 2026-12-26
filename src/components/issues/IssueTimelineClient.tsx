@@ -243,16 +243,33 @@ export function IssueTimelineClient({
           </section>
         ) : null}
 
-        {/* Editorial header */}
-        <header className="min-w-0 max-w-full space-y-3 border-b border-border pb-6">
-          <Link
-            href="/map"
-            lang={locale === 'hi' ? 'hi' : undefined}
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl px-1 text-[14px] leading-[1.5] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-          >
-            <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
-            <span>{t.issueTimeline.backToMapLabel}</span>
-          </Link>
+        {/* Editorial Breadcrumb Header */}
+        <header className="min-w-0 max-w-full space-y-3 border-b border-border/80 pb-6">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <nav
+              aria-label="Breadcrumb"
+              className="flex min-w-0 items-center gap-2 text-[14px] leading-[1.5] text-muted-foreground"
+            >
+              <Link
+                href="/map"
+                lang={locale === 'hi' ? 'hi' : undefined}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+              >
+                <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+                <span>{t.issueTimeline.backToMapLabel}</span>
+              </Link>
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <span className="truncate font-semibold tabular-nums text-foreground">
+                {issue.id}
+              </span>
+            </nav>
+
+            <span className="inline-flex min-h-7 items-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] px-3 py-0.5 text-[14px] leading-[1.4] font-semibold tabular-nums text-[var(--mint-ink)]">
+              {issue.id}
+            </span>
+          </div>
 
           <h1
             lang={titleHasDevanagari ? 'hi' : undefined}
@@ -268,8 +285,117 @@ export function IssueTimelineClient({
           ) : null}
         </header>
 
-        {/* Split 12-col layout: sticky summary rail + unified timeline */}
-        <div className="grid min-w-0 max-w-full grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Flipped 8/4 Layout: Cohesive Accountability Timeline card + Sticky Right Rail */}
+        <div className="grid min-w-0 max-w-full grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-7">
+          <section
+            data-testid="accountability-timeline-card"
+            aria-label={t.issueTimeline.filtersHeading}
+            className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] lg:col-span-8"
+          >
+            <div className="space-y-4 border-b border-border/80 bg-gradient-to-b from-background/60 to-card p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  lang={locale === 'hi' ? 'hi' : undefined}
+                  className="font-display text-[24px] leading-[1.3] font-semibold text-foreground"
+                >
+                  {t.issueTimeline.timelineCardHeading}
+                </h2>
+                <span className="inline-flex min-h-7 items-center rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-[14px] leading-[1.4] font-semibold tabular-nums text-muted-foreground">
+                  {issue.timelineEvents.length}
+                </span>
+              </div>
+
+              <TimelineFilterBar
+                activeBucket={activeBucket}
+                onBucketChange={setActiveBucket}
+                sortOrder={sortOrder}
+                onSortOrderChange={setSortOrder}
+                counts={bucketCounts}
+              />
+            </div>
+
+            <div className="p-5 sm:p-6">
+              {issue.timelineEvents.length === 0 ? (
+                <div className="min-w-0 space-y-2 rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center">
+                  <h3
+                    lang={locale === 'hi' ? 'hi' : undefined}
+                    className="font-display text-[24px] leading-[1.3] font-semibold text-foreground"
+                  >
+                    {t.issueTimeline.emptyTimelineHeading}
+                  </h3>
+                  <p
+                    lang={locale === 'hi' ? 'hi' : undefined}
+                    className="mx-auto max-w-md text-[16px] leading-[1.5] font-normal text-muted-foreground"
+                  >
+                    {t.issueTimeline.emptyTimelineBody}
+                  </p>
+                </div>
+              ) : visibleEvents.length === 0 ? (
+                <div className="min-w-0 space-y-4 rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center">
+                  <h3
+                    lang={locale === 'hi' ? 'hi' : undefined}
+                    className="font-display text-[24px] leading-[1.3] font-semibold text-foreground"
+                  >
+                    {t.issueTimeline.emptyFilteredHeading}
+                  </h3>
+                  <p
+                    lang={locale === 'hi' ? 'hi' : undefined}
+                    className="mx-auto max-w-md text-[16px] leading-[1.5] font-normal text-muted-foreground"
+                  >
+                    {t.issueTimeline.emptyFilteredBody}
+                  </p>
+                  <div className="pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setActiveBucket('all')}
+                      lang={locale === 'hi' ? 'hi' : undefined}
+                      className="min-h-12 rounded-xl border-border px-5 text-[14px] leading-[1.5] font-semibold text-foreground"
+                    >
+                      {t.issueTimeline.resetFilterCta}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <ol className="relative min-w-0 max-w-full space-y-4 pl-7 sm:pl-9">
+                  {/* Continuous vertical accountability timeline spine */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-6 bottom-6 left-[9px] w-0.5 rounded-full bg-border sm:left-[11px]"
+                  />
+                  {visibleEvents.map((event) => {
+                    const linkedEvidence = event.evidenceKey
+                      ? evidenceByKey.get(event.evidenceKey)
+                      : undefined;
+                    const bucket = classifyTimelineBucket(event.eventType);
+                    const isReopenedNode = isReopenedTimelineEvent(event);
+                    const nodeDotClass = isReopenedNode
+                      ? 'border-[var(--civic-orange)] bg-[var(--civic-orange-surface)] ring-2 ring-[var(--civic-orange-border)]'
+                      : bucket === 'ai'
+                        ? 'border-[var(--status-progress-ink)] bg-[var(--status-progress-bg)] ring-2 ring-[var(--status-progress-border)]'
+                        : bucket === 'evidence'
+                          ? 'border-[var(--mint-ink)] bg-[var(--mint)] ring-2 ring-[var(--mint-border)]'
+                          : 'border-muted-foreground bg-muted ring-2 ring-border';
+
+                    return (
+                      <li key={event.id} className="relative min-w-0 max-w-full">
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute top-6 -left-[25px] size-3 rounded-full border-2 sm:-left-[31px] sm:size-3.5 ${nodeDotClass}`}
+                        />
+                        <TimelineEventCard
+                          event={event}
+                          evidence={linkedEvidence}
+                          defaultLocale={locale}
+                        />
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          </section>
+
           <div className="min-w-0 lg:col-span-4">
             <IssueSummaryRail
               issue={issue}
@@ -279,98 +405,6 @@ export function IssueTimelineClient({
               onOpenReopen={() => setReopenOpen(true)}
             />
           </div>
-
-          <section
-            aria-label={t.issueTimeline.filtersHeading}
-            className="min-w-0 space-y-5 lg:col-span-8"
-          >
-            <TimelineFilterBar
-              activeBucket={activeBucket}
-              onBucketChange={setActiveBucket}
-              sortOrder={sortOrder}
-              onSortOrderChange={setSortOrder}
-              counts={bucketCounts}
-            />
-
-            {issue.timelineEvents.length === 0 ? (
-              <div className="civic-card min-w-0 space-y-2 p-8 text-center">
-                <h2
-                  lang={locale === 'hi' ? 'hi' : undefined}
-                  className="font-display text-[24px] leading-[1.3] font-semibold text-foreground"
-                >
-                  {t.issueTimeline.emptyTimelineHeading}
-                </h2>
-                <p
-                  lang={locale === 'hi' ? 'hi' : undefined}
-                  className="mx-auto max-w-md text-[16px] leading-[1.5] font-normal text-muted-foreground"
-                >
-                  {t.issueTimeline.emptyTimelineBody}
-                </p>
-              </div>
-            ) : visibleEvents.length === 0 ? (
-              <div className="civic-card min-w-0 space-y-4 p-8 text-center">
-                <h2
-                  lang={locale === 'hi' ? 'hi' : undefined}
-                  className="font-display text-[24px] leading-[1.3] font-semibold text-foreground"
-                >
-                  {t.issueTimeline.emptyFilteredHeading}
-                </h2>
-                <p
-                  lang={locale === 'hi' ? 'hi' : undefined}
-                  className="mx-auto max-w-md text-[16px] leading-[1.5] font-normal text-muted-foreground"
-                >
-                  {t.issueTimeline.emptyFilteredBody}
-                </p>
-                <div className="pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setActiveBucket('all')}
-                    lang={locale === 'hi' ? 'hi' : undefined}
-                    className="min-h-12 rounded-xl border-border px-5 text-[14px] leading-[1.5] font-semibold text-foreground"
-                  >
-                    {t.issueTimeline.resetFilterCta}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <ol className="relative min-w-0 max-w-full space-y-4 pl-7 sm:pl-9">
-                {/* Continuous vertical accountability timeline spine */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-6 bottom-6 left-[9px] w-px bg-border sm:left-[11px]"
-                />
-                {visibleEvents.map((event) => {
-                  const linkedEvidence = event.evidenceKey
-                    ? evidenceByKey.get(event.evidenceKey)
-                    : undefined;
-                  const bucket = classifyTimelineBucket(event.eventType);
-                  const isReopenedNode = isReopenedTimelineEvent(event);
-                  const nodeDotClass = isReopenedNode
-                    ? 'border-[var(--civic-orange)] bg-[var(--civic-orange-surface)] ring-2 ring-[var(--civic-orange-border)]'
-                    : bucket === 'ai'
-                      ? 'border-[var(--status-progress-ink)] bg-[var(--status-progress-bg)] ring-2 ring-[var(--status-progress-border)]'
-                      : bucket === 'evidence'
-                        ? 'border-[var(--mint-ink)] bg-[var(--mint)] ring-2 ring-[var(--mint-border)]'
-                        : 'border-muted-foreground bg-muted ring-2 ring-border';
-
-                  return (
-                    <li key={event.id} className="relative min-w-0 max-w-full">
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute top-6 -left-[25px] size-3 rounded-full border-2 sm:-left-[31px] sm:size-3.5 ${nodeDotClass}`}
-                      />
-                      <TimelineEventCard
-                        event={event}
-                        evidence={linkedEvidence}
-                        defaultLocale={locale}
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
         </div>
       </div>
 

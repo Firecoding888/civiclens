@@ -49,7 +49,7 @@ export function TimelineFilterBar({
   const isNewest = sortOrder === 'newest';
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div
         role="group"
         aria-label={t.issueTimeline.filtersHeading}

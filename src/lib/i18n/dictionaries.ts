@@ -521,6 +521,11 @@ export interface Dictionary {
     resolutionNoteLabel: string;
     resolvedAtLabel: string;
     resolutionVerifiedRoleLabel: string;
+    timelineCardHeading: string;
+    evidenceGalleryHeadingTemplate: string;
+    issueDetailsHeading: string;
+    photoPreviewTitle: string;
+    noPublicPhotosNote: string;
     reopenButtonCta: string;
     reopenDialogTitle: string;
     reopenDialogDescription: string;
@@ -1387,6 +1392,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       resolutionNoteLabel: 'Resolution Note',
       resolvedAtLabel: 'Resolved',
       resolutionVerifiedRoleLabel: 'Verified by',
+      timelineCardHeading: 'Accountability Timeline',
+      evidenceGalleryHeadingTemplate: 'Evidence ({count})',
+      issueDetailsHeading: 'Issue Details',
+      photoPreviewTitle: 'Evidence Preview',
+      noPublicPhotosNote: 'No public photo attachments yet.',
       reopenButtonCta: 'Not Actually Fixed — Reopen',
       reopenDialogTitle: 'Not Actually Fixed — Reopen Issue',
       reopenDialogDescription:
@@ -2294,6 +2304,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       resolutionNoteLabel: 'समाधान टिप्पणी',
       resolvedAtLabel: 'समाधान समय',
       resolutionVerifiedRoleLabel: 'सत्यापनकर्ता',
+      timelineCardHeading: 'जवाबदेही टाइमलाइन',
+      evidenceGalleryHeadingTemplate: 'साक्ष्य ({count})',
+      issueDetailsHeading: 'समस्या विवरण',
+      photoPreviewTitle: 'साक्ष्य प्रीव्यू',
+      noPublicPhotosNote: 'अभी कोई सार्वजनिक फोटो संलग्न नहीं है।',
       reopenButtonCta: 'अभी ठीक नहीं हुई — पुनः खोलें',
       reopenDialogTitle: 'अभी ठीक नहीं हुई — समस्या पुनः खोलें',
       reopenDialogDescription:
