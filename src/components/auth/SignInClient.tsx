@@ -1,10 +1,15 @@
 'use client';
 
 import {
-  ArrowRightIcon,
+  BarChart3Icon,
+  ChevronRightIcon,
+  EyeIcon,
+  EyeOffIcon,
   InfoIcon,
   Loader2Icon,
   ShieldCheckIcon,
+  UserRoundIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -19,11 +24,9 @@ import {
   PublicSessionUserSchema,
   sanitizeNextPath,
   type DemoPersonaKey,
+  type UserRole,
 } from '@/core/domain/auth';
-import {
-  CALLOUT_BANNER_STYLES,
-  ROLE_BADGE_STYLES,
-} from '@/lib/civic-styles';
+import { CALLOUT_BANNER_STYLES } from '@/lib/civic-styles';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +41,26 @@ export interface SignInClientProps {
   publicCognitoConfig: PublicCognitoClientConfig | null;
   nextPath?: string | null;
 }
+
+const ROLE_ICONS: Record<UserRole, LucideIcon> = {
+  residents: UserRoundIcon,
+  moderators: ShieldCheckIcon,
+  analysts: BarChart3Icon,
+};
+
+const ROLE_ICON_TILE_STYLES: Record<UserRole, string> = {
+  residents: 'bg-[var(--mint)] text-[var(--mint-ink)]',
+  moderators:
+    'bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
+  analysts: 'bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
+};
+
+const ROLE_CATEGORY_CHIP_STYLES: Record<UserRole, string> = {
+  residents: 'bg-[var(--mint)] text-[var(--mint-ink)]',
+  moderators:
+    'bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
+  analysts: 'bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
+};
 
 let configuredUserPoolClientId: string | null = null;
 
@@ -56,10 +79,12 @@ export function SignInClient({
 
   const [signInEmail, setSignInEmail] = useState('');
   const [signInPassword, setSignInPassword] = useState('');
+  const [showSignInPassword, setShowSignInPassword] = useState(false);
 
   const [signUpName, setSignUpName] = useState('');
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
+  const [showSignUpPassword, setShowSignUpPassword] = useState(false);
 
   const [confirmCode, setConfirmCode] = useState('');
 
@@ -71,6 +96,7 @@ export function SignInClient({
 
   const isLocalMode = authMode === 'local';
   const cognitoReady = authMode === 'cognito' && publicCognitoConfig !== null;
+  const isHi = locale === 'hi';
 
   useEffect(() => {
     if (
@@ -275,31 +301,36 @@ export function SignInClient({
     }
   }
 
-  const headingLeadClass = locale === 'hi' ? 'leading-[1.5]' : 'leading-[1.3]';
+  const headingLeadClass = isHi ? 'leading-[1.5]' : 'leading-[1.25]';
+  const showPasswordLabel = isHi ? 'पासवर्ड दिखाएं' : 'Show password';
+  const hidePasswordLabel = isHi ? 'पासवर्ड छिपाएं' : 'Hide password';
 
   return (
     <div
       className={cn(
-        'mx-auto w-full',
-        isLocalMode ? 'grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-2' : 'max-w-md',
+        'mx-auto w-full min-w-0',
+        isLocalMode
+          ? 'grid max-w-5xl grid-cols-1 items-stretch gap-6 lg:grid-cols-12'
+          : 'max-w-md',
       )}
     >
+      {/* Left: Auth Card */}
       <section
         className={cn(
-          'rounded-2xl border border-border bg-card p-6 md:p-8 shadow-[var(--shadow-card-hover)]',
-          isLocalMode && 'bg-card/90',
+          'min-w-0 rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-card)] md:p-8',
+          isLocalMode && 'lg:col-span-6',
         )}
       >
         <div className="mb-6 space-y-2">
           <h1
             className={cn(
-              'font-display text-[24px] font-semibold text-foreground',
+              'font-display text-[24px] font-semibold text-foreground sm:text-[28px]',
               headingLeadClass,
             )}
           >
             {confirmMode ? t.auth.confirmHeading : t.auth.signInTitle}
           </h1>
-          <p className="text-[16px] leading-[1.6] font-normal text-muted-foreground">
+          <p className="text-[15px] leading-[1.6] font-normal text-muted-foreground">
             {confirmMode ? t.auth.confirmSubheading : t.auth.signInSubtitle}
           </p>
         </div>
@@ -308,7 +339,7 @@ export function SignInClient({
           <div
             role="alert"
             className={cn(
-              'mb-4 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
+              'mb-5 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
               CALLOUT_BANNER_STYLES.error,
             )}
           >
@@ -320,7 +351,7 @@ export function SignInClient({
           <div
             role="status"
             className={cn(
-              'mb-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
+              'mb-5 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
               CALLOUT_BANNER_STYLES.warning,
             )}
           >
@@ -332,19 +363,20 @@ export function SignInClient({
         {isLocalMode && (
           <div
             role="status"
-            className={cn(
-              'mb-5 flex items-start gap-2 rounded-xl border px-4 py-3 text-[14px] leading-[1.5] font-normal',
-              CALLOUT_BANNER_STYLES.info,
-            )}
+            data-testid="local-auth-info-banner"
+            className="mb-6 flex items-start gap-2.5 rounded-xl border border-border/80 bg-muted/40 px-3.5 py-2.5 text-[14px] leading-[1.5] font-normal text-muted-foreground"
           >
-            <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <InfoIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground/80"
+            />
             <span>{t.auth.localAuthNotice}</span>
           </div>
         )}
 
         {confirmMode ? (
           <form onSubmit={handleCognitoConfirm} className="space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label
                 htmlFor="confirm-code"
                 className="block text-[14px] leading-[1.5] font-semibold text-foreground"
@@ -360,22 +392,22 @@ export function SignInClient({
                 value={confirmCode}
                 onChange={(e) => setConfirmCode(e.target.value)}
                 placeholder={t.auth.confirmCodePlaceholder}
-                className="min-h-12 rounded-xl text-[16px] leading-[1.5] font-normal tabular-nums"
+                className="h-12 rounded-xl border-border bg-background/50 px-3.5 text-[16px] leading-[1.5] font-normal tabular-nums focus-visible:bg-card"
               />
             </div>
 
             <Button
               type="submit"
               disabled={!cognitoReady || submittingForm}
-              className="min-h-12 w-full rounded-xl bg-primary text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] leading-none font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
             >
               {submittingForm && (
                 <Loader2Icon
                   aria-hidden="true"
-                  className="mr-2 size-4 animate-spin"
+                  className="size-4 shrink-0 animate-spin"
                 />
               )}
-              {t.auth.confirmButton}
+              <span>{t.auth.confirmButton}</span>
             </Button>
 
             <Button
@@ -385,7 +417,7 @@ export function SignInClient({
                 setConfirmMode(false);
                 setErrorMessage(null);
               }}
-              className="min-h-12 w-full rounded-xl text-[14px] leading-[1.5] font-semibold"
+              className="inline-flex h-12 w-full items-center justify-center rounded-xl text-[14px] leading-none font-semibold"
             >
               {t.auth.backToSignIn}
             </Button>
@@ -397,29 +429,33 @@ export function SignInClient({
               setActiveTab(value as 'sign-in' | 'sign-up');
               setErrorMessage(null);
             }}
-            className="w-full"
+            className="w-full gap-0"
           >
-            <TabsList className="mb-6 grid h-auto w-full grid-cols-2 rounded-xl bg-muted p-1">
+            {/* Fixed equal-width segmented control overriding base TabsList h-8 */}
+            <TabsList
+              data-testid="auth-segmented-control"
+              className="mb-6 grid h-12 w-full grid-cols-2 items-stretch gap-1 rounded-xl bg-muted p-1 group-data-horizontal/tabs:h-12"
+            >
               <TabsTrigger
                 value="sign-in"
-                className="min-h-12 md:min-h-10 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                className="inline-flex h-full w-full items-center justify-center rounded-lg border-0 px-3 py-0 text-center text-[14px] leading-none font-semibold text-muted-foreground transition-[background-color,color,box-shadow] after:hidden hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[var(--shadow-card)]"
               >
                 {t.auth.tabSignIn}
               </TabsTrigger>
               <TabsTrigger
                 value="sign-up"
-                className="min-h-12 md:min-h-10 rounded-xl px-4 text-[14px] leading-[1.5] font-semibold text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+                className="inline-flex h-full w-full items-center justify-center rounded-lg border-0 px-3 py-0 text-center text-[14px] leading-none font-semibold text-muted-foreground transition-[background-color,color,box-shadow] after:hidden hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-[var(--shadow-card)]"
               >
                 {t.auth.tabSignUp}
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="sign-in">
+            <TabsContent value="sign-in" className="mt-0">
               <form
                 onSubmit={handleCognitoSignIn}
                 className={cn('space-y-4', isLocalMode && 'opacity-70')}
               >
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="signin-email"
                     className="block text-[14px] leading-[1.5] font-semibold text-foreground"
@@ -435,52 +471,72 @@ export function SignInClient({
                     value={signInEmail}
                     onChange={(e) => setSignInEmail(e.target.value)}
                     placeholder={t.auth.emailPlaceholder}
-                    className="min-h-12 rounded-xl text-[16px] leading-[1.5] font-normal"
+                    className="h-12 rounded-xl border-border bg-background/50 px-3.5 text-[15px] leading-[1.5] font-normal focus-visible:bg-card"
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="signin-password"
                     className="block text-[14px] leading-[1.5] font-semibold text-foreground"
                   >
                     {t.auth.passwordLabel}
                   </label>
-                  <Input
-                    id="signin-password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    disabled={isLocalMode || !cognitoReady}
-                    value={signInPassword}
-                    onChange={(e) => setSignInPassword(e.target.value)}
-                    placeholder={t.auth.passwordPlaceholder}
-                    className="min-h-12 rounded-xl text-[16px] leading-[1.5] font-normal"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="signin-password"
+                      type={showSignInPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      disabled={isLocalMode || !cognitoReady}
+                      value={signInPassword}
+                      onChange={(e) => setSignInPassword(e.target.value)}
+                      placeholder={t.auth.passwordPlaceholder}
+                      className="h-12 rounded-xl border-border bg-background/50 pr-11 pl-3.5 text-[15px] leading-[1.5] font-normal focus-visible:bg-card"
+                    />
+                    <button
+                      type="button"
+                      disabled={isLocalMode || !cognitoReady}
+                      onClick={() => setShowSignInPassword((prev) => !prev)}
+                      aria-label={
+                        showSignInPassword
+                          ? hidePasswordLabel
+                          : showPasswordLabel
+                      }
+                      aria-pressed={showSignInPassword}
+                      className="absolute top-1/2 right-1.5 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {showSignInPassword ? (
+                        <EyeOffIcon aria-hidden="true" className="size-4" />
+                      ) : (
+                        <EyeIcon aria-hidden="true" className="size-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <Button
                   type="submit"
                   disabled={isLocalMode || !cognitoReady || submittingForm}
-                  className="min-h-12 w-full rounded-xl bg-primary text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+                  className="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] leading-none font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
                 >
                   {submittingForm && (
                     <Loader2Icon
                       aria-hidden="true"
-                      className="mr-2 size-4 animate-spin"
+                      className="size-4 shrink-0 animate-spin"
                     />
                   )}
-                  {t.auth.signInButton}
+                  <span>{t.auth.signInButton}</span>
                 </Button>
               </form>
             </TabsContent>
 
-            <TabsContent value="sign-up">
+            <TabsContent value="sign-up" className="mt-0">
               <form
                 onSubmit={handleCognitoSignUp}
                 className={cn('space-y-4', isLocalMode && 'opacity-70')}
               >
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="signup-name"
                     className="block text-[14px] leading-[1.5] font-semibold text-foreground"
@@ -496,11 +552,11 @@ export function SignInClient({
                     value={signUpName}
                     onChange={(e) => setSignUpName(e.target.value)}
                     placeholder={t.auth.fullNamePlaceholder}
-                    className="min-h-12 rounded-xl text-[16px] leading-[1.5] font-normal"
+                    className="h-12 rounded-xl border-border bg-background/50 px-3.5 text-[15px] leading-[1.5] font-normal focus-visible:bg-card"
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="signup-email"
                     className="block text-[14px] leading-[1.5] font-semibold text-foreground"
@@ -516,43 +572,63 @@ export function SignInClient({
                     value={signUpEmail}
                     onChange={(e) => setSignUpEmail(e.target.value)}
                     placeholder={t.auth.emailPlaceholder}
-                    className="min-h-12 rounded-xl text-[16px] leading-[1.5] font-normal"
+                    className="h-12 rounded-xl border-border bg-background/50 px-3.5 text-[15px] leading-[1.5] font-normal focus-visible:bg-card"
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <label
                     htmlFor="signup-password"
                     className="block text-[14px] leading-[1.5] font-semibold text-foreground"
                   >
                     {t.auth.passwordLabel}
                   </label>
-                  <Input
-                    id="signup-password"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    disabled={isLocalMode || !cognitoReady}
-                    value={signUpPassword}
-                    onChange={(e) => setSignUpPassword(e.target.value)}
-                    placeholder={t.auth.passwordPlaceholder}
-                    className="min-h-12 rounded-xl text-[16px] leading-[1.5] font-normal"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="signup-password"
+                      type={showSignUpPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      disabled={isLocalMode || !cognitoReady}
+                      value={signUpPassword}
+                      onChange={(e) => setSignUpPassword(e.target.value)}
+                      placeholder={t.auth.passwordPlaceholder}
+                      className="h-12 rounded-xl border-border bg-background/50 pr-11 pl-3.5 text-[15px] leading-[1.5] font-normal focus-visible:bg-card"
+                    />
+                    <button
+                      type="button"
+                      disabled={isLocalMode || !cognitoReady}
+                      onClick={() => setShowSignUpPassword((prev) => !prev)}
+                      aria-label={
+                        showSignUpPassword
+                          ? hidePasswordLabel
+                          : showPasswordLabel
+                      }
+                      aria-pressed={showSignUpPassword}
+                      className="absolute top-1/2 right-1.5 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {showSignUpPassword ? (
+                        <EyeOffIcon aria-hidden="true" className="size-4" />
+                      ) : (
+                        <EyeIcon aria-hidden="true" className="size-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <Button
                   type="submit"
                   disabled={isLocalMode || !cognitoReady || submittingForm}
-                  className="min-h-12 w-full rounded-xl bg-primary text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover"
+                  className="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-[14px] leading-none font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90"
                 >
                   {submittingForm && (
                     <Loader2Icon
                       aria-hidden="true"
-                      className="mr-2 size-4 animate-spin"
+                      className="size-4 shrink-0 animate-spin"
                     />
                   )}
-                  {t.auth.signUpButton}
+                  <span>{t.auth.signUpButton}</span>
                 </Button>
               </form>
             </TabsContent>
@@ -560,93 +636,136 @@ export function SignInClient({
         )}
       </section>
 
+      {/* Right: Quiet Editorial Demo Environment + Compact Persona Rows */}
       {isLocalMode && (
         <section
           aria-labelledby="demo-personas-heading"
           data-testid="demo-personas-panel"
-          className="rounded-2xl border border-[var(--mint-border)] bg-gradient-to-b from-[var(--mint)]/85 to-[var(--mint)]/45 p-6 md:p-8 shadow-[var(--shadow-card-hover)]"
+          className="flex min-w-0 flex-col justify-between rounded-2xl border border-[var(--mint-border)] bg-gradient-to-b from-[var(--mint)]/65 via-[var(--mint)]/35 to-card p-6 shadow-[var(--shadow-card)] md:p-8 lg:col-span-6"
         >
-          <div className="mb-6 space-y-3">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--civic-orange)]">
-              <ShieldCheckIcon aria-hidden="true" className="size-4 shrink-0" />
-              <span>{t.auth.personasBadge}</span>
-            </span>
+          <div>
+            {/* Editorial Demo Environment eyebrow (replaces oversized shield pill) */}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full bg-[var(--civic-orange)]"
+              />
+              <span className="text-[12px] leading-none font-semibold tracking-[0.08em] text-foreground/80 uppercase">
+                {isHi ? 'डेमो वातावरण' : 'DEMO ENVIRONMENT'}
+              </span>
+              <span
+                aria-hidden="true"
+                className="text-[12px] leading-none text-muted-foreground/60"
+              >
+                ·
+              </span>
+              <span className="text-[12px] leading-none font-semibold text-muted-foreground">
+                {t.auth.personasBadge}
+              </span>
+            </div>
 
-            <h2
-              id="demo-personas-heading"
-              className={cn(
-                'font-display text-[24px] font-semibold text-foreground',
-                headingLeadClass,
-              )}
+            <div className="mb-6 space-y-2">
+              <h2
+                id="demo-personas-heading"
+                className={cn(
+                  'font-display text-[24px] font-semibold text-foreground sm:text-[28px]',
+                  headingLeadClass,
+                )}
+              >
+                {t.auth.personasHeading}
+              </h2>
+
+              <p className="text-[15px] leading-[1.6] font-normal text-muted-foreground">
+                {t.auth.personasSubheading}
+              </p>
+            </div>
+
+            {/* Compact polished horizontal persona rows inside one quiet card */}
+            <div
+              role="list"
+              aria-label={t.auth.personasHeading}
+              className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]"
             >
-              {t.auth.personasHeading}
-            </h2>
+              {LOCAL_DEMO_PERSONAS.map((persona) => {
+                const isSubmittingThis = loadingPersona === persona.key;
+                const badgeLabel = isHi
+                  ? persona.badgeLabelHi
+                  : persona.badgeLabelEn;
+                const summary = isHi ? persona.summaryHi : persona.summaryEn;
+                const RoleIcon = ROLE_ICONS[persona.role];
 
-            <p className="text-[16px] leading-[1.6] font-normal text-muted-foreground">
-              {t.auth.personasSubheading}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {LOCAL_DEMO_PERSONAS.map((persona) => {
-              const isSubmittingThis = loadingPersona === persona.key;
-              const badgeLabel =
-                locale === 'hi' ? persona.badgeLabelHi : persona.badgeLabelEn;
-              const summary =
-                locale === 'hi' ? persona.summaryHi : persona.summaryEn;
-
-              return (
-                <button
-                  key={persona.key}
-                  type="button"
-                  disabled={loadingPersona !== null}
-                  onClick={() =>
-                    handlePersonaSignIn(persona.key, persona.defaultRedirect)
-                  }
-                  data-testid={`persona-card-${persona.key}`}
-                  className="group flex min-h-12 w-full flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-left shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)] motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-70"
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[16px] leading-[1.5] font-semibold text-foreground">
-                        {persona.displayName}
-                      </span>
+                return (
+                  <div key={persona.key} role="listitem">
+                    <button
+                      type="button"
+                      disabled={loadingPersona !== null}
+                      onClick={() =>
+                        handlePersonaSignIn(
+                          persona.key,
+                          persona.defaultRedirect,
+                        )
+                      }
+                      data-testid={`persona-card-${persona.key}`}
+                      className="group flex min-h-16 w-full min-w-0 items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:opacity-65 sm:px-5 sm:py-4"
+                    >
+                      {/* Role-specific icon tile */}
                       <span
+                        aria-hidden="true"
                         className={cn(
-                          'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold',
-                          ROLE_BADGE_STYLES[persona.role],
+                          'inline-flex size-10 shrink-0 items-center justify-center rounded-xl transition-transform motion-safe:group-hover:scale-[1.03]',
+                          ROLE_ICON_TILE_STYLES[persona.role],
                         )}
                       >
-                        {badgeLabel}
+                        <RoleIcon className="size-4.5" />
                       </span>
-                    </div>
 
-                    {isSubmittingThis ? (
-                      <Loader2Icon
-                        aria-hidden="true"
-                        className="size-4 shrink-0 animate-spin text-primary"
-                      />
-                    ) : (
-                      <ArrowRightIcon
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                      />
-                    )}
+                      {/* Name + concise description */}
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <span className="block truncate text-[15px] leading-[1.35] font-semibold text-foreground sm:text-[16px]">
+                          {persona.displayName}
+                        </span>
+                        <p className="text-[14px] leading-[1.45] font-normal text-muted-foreground break-words">
+                          {isSubmittingThis
+                            ? t.auth.redirectingNotice
+                            : summary}
+                        </p>
+                      </div>
+
+                      {/* Subtle category chip + chevron (single accessible instance) */}
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          data-testid={`persona-chip-${persona.key}`}
+                          className={cn(
+                            'inline-flex items-center rounded-md px-2 py-1 text-[12px] leading-none font-semibold sm:px-2.5',
+                            ROLE_CATEGORY_CHIP_STYLES[persona.role],
+                          )}
+                        >
+                          {badgeLabel}
+                        </span>
+                        {isSubmittingThis ? (
+                          <Loader2Icon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 animate-spin text-foreground"
+                          />
+                        ) : (
+                          <ChevronRightIcon
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-muted-foreground/75 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                          />
+                        )}
+                      </div>
+                    </button>
                   </div>
-
-                  <p className="text-[14px] leading-[1.5] font-normal text-muted-foreground">
-                    {summary}
-                  </p>
-
-                  <span className="text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)] tabular-nums">
-                    {isSubmittingThis
-                      ? t.auth.redirectingNotice
-                      : persona.defaultRedirect}
-                  </span>
-                </button>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
+
+          <p className="mt-5 text-[13px] leading-[1.5] text-muted-foreground">
+            {isHi
+              ? 'हर पंक्ति पर क्लिक करने से आपको सीधे उस भूमिका के कार्यस्थान पर भेज दिया जाता है।'
+              : 'Each row opens its seeded workspace directly — Resident (/dashboard), Moderator (/moderator), or Analyst (/map).'}
+          </p>
         </section>
       )}
     </div>

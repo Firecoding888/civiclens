@@ -135,4 +135,48 @@ describe('SignInClient', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign In' })).toBeDisabled();
   });
+
+  it('uses an equal-width centered segmented control and accessible horizontal persona list rows', () => {
+    renderSignIn({
+      authMode: 'local',
+      publicCognitoConfig: null,
+      nextPath: null,
+    });
+
+    // Segmented control overrides base TabsList h-8 and centers both equal-width triggers
+    const segmented = screen.getByTestId('auth-segmented-control');
+    expect(segmented.className).toContain('grid-cols-2');
+    expect(segmented.className).toContain('group-data-horizontal/tabs:h-12');
+    expect(segmented.className).toContain('h-12');
+
+    const signInTab = screen.getByRole('tab', { name: 'Sign In' });
+    const signUpTab = screen.getByRole('tab', { name: 'Sign Up' });
+    for (const tab of [signInTab, signUpTab]) {
+      expect(tab.className).toContain('items-center');
+      expect(tab.className).toContain('justify-center');
+      expect(tab.className).toContain('h-full');
+      expect(tab.className).toContain('w-full');
+    }
+
+    // Primary Sign In button keeps clean centered flex layout without asymmetric mr-2
+    const submitBtn = screen.getByRole('button', { name: 'Sign In' });
+    expect(submitBtn.className).toContain('items-center');
+    expect(submitBtn.className).toContain('justify-center');
+    expect(submitBtn.className).toContain('h-12');
+
+    // Demo Environment eyebrow replaces large shield pill; persona rows use accessible list structure
+    expect(screen.getByText('DEMO ENVIRONMENT')).toBeInTheDocument();
+    expect(screen.getByTestId('local-auth-info-banner')).toBeInTheDocument();
+
+    const list = screen.getByRole('list', { name: 'One-Click Demo Personas' });
+    const items = list.querySelectorAll('[role="listitem"]');
+    expect(items).toHaveLength(3);
+
+    const residentRow = screen.getByTestId('persona-card-resident');
+    const moderatorRow = screen.getByTestId('persona-card-moderator');
+    const analystRow = screen.getByTestId('persona-card-analyst');
+    expect(residentRow).toHaveTextContent('Resident');
+    expect(moderatorRow).toHaveTextContent('Moderator');
+    expect(analystRow).toHaveTextContent('Analyst');
+  });
 });
