@@ -552,12 +552,16 @@ export interface Dictionary {
     kpis: {
       needsVerification: string;
       needsVerificationHint: string;
+      needsVerificationTooltip: string;
       duplicateReview: string;
       duplicateReviewHint: string;
+      duplicateReviewTooltip: string;
       reopened: string;
       reopenedHint: string;
+      reopenedTooltip: string;
       highSeverity: string;
       highSeverityHint: string;
+      highSeverityTooltip: string;
     };
     tabs: {
       needsVerification: string;
@@ -631,6 +635,18 @@ export interface Dictionary {
       dismissSuccessToast: string;
       dismissErrorToast: string;
       summaryLabel: string;
+      spotlightHeading: string;
+      spotlightMatchTemplate: string;
+      spotlightMergeCta: string;
+      spotlightPagerTemplate: string;
+      spotlightPrevLabel: string;
+      spotlightNextLabel: string;
+      spotlightPinButton: string;
+      spotlightPinnedBadge: string;
+      spotlightSourceShort: string;
+      spotlightTargetShort: string;
+      spotlightEmptyHeading: string;
+      spotlightEmptyBody: string;
     };
     mergeDialog: {
       title: string;
@@ -1398,12 +1414,20 @@ export const dictionaries: Record<Locale, Dictionary> = {
       kpis: {
         needsVerification: 'Needs Verification',
         needsVerificationHint: 'Reported & pending review',
+        needsVerificationTooltip:
+          'Active canonical issues in reported or needs_review stage awaiting moderator triage.',
         duplicateReview: 'Duplicate Review',
         duplicateReviewHint: 'Pending candidate pairs',
+        duplicateReviewTooltip:
+          'Borderline duplicate issue pairs flagged by geospatial proximity and multilingual embedding similarity.',
         reopened: 'Reopened',
         reopenedHint: 'Flagged as not yet fixed',
+        reopenedTooltip:
+          'Previously resolved canonical issues reopened by residents because the issue persists.',
         highSeverity: 'High Severity',
         highSeverityHint: 'Open issues rated S4–S5',
+        highSeverityTooltip:
+          'Non-merged, active issues currently rated severity 4 or 5 that warrant urgent attention.',
       },
       tabs: {
         needsVerification: 'Needs Verification',
@@ -1478,6 +1502,19 @@ export const dictionaries: Record<Locale, Dictionary> = {
         dismissSuccessToast: 'Duplicate pair dismissed.',
         dismissErrorToast: 'Could not dismiss duplicate pair. Please retry.',
         summaryLabel: 'AI Match Summary',
+        spotlightHeading: 'Duplicate Comparison',
+        spotlightMatchTemplate: '{percent}% Match · {meters} m away',
+        spotlightMergeCta: 'Merge as Canonical',
+        spotlightPagerTemplate: '{current} of {total}',
+        spotlightPrevLabel: 'Previous duplicate pair',
+        spotlightNextLabel: 'Next duplicate pair',
+        spotlightPinButton: 'Compare',
+        spotlightPinnedBadge: 'Pinned',
+        spotlightSourceShort: 'Source',
+        spotlightTargetShort: 'Canonical',
+        spotlightEmptyHeading: 'All clear for duplicates',
+        spotlightEmptyBody:
+          'No duplicate candidate pairs match the current queue filters.',
       },
       mergeDialog: {
         title: 'Merge Duplicate Issue',
@@ -2269,12 +2306,20 @@ export const dictionaries: Record<Locale, Dictionary> = {
       kpis: {
         needsVerification: 'सत्यापन आवश्यक',
         needsVerificationHint: 'दर्ज व समीक्षाधीन मामले',
+        needsVerificationTooltip:
+          'दर्ज या समीक्षाधीन स्थिति में सक्रिय मुख्य समस्याएं जिन्हें मॉडरेटर जांच की आवश्यकता है।',
         duplicateReview: 'डुप्लिकेट समीक्षा',
         duplicateReviewHint: 'लंबित संभावित जोड़े',
+        duplicateReviewTooltip:
+          'भौगोलिक दूरी और बहुभाषी समानता के आधार पर चिह्नित संभावित डुप्लिकेट जोड़े।',
         reopened: 'पुनः खोली गई',
         reopenedHint: 'अभी ठीक नहीं के रूप में चिह्नित',
+        reopenedTooltip:
+          'वे समस्याएं जिन्हें समाधान के बाद नागरिकों ने दोबारा खोला क्योंकि समस्या बनी हुई थी।',
         highSeverity: 'उच्च गंभीरता',
         highSeverityHint: 'S4–S5 वाली खुली समस्याएं',
+        highSeverityTooltip:
+          'गंभीरता स्तर 4 या 5 वाली सभी खुली मुख्य समस्याएं जिन्हें प्राथमिकता चाहिए।',
       },
       tabs: {
         needsVerification: 'सत्यापन आवश्यक',
@@ -2349,6 +2394,19 @@ export const dictionaries: Record<Locale, Dictionary> = {
         dismissSuccessToast: 'डुप्लिकेट जोड़ा खारिज कर दिया गया।',
         dismissErrorToast: 'डुप्लिकेट जोड़ा खारिज नहीं हो सका। कृपया पुनः प्रयास करें।',
         summaryLabel: 'AI मिलान सारांश',
+        spotlightHeading: 'डुप्लिकेट तुलना',
+        spotlightMatchTemplate: '{percent}% मिलान · {meters} m दूर',
+        spotlightMergeCta: 'मुख्य रिकॉर्ड में मर्ज करें',
+        spotlightPagerTemplate: '{total} में से {current}',
+        spotlightPrevLabel: 'पिछला डुप्लिकेट जोड़ा',
+        spotlightNextLabel: 'अगला डुप्लिकेट जोड़ा',
+        spotlightPinButton: 'तुलना करें',
+        spotlightPinnedBadge: 'पिन किया गया',
+        spotlightSourceShort: 'स्रोत',
+        spotlightTargetShort: 'मुख्य',
+        spotlightEmptyHeading: 'कोई डुप्लिकेट लंबित नहीं',
+        spotlightEmptyBody:
+          'वर्तमान फ़िल्टर से मेल खाने वाला कोई डुप्लिकेट जोड़ा समीक्षा के लिए लंबित नहीं है।',
       },
       mergeDialog: {
         title: 'डुप्लिकेट समस्या मर्ज करें',

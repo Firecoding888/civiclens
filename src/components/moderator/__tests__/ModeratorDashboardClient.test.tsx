@@ -774,4 +774,68 @@ describe('Phase 9 Moderator Dashboard Components', () => {
     expect(mergeAlert).not.toHaveTextContent('CONFLICT_OR_ERROR_CODE');
     expect(onConflict).not.toHaveBeenCalled();
   });
+
+  it('pins the top duplicate candidate in the Duplicate Comparison spotlight with real metrics, KPI tooltips, and Merge as Canonical action', async () => {
+    const dto = seededQueue;
+    const pair = dto.duplicateReview[0]!;
+    const expectedCombined = Math.round(pair.combinedScore * 100);
+    const expectedDistance = Math.round(pair.geoDistanceMeters);
+
+    const { unmount } = renderWithProviders(
+      <ModeratorDashboardClient
+        initialData={dto}
+        moderatorDisplayName="Priya Sharma"
+      />,
+      'en',
+    );
+
+    // Accessible KPI info triggers exist on all four KPIs
+    expect(screen.getByTestId('moderator-kpi-info-needsVerification')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Needs Verification'),
+    );
+    expect(screen.getByTestId('moderator-kpi-info-duplicateReview')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Duplicate Review'),
+    );
+    expect(screen.getByTestId('moderator-kpi-info-reopened')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Reopened'),
+    );
+    expect(screen.getByTestId('moderator-kpi-info-highSeverity')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('High Severity'),
+    );
+
+    // Spotlight renders real match verdict on initial load before switching tabs
+    const spotlight = screen.getByTestId('duplicate-spotlight-card');
+    expect(within(spotlight).getByTestId('duplicate-spotlight-match')).toHaveTextContent(
+      `${expectedCombined}% Match · ${expectedDistance} m away`,
+    );
+
+    // Clicking "Merge as Canonical" opens the Merge dialog directly
+    fireEvent.click(within(spotlight).getByTestId('duplicate-spotlight-merge'));
+    expect(
+      await screen.findByRole('heading', { name: en.moderator.mergeDialog.title }),
+    ).toBeInTheDocument();
+
+    unmount();
+
+    // Empty duplicate list shows calm empty spotlight state in Hindi
+    const emptyDupDto: ModeratorQueueDTO = {
+      ...dto,
+      kpis: { ...dto.kpis, duplicateReview: 0 },
+      duplicateReview: [],
+    };
+    renderWithProviders(
+      <ModeratorDashboardClient
+        initialData={emptyDupDto}
+        moderatorDisplayName="Priya Sharma"
+      />,
+      'hi',
+    );
+    expect(screen.getByTestId('duplicate-spotlight-card')).toHaveTextContent(
+      hi.moderator.duplicate.spotlightEmptyHeading,
+    );
+  });
 });

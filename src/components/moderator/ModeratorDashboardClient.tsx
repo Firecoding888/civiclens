@@ -3,17 +3,25 @@
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
+  ConstructionIcon,
+  DropletsIcon,
   ExternalLinkIcon,
   FilterXIcon,
   FlameIcon,
   GitMergeIcon,
   HistoryIcon,
+  InfoIcon,
+  LightbulbOffIcon,
   Loader2Icon,
   RefreshCwIcon,
   RotateCcwIcon,
   SearchIcon,
   ShieldCheckIcon,
+  Trash2Icon,
+  WavesIcon,
+  type LucideIcon,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -27,6 +35,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   ModeratorQueueDTOSchema,
   type ModeratorDuplicatePair,
@@ -45,10 +59,22 @@ import { formatIstDateTime, hasDevanagari } from '@/lib/format-ist';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { DuplicateReviewCard } from './DuplicateReviewCard';
+import {
+  DuplicateSpotlightCard,
+  getSafeModeratorPreviewPhoto,
+} from './DuplicateSpotlightCard';
 import { IssueTriageSheet } from './IssueTriageSheet';
 import { MergeIssueDialog } from './MergeIssueDialog';
 import { SplitIssueDialog } from './SplitIssueDialog';
 import { UnmergeDialog } from './UnmergeDialog';
+
+const CATEGORY_ICONS: Record<IssueCategory, LucideIcon> = {
+  pothole: ConstructionIcon,
+  garbage: Trash2Icon,
+  water_leakage: DropletsIcon,
+  streetlight: LightbulbOffIcon,
+  drainage: WavesIcon,
+};
 
 export interface ModeratorDashboardClientProps {
   initialData: ModeratorQueueDTO;
@@ -124,6 +150,7 @@ export function ModeratorDashboardClient({
   >('all');
 
   const [dismissingPairId, setDismissingPairId] = useState<string | null>(null);
+  const [pinnedPairId, setPinnedPairId] = useState<string | null>(null);
 
   // Dialog & Sheet states
   const [triageIssue, setTriageIssue] = useState<ModeratorIssueItem | null>(null);
@@ -349,14 +376,53 @@ export function ModeratorDashboardClient({
     },
   };
 
+  const sortedFilteredDuplicates = useMemo(
+    () =>
+      [...filteredDuplicates].sort(
+        (a, b) => b.combinedScore - a.combinedScore,
+      ),
+    [filteredDuplicates],
+  );
+
+  const activeSpotlightIndex = useMemo(() => {
+    if (sortedFilteredDuplicates.length === 0) return 0;
+    if (!pinnedPairId) return 0;
+    const found = sortedFilteredDuplicates.findIndex(
+      (pair) => pair.id === pinnedPairId,
+    );
+    return found >= 0 ? found : 0;
+  }, [pinnedPairId, sortedFilteredDuplicates]);
+
+  const activeSpotlightPair =
+    sortedFilteredDuplicates[activeSpotlightIndex] ?? null;
+
+  const totalWorkload = Math.max(
+    1,
+    queueData.kpis.needsVerification +
+      queueData.kpis.duplicateReview +
+      queueData.kpis.reopened +
+      queueData.kpis.highSeverity,
+  );
+  const rawActiveWorkload =
+    queueData.kpis.needsVerification +
+    queueData.kpis.duplicateReview +
+    queueData.kpis.reopened;
+
   const kpiCards = [
     {
       key: 'needsVerification',
       label: t.moderator.kpis.needsVerification,
       hint: t.moderator.kpis.needsVerificationHint,
+      tooltip: t.moderator.kpis.needsVerificationTooltip,
       value: queueData.kpis.needsVerification,
       icon: ShieldCheckIcon,
       accentClass: 'text-foreground',
+      topBarClass: 'bg-[var(--status-review-ink)]',
+      meterClass: 'bg-[var(--status-review-ink)]',
+      share: Math.min(
+        100,
+        Math.round((queueData.kpis.needsVerification / totalWorkload) * 100),
+      ),
       iconWrapClass:
         'border-[var(--status-review-border)] bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
     },
@@ -364,9 +430,16 @@ export function ModeratorDashboardClient({
       key: 'duplicateReview',
       label: t.moderator.kpis.duplicateReview,
       hint: t.moderator.kpis.duplicateReviewHint,
+      tooltip: t.moderator.kpis.duplicateReviewTooltip,
       value: queueData.kpis.duplicateReview,
       icon: GitMergeIcon,
       accentClass: 'text-foreground',
+      topBarClass: 'bg-primary',
+      meterClass: 'bg-primary',
+      share: Math.min(
+        100,
+        Math.round((queueData.kpis.duplicateReview / totalWorkload) * 100),
+      ),
       iconWrapClass:
         'border-[var(--status-progress-border)] bg-[var(--status-progress-bg)] text-[var(--status-progress-ink)]',
     },
@@ -374,9 +447,16 @@ export function ModeratorDashboardClient({
       key: 'reopened',
       label: t.moderator.kpis.reopened,
       hint: t.moderator.kpis.reopenedHint,
+      tooltip: t.moderator.kpis.reopenedTooltip,
       value: queueData.kpis.reopened,
       icon: RotateCcwIcon,
       accentClass: 'text-[var(--civic-orange)]',
+      topBarClass: 'bg-[var(--civic-orange)]',
+      meterClass: 'bg-[var(--civic-orange)]',
+      share: Math.min(
+        100,
+        Math.round((queueData.kpis.reopened / totalWorkload) * 100),
+      ),
       iconWrapClass:
         'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]',
     },
@@ -384,9 +464,16 @@ export function ModeratorDashboardClient({
       key: 'highSeverity',
       label: t.moderator.kpis.highSeverity,
       hint: t.moderator.kpis.highSeverityHint,
+      tooltip: t.moderator.kpis.highSeverityTooltip,
       value: queueData.kpis.highSeverity,
       icon: FlameIcon,
       accentClass: 'text-foreground',
+      topBarClass: 'bg-destructive',
+      meterClass: 'bg-destructive',
+      share: Math.min(
+        100,
+        Math.round((queueData.kpis.highSeverity / totalWorkload) * 100),
+      ),
       iconWrapClass:
         'border-destructive/20 bg-[var(--status-error-bg)] text-destructive',
     },
@@ -469,103 +556,126 @@ export function ModeratorDashboardClient({
             issue.language === 'hi' || hasDevanagari(issue.title);
           const isReopened = issue.workflowStatus === 'reopened';
           const isHighSeverity = issue.severity >= 4;
+          const previewPath = getSafeModeratorPreviewPhoto(issue);
+          const CategoryIcon = CATEGORY_ICONS[issue.category];
 
           return (
             <article
               key={`${tabKey}-${issue.id}`}
               data-testid={`issue-row-${tabKey}-${issue.id}`}
               className={cn(
-                'flex min-w-0 max-w-full flex-col gap-4 rounded-2xl border bg-card p-4 transition-[border-color,background-color] sm:flex-row sm:items-center sm:justify-between sm:p-5',
+                'flex min-w-0 max-w-full flex-col gap-4 rounded-2xl border bg-card p-4 transition-[border-color,background-color,box-shadow] sm:flex-row sm:items-start sm:justify-between',
                 isReopened
-                  ? 'border-[var(--civic-orange-border)] border-l-4 border-l-[var(--civic-orange)] bg-[var(--civic-orange-surface)]/30'
-                  : 'border-border hover:border-border/80 hover:bg-muted/25',
+                  ? 'border-[var(--civic-orange-border)] border-l-4 border-l-[var(--civic-orange)] bg-[var(--civic-orange-surface)]/25'
+                  : 'border-border hover:border-border/80 hover:bg-muted/20 hover:shadow-[var(--shadow-card)]',
               )}
             >
-              <div className="min-w-0 flex-1 space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[14px] leading-[1.5] font-semibold tabular-nums text-muted-foreground">
-                    {issue.id}
-                  </span>
-                  <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
-                    {t.categories[issue.category]}
-                  </span>
-                  <span
-                    className={cn(
-                      'inline-flex min-h-6 items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold tabular-nums',
-                      isHighSeverity
-                        ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]'
-                        : 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
-                    )}
-                  >
-                    {fillTemplate(t.moderator.counts.severityTemplate, {
-                      severity: formatNumber(issue.severity),
-                    })}
-                  </span>
-                  <span
-                    className={cn(
-                      'inline-flex min-h-6 items-center rounded-full border px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold',
-                      WORKFLOW_STATUS_BADGE_STYLES[issue.workflowStatus],
-                    )}
-                  >
-                    {t.moderator.statuses[issue.workflowStatus]}
-                  </span>
-                  <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-muted-foreground">
-                    {issue.jurisdiction}
-                  </span>
-                  {isReopened ? (
-                    <span className="inline-flex min-h-6 items-center gap-1 rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-2.5 py-0.5 text-[14px] leading-[1.5] font-semibold text-[var(--civic-orange)]">
-                      <RotateCcwIcon aria-hidden="true" className="size-3.5" />
-                      <span>{t.moderator.issueMeta.reopenedBadge}</span>
-                    </span>
-                  ) : null}
+              <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                {/* Scannable 16:10 evidence thumbnail */}
+                <div className="hidden aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-xl border border-border bg-muted/40 sm:block">
+                  {previewPath ? (
+                    <Image
+                      src={previewPath}
+                      alt={issue.title}
+                      width={192}
+                      height={120}
+                      unoptimized
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                      <CategoryIcon aria-hidden="true" className="size-5" />
+                    </div>
+                  )}
                 </div>
 
-                <h3
-                  lang={titleIsHi ? 'hi' : undefined}
-                  className="text-[16px] leading-[1.5] font-semibold text-foreground break-words [overflow-wrap:anywhere]"
-                >
-                  {issue.title}
-                </h3>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[14px] leading-[1.4] font-semibold tabular-nums text-muted-foreground">
+                      {issue.id}
+                    </span>
+                    <span className="inline-flex min-h-6 items-center gap-1 rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[14px] leading-[1.4] font-semibold text-muted-foreground">
+                      <CategoryIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span>{t.categories[issue.category]}</span>
+                    </span>
+                    <span
+                      className={cn(
+                        'inline-flex min-h-6 items-center rounded-full border px-2 py-0.5 text-[14px] leading-[1.4] font-semibold tabular-nums',
+                        isHighSeverity
+                          ? 'border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] text-[var(--civic-orange)]'
+                          : 'border-border bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]',
+                      )}
+                    >
+                      {fillTemplate(t.moderator.counts.severityTemplate, {
+                        severity: formatNumber(issue.severity),
+                      })}
+                    </span>
+                    <span
+                      className={cn(
+                        'inline-flex min-h-6 items-center rounded-full border px-2 py-0.5 text-[14px] leading-[1.4] font-semibold',
+                        WORKFLOW_STATUS_BADGE_STYLES[issue.workflowStatus],
+                      )}
+                    >
+                      {t.moderator.statuses[issue.workflowStatus]}
+                    </span>
+                    <span className="inline-flex min-h-6 items-center rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[14px] leading-[1.4] font-semibold text-muted-foreground">
+                      {issue.jurisdiction}
+                    </span>
+                    {isReopened ? (
+                      <span className="inline-flex min-h-6 items-center gap-1 rounded-full border border-[var(--civic-orange-border)] bg-[var(--civic-orange-surface)] px-2 py-0.5 text-[14px] leading-[1.4] font-semibold text-[var(--civic-orange)]">
+                        <RotateCcwIcon aria-hidden="true" className="size-3.5" />
+                        <span>{t.moderator.issueMeta.reopenedBadge}</span>
+                      </span>
+                    ) : null}
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] leading-[1.5] font-normal text-muted-foreground">
-                  <span>
-                    {issue.areaLabel} · {issue.wardZone}
-                  </span>
-                  <span className="tabular-nums">
-                    <span className="font-semibold text-foreground">
-                      {formatNumber(issue.evidenceCount)}
-                    </span>{' '}
-                    {t.moderator.counts.evidenceLabel}
-                  </span>
-                  <span className="tabular-nums">
-                    <span className="font-semibold text-[var(--mint-ink)]">
-                      {formatNumber(issue.confirmCount)}
-                    </span>{' '}
-                    {t.moderator.counts.confirmLabel}
-                  </span>
-                  <span className="tabular-nums">
-                    {formatIstDateTime(issue.updatedAtIso)}
-                  </span>
+                  <h3
+                    lang={titleIsHi ? 'hi' : undefined}
+                    className="text-[16px] leading-[1.45] font-semibold text-foreground break-words [overflow-wrap:anywhere]"
+                  >
+                    {issue.title}
+                  </h3>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] leading-[1.45] font-normal text-muted-foreground">
+                    <span>
+                      {issue.areaLabel} · {issue.wardZone}
+                    </span>
+                    <span className="tabular-nums">
+                      <span className="font-semibold text-foreground">
+                        {formatNumber(issue.evidenceCount)}
+                      </span>{' '}
+                      {t.moderator.counts.evidenceLabel}
+                    </span>
+                    <span className="tabular-nums">
+                      <span className="font-semibold text-[var(--mint-ink)]">
+                        {formatNumber(issue.confirmCount)}
+                      </span>{' '}
+                      {t.moderator.counts.confirmLabel}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatIstDateTime(issue.updatedAtIso)}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
-                <Button
-                  asChild
-                  variant="outline"
-                  className="min-h-12 w-full rounded-xl border-border bg-card px-4 text-[14px] leading-[1.5] font-semibold text-foreground hover:bg-muted sm:w-auto"
-                >
-                  <Link href={`/issues/${encodeURIComponent(issue.id)}`}>
-                    <span>{t.moderator.actions.openTimeline}</span>
-                    <ExternalLinkIcon aria-hidden="true" className="size-4" />
-                  </Link>
-                </Button>
+              <div className="flex w-full shrink-0 flex-row gap-2 sm:w-auto sm:flex-col">
                 <Button
                   type="button"
                   onClick={() => openTriageSheet(issue)}
-                  className="min-h-12 w-full rounded-xl bg-primary px-5 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover sm:w-auto"
+                  className="min-h-12 flex-1 rounded-xl bg-foreground px-4 text-[14px] leading-[1.5] font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90 sm:min-h-10 sm:flex-none"
                 >
                   <span>{t.moderator.actions.reviewIssue}</span>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="min-h-12 flex-1 rounded-xl border-border bg-card px-3.5 text-[14px] leading-[1.5] font-semibold text-foreground hover:bg-muted sm:min-h-10 sm:flex-none"
+                >
+                  <Link href={`/issues/${encodeURIComponent(issue.id)}`}>
+                    <span>{t.moderator.actions.openTimeline}</span>
+                    <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+                  </Link>
                 </Button>
               </div>
             </article>
@@ -758,13 +868,20 @@ export function ModeratorDashboardClient({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-col gap-6">
-      {/* 1. Compact Moderator Header Row */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 space-y-2">
+    <TooltipProvider delayDuration={150}>
+      <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-col gap-6">
+      {/* 1. Editorial Moderation Stage */}
+      <section className="civic-hero-backdrop relative flex flex-col gap-5 rounded-2xl border border-border/80 p-6 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between md:p-7">
+        <div className="min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex min-h-7 items-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)]">
-              {t.moderator.roleBadge}
+            <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-[var(--mint-border)] bg-card/90 px-3 py-0.5 text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)]">
+              <span aria-hidden="true" className="size-2 rounded-full bg-[var(--mint-ink)]" />
+              <span>{t.moderator.roleBadge}</span>
+            </span>
+            <span className="inline-flex min-h-7 items-center rounded-full border border-border bg-card/85 px-3 py-0.5 text-[14px] leading-[1.5] font-semibold text-muted-foreground tabular-nums">
+              {isHi
+                ? `${formatNumber(rawActiveWorkload)} सक्रिय कार्य`
+                : `${formatNumber(rawActiveWorkload)} active items`}
             </span>
             <span className="text-[14px] leading-[1.5] font-normal text-muted-foreground">
               {moderatorDisplayName}
@@ -773,8 +890,8 @@ export function ModeratorDashboardClient({
           <h2
             lang={isHi ? 'hi' : undefined}
             className={cn(
-              'font-display text-[24px] font-semibold text-foreground break-words [overflow-wrap:anywhere]',
-              isHi ? 'leading-[1.5]' : 'leading-[1.3]',
+              'font-display text-[24px] font-semibold text-foreground break-words [overflow-wrap:anywhere] sm:text-[36px]',
+              isHi ? 'leading-[1.45]' : 'leading-[1.18]',
             )}
           >
             {t.moderator.pageTitle}
@@ -790,7 +907,7 @@ export function ModeratorDashboardClient({
             variant="outline"
             disabled={isRefreshing}
             onClick={() => void refreshQueue()}
-            className="min-h-12 w-full rounded-xl border-border bg-card px-5 text-[14px] leading-[1.5] font-semibold text-foreground hover:bg-muted sm:w-auto"
+            className="min-h-12 w-full rounded-xl border-border bg-card/95 px-5 text-[14px] leading-[1.5] font-semibold text-foreground shadow-[var(--shadow-card)] hover:bg-card sm:min-h-10 sm:w-auto"
           >
             {isRefreshing ? (
               <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
@@ -836,7 +953,7 @@ export function ModeratorDashboardClient({
         </div>
       ) : null}
 
-      {/* 2. 4-Column KPI Row */}
+      {/* 2. Dimensional 4-Column KPI Row */}
       <section
         aria-label={t.moderator.pageTitle}
         className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4"
@@ -846,42 +963,86 @@ export function ModeratorDashboardClient({
           return (
             <article
               key={card.key}
-              className="civic-card flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
+              className="group relative flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] hover:border-border/80 hover:shadow-[var(--shadow-card-hover)] motion-safe:hover:-translate-y-0.5 sm:p-6"
             >
+              {/* Top semantic hairline bar */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute top-0 left-5 right-5 h-0.5 rounded-full opacity-75',
+                  card.topBarClass,
+                )}
+              />
               <div className="flex items-start justify-between gap-3">
-                <p className="text-[14px] leading-[1.5] font-semibold text-muted-foreground break-words [overflow-wrap:anywhere]">
-                  {card.label}
-                </p>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <p className="text-[14px] leading-[1.5] font-semibold text-muted-foreground break-words [overflow-wrap:anywhere]">
+                    {card.label}
+                  </p>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        data-testid={`moderator-kpi-info-${card.key}`}
+                        aria-label={`${card.label}: ${card.tooltip}`}
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                      >
+                        <InfoIcon aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="max-w-xs text-[14px] leading-[1.45]"
+                    >
+                      {card.tooltip}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
                 <span
                   className={cn(
-                    'inline-flex size-10 shrink-0 items-center justify-center rounded-xl border',
+                    'inline-flex size-10 shrink-0 items-center justify-center rounded-full border',
                     card.iconWrapClass,
                   )}
                 >
-                  <Icon aria-hidden="true" className="size-5" />
+                  <Icon aria-hidden="true" className="size-4.5" />
                 </span>
               </div>
-              <div className="space-y-1">
-                <p
-                  data-testid={`moderator-kpi-${card.key}`}
-                  className={cn(
-                    'font-display text-[36px] leading-[1.2] font-semibold tabular-nums',
-                    card.accentClass,
-                  )}
+              <div className="space-y-2.5">
+                <div className="space-y-0.5">
+                  <p
+                    data-testid={`moderator-kpi-${card.key}`}
+                    className={cn(
+                      'font-display text-[36px] leading-[1.15] font-semibold tabular-nums',
+                      card.accentClass,
+                    )}
+                  >
+                    {formatNumber(card.value)}
+                  </p>
+                  <p className="text-[14px] leading-[1.45] font-normal text-muted-foreground">
+                    {card.hint}
+                  </p>
+                </div>
+                {/* Honest share bar relative to live moderation queue workload */}
+                <div
+                  aria-hidden="true"
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
                 >
-                  {formatNumber(card.value)}
-                </p>
-                <p className="text-[14px] leading-[1.5] font-normal text-muted-foreground">
-                  {card.hint}
-                </p>
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-[width] duration-500',
+                      card.meterClass,
+                    )}
+                    style={{ width: `${card.share}%` }}
+                  />
+                </div>
               </div>
             </article>
           );
         })}
       </section>
 
-      {/* 3. Filter Bar & 5 Tabbed Bounded Native-Scroll Queues */}
-      <section className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 sm:p-6">
+      {/* 3. 7/5 Split Moderation Workbench */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+      <section className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-6 xl:col-span-7">
         <Tabs
           value={activeTab}
           onValueChange={(value) => setActiveTab(value as ModeratorTab)}
@@ -1088,10 +1249,12 @@ export function ModeratorDashboardClient({
                 data-testid="queue-scroll-duplicate_review"
                 className="max-h-[480px] space-y-4 overflow-y-auto pr-1"
               >
-                {filteredDuplicates.map((pair) => (
+                {sortedFilteredDuplicates.map((pair) => (
                   <DuplicateReviewCard
                     key={pair.id}
                     pair={pair}
+                    isPinned={activeSpotlightPair?.id === pair.id}
+                    onPin={(selected) => setPinnedPairId(selected.id)}
                     onMerge={openMergeFromPair}
                     onDismiss={handleDismissDuplicate}
                     isDismissing={dismissingPairId === pair.id}
@@ -1126,6 +1289,26 @@ export function ModeratorDashboardClient({
           </TabsContent>
         </Tabs>
       </section>
+
+      {/* Pinned Right-Hand Duplicate Comparison Spotlight */}
+      <div className="min-w-0 xl:col-span-5">
+        <DuplicateSpotlightCard
+          pair={activeSpotlightPair}
+          activeIndex={activeSpotlightIndex}
+          totalPairs={sortedFilteredDuplicates.length}
+          onSelectIndex={(index) => {
+            const next = sortedFilteredDuplicates[index];
+            if (next) setPinnedPairId(next.id);
+          }}
+          onMerge={openMergeFromPair}
+          onDismiss={handleDismissDuplicate}
+          isDismissing={
+            activeSpotlightPair !== null &&
+            dismissingPairId === activeSpotlightPair.id
+          }
+        />
+      </div>
+      </div>
 
       {/* Modals & Triage Slide-Over */}
       <IssueTriageSheet
@@ -1162,6 +1345,7 @@ export function ModeratorDashboardClient({
         onSplitComplete={refreshQueue}
         onConflict={handleConflict}
       />
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }

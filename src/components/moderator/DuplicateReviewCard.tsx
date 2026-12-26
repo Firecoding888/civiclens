@@ -7,6 +7,7 @@ import {
   GitMergeIcon,
   Loader2Icon,
   MapPinIcon,
+  PinIcon,
   XIcon,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -26,6 +27,8 @@ export interface DuplicateReviewCardProps {
   onMerge: (pair: ModeratorDuplicatePair) => void;
   onDismiss: (pair: ModeratorDuplicatePair) => Promise<void> | void;
   isDismissing?: boolean;
+  isPinned?: boolean;
+  onPin?: (pair: ModeratorDuplicatePair) => void;
 }
 
 function isSafePublicAssetPath(value: string | null | undefined): value is string {
@@ -63,6 +66,8 @@ export function DuplicateReviewCard({
   onMerge,
   onDismiss,
   isDismissing = false,
+  isPinned = false,
+  onPin,
 }: DuplicateReviewCardProps) {
   const { locale, t, formatNumber } = useI18n();
 
@@ -200,12 +205,17 @@ export function DuplicateReviewCard({
   return (
     <article
       data-testid={`duplicate-pair-${pair.id}`}
-      className="min-w-0 max-w-full rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-6"
+      className={cn(
+        'min-w-0 max-w-full rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] sm:p-5',
+        isPinned
+          ? 'border-[var(--mint-border)] ring-1 ring-[var(--mint-border)]'
+          : 'border-border hover:border-border/80',
+      )}
     >
       {/* Metric Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
-          <span className="inline-flex min-h-7 items-center rounded-full border border-[var(--status-progress-border)] bg-[var(--status-progress-bg)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--status-progress-ink)]">
+          <span className="inline-flex min-h-7 items-center rounded-full border border-[var(--mint-border)] bg-[var(--mint)] px-3 py-1 text-[14px] leading-[1.5] font-semibold text-[var(--mint-ink)]">
             {fillTemplate(t.moderator.duplicate.combinedScoreTemplate, {
               percent: formatNumber(combinedPct),
             })}
@@ -224,7 +234,7 @@ export function DuplicateReviewCard({
             className={cn(
               'inline-flex min-h-7 items-center rounded-full border px-3 py-1 text-[14px] leading-[1.5] font-semibold',
               pair.categoryMatch
-                ? 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]'
+                ? 'border-[var(--mint-border)] bg-[var(--mint)]/70 text-[var(--mint-ink)]'
                 : 'border-[var(--status-review-border)] bg-[var(--status-review-bg)] text-[var(--status-review-ink)]',
             )}
           >
@@ -235,6 +245,27 @@ export function DuplicateReviewCard({
         </div>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          {onPin ? (
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={isPinned}
+              onClick={() => onPin(pair)}
+              className={cn(
+                'min-h-12 w-full rounded-xl px-4 text-[14px] leading-[1.5] font-semibold sm:w-auto',
+                isPinned
+                  ? 'border-[var(--mint-border)] bg-[var(--mint)] text-[var(--mint-ink)]'
+                  : 'border-border bg-card text-foreground hover:bg-muted',
+              )}
+            >
+              <PinIcon aria-hidden="true" className="size-4" />
+              <span>
+                {isPinned
+                  ? t.moderator.duplicate.spotlightPinnedBadge
+                  : t.moderator.duplicate.spotlightPinButton}
+              </span>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -257,7 +288,7 @@ export function DuplicateReviewCard({
             type="button"
             disabled={isDismissing}
             onClick={() => onMerge(pair)}
-            className="min-h-12 w-full rounded-xl bg-primary px-5 text-[14px] leading-[1.5] font-semibold text-primary-foreground hover:bg-primary-hover sm:w-auto"
+            className="min-h-12 w-full rounded-xl bg-foreground px-5 text-[14px] leading-[1.5] font-semibold text-card shadow-[var(--shadow-card)] hover:bg-foreground/90 sm:w-auto"
           >
             <GitMergeIcon aria-hidden="true" className="size-4" />
             <span>{t.moderator.actions.merge}</span>
