@@ -66,6 +66,8 @@ export const EnvSchema = z.object({
   AURORA_DATABASE_NAME: z.string().trim().min(1).default('civiclens'),
   EVIDENCE_BUCKET_NAME: optionalTrimmedString,
   ALLOWED_CORS_ORIGINS: optionalTrimmedString,
+  DATABASE_URL_PARAM_NAME: optionalTrimmedString,
+  HEALTH_PROBE_PARAM_NAME: optionalTrimmedString,
   HEALTH_PROBE_TOKEN: z
     .string()
     .optional()

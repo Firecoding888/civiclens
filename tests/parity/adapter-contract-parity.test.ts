@@ -85,6 +85,7 @@ const mockStubDb: StubDb = {
 
 vi.mock('@/db', () => ({
   createDb: () => mockStubDb,
+  createDbAsync: async () => mockStubDb,
 }));
 
 // Imports must follow vi.mock('@/db', ...)

@@ -104,7 +104,7 @@ import type {
   ModerationRepository,
   ReportRepository,
 } from '@/core/ports';
-import { createDb } from '@/db';
+import { createDbAsync } from '@/db';
 import * as schema from '@/db/schema';
 import {
   aiInferences,
@@ -120,8 +120,8 @@ import {
 
 type AnyCivicPgDb = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-function getPgDb(): AnyCivicPgDb {
-  return createDb() as unknown as AnyCivicPgDb;
+async function getPgDb(): Promise<AnyCivicPgDb> {
+  return (await createDbAsync()) as unknown as AnyCivicPgDb;
 }
 
 const UUID_RE =
@@ -227,7 +227,7 @@ export function createPostgresIssueRepository(): IssueRepository {
     if (rows.length === 0) {
       return [];
     }
-    const db = createDb();
+    const db = await createDbAsync();
     const issueIds = rows.map((row) => row.id);
 
     const mergeTargetIds = Array.from(
@@ -524,7 +524,7 @@ export function createPostgresIssueRepository(): IssueRepository {
 
   return {
     async getImpactStats(): Promise<ImpactStats> {
-      const db = createDb();
+      const db = await createDbAsync();
       const rows = await db
         .select({
           evidenceCount: canonicalIssues.evidenceCount,
@@ -537,7 +537,7 @@ export function createPostgresIssueRepository(): IssueRepository {
     },
 
     async listSampleIssues(limit = 3): Promise<SampleIssue[]> {
-      const db = createDb();
+      const db = await createDbAsync();
       const safeLimit = Number.isFinite(limit)
         ? Math.max(0, Math.floor(limit))
         : 3;
@@ -597,7 +597,7 @@ export function createPostgresIssueRepository(): IssueRepository {
       if (!parsedId.success) {
         return null;
       }
-      const db = createDb();
+      const db = await createDbAsync();
       const condition = UUID_RE.test(parsedId.data)
         ? or(
             eq(canonicalIssues.id, parsedId.data),
@@ -677,7 +677,7 @@ export function createPostgresIssueRepository(): IssueRepository {
     },
 
     async listPublicIssues(options): Promise<PublicIssueDTO[]> {
-      const db = createDb();
+      const db = await createDbAsync();
       const includeMerged = Boolean(options?.includeMerged);
       const locale = options?.locale === 'hi' ? 'hi' : 'en';
       const limit =
@@ -711,7 +711,7 @@ export function createPostgresIssueRepository(): IssueRepository {
       if (!parsedId.success) {
         return null;
       }
-      const db = createDb();
+      const db = await createDbAsync();
       const condition = UUID_RE.test(parsedId.data)
         ? or(
             eq(canonicalIssues.id, parsedId.data),
@@ -734,7 +734,7 @@ export function createPostgresIssueRepository(): IssueRepository {
     },
 
     async listPublicMapIssues(): Promise<PublicMapPayload> {
-      const db = createDb();
+      const db = await createDbAsync();
       const [activeRows, mergedCountRows] = await Promise.all([
         db
           .select({
@@ -842,7 +842,7 @@ export function createPostgresIssueRepository(): IssueRepository {
     },
 
     async getResidentDashboardData(userId: string): Promise<ResidentDashboardDTO> {
-      const db = createDb();
+      const db = await createDbAsync();
       const profileCondition = UUID_RE.test(userId)
         ? or(eq(userProfiles.id, userId), eq(userProfiles.cognitoSub, userId))
         : eq(userProfiles.cognitoSub, userId);
@@ -1096,7 +1096,7 @@ export function createPostgresIssueRepository(): IssueRepository {
       if (!parsedId.success) {
         return createAnonymousViewerState();
       }
-      const db = createDb();
+      const db = await createDbAsync();
       const issueCondition = UUID_RE.test(parsedId.data)
         ? or(
             eq(canonicalIssues.id, parsedId.data),
@@ -1183,7 +1183,7 @@ export function createPostgresIssueRepository(): IssueRepository {
         };
       }
 
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       return db.transaction(async (tx) => {
@@ -1434,7 +1434,7 @@ export function createPostgresIssueRepository(): IssueRepository {
         }
       }
 
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       return db.transaction(async (tx) => {
@@ -1711,7 +1711,7 @@ export function createPostgresProfileOps(): Pick<
 > {
   return {
     async getUserProfile(userId: string) {
-      const db = createDb();
+      const db = await createDbAsync();
       const condition = UUID_RE.test(userId)
         ? or(eq(userProfiles.id, userId), eq(userProfiles.cognitoSub, userId))
         : eq(userProfiles.cognitoSub, userId);
@@ -1743,7 +1743,7 @@ export function createPostgresProfileOps(): Pick<
     },
 
     async updateHideNamePublicly(userId, hideNamePublicly, defaults) {
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       if (UUID_RE.test(userId)) {
@@ -2165,7 +2165,7 @@ export function createPostgresReportRepository(): ReportRepository {
     },
 
     async findDuplicateCandidates(input) {
-      const db = getPgDb();
+      const db = await getPgDb();
       const scored = await querySpatialCandidates(db, {
         normalizedTitleEn: input.normalizedTitleEn,
         normalizedSummaryEn: input.normalizedSummaryEn,
@@ -2216,7 +2216,7 @@ export function createPostgresReportRepository(): ReportRepository {
       }
 
       const data = parsed.data;
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = inputNow ?? new Date();
       const location = inferWardAndJurisdiction(
         data.lat,
@@ -3064,7 +3064,7 @@ export function createPostgresReportRepository(): ReportRepository {
     },
 
     async unlinkAutoLinkedReport(input) {
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       return db.transaction(async (tx) => {
@@ -3562,7 +3562,7 @@ const FORBIDDEN_MODERATOR_RESULT = {
 export function createPostgresModerationRepository(): ModerationRepository {
   return {
     async listTriageQueue() {
-      const db = getPgDb();
+      const db = await getPgDb();
 
       const [
         allIssueRows,
@@ -3862,7 +3862,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
         };
       }
 
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       try {
@@ -4237,7 +4237,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
         };
       }
 
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       try {
@@ -4554,7 +4554,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
         };
       }
 
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       try {
@@ -4807,7 +4807,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
       if (input.actorRole !== 'moderators') {
         return FORBIDDEN_MODERATOR_RESULT;
       }
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       return db.transaction(async (tx) => {
@@ -4873,7 +4873,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
       if (input.actorRole !== 'moderators') {
         return FORBIDDEN_MODERATOR_RESULT;
       }
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
       const trimmedNote = input.note?.trim() ?? '';
 
@@ -5195,7 +5195,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
         };
       }
 
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
 
       try {
@@ -5360,7 +5360,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async recordClosingPhotoCheck(input) {
-      const db = getPgDb();
+      const db = await getPgDb();
       const now = new Date();
       const cond = UUID_RE.test(input.issueId)
         ? or(
@@ -5412,7 +5412,7 @@ export function createPostgresModerationRepository(): ModerationRepository {
     },
 
     async getIssueEvidencePhotoContext(input) {
-      const db = getPgDb();
+      const db = await getPgDb();
       const cond = UUID_RE.test(input.issueId)
         ? or(
             eq(canonicalIssues.id, input.issueId),

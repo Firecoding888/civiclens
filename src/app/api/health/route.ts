@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getActiveAdapterModes } from '@/core/adapters';
 import { runAwsLiveProbesFromEnv } from '@/lib/aws/health-probe';
+import { resolveServerSecret } from '@/lib/aws/ssm-secrets';
 import { computeAdapterModes, parseAppEnv } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,19 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   const env = parseAppEnv();
-  const expectedToken = env.HEALTH_PROBE_TOKEN;
+  let expectedToken: string | undefined;
+  try {
+    expectedToken = await resolveServerSecret({
+      directValue: env.HEALTH_PROBE_TOKEN,
+      paramName: env.HEALTH_PROBE_PARAM_NAME,
+      region: env.AWS_REGION,
+    });
+  } catch {
+    return NextResponse.json(
+      { status: 'error', errorCode: 'ProbeTokenUnavailable' },
+      { status: 503, headers: NO_STORE_HEADERS },
+    );
+  }
 
   if (!expectedToken) {
     return NextResponse.json(

@@ -109,4 +109,15 @@ describe('Amplify Gen 2 backend configuration (INFRA-01)', () => {
       /actions:\s*\['s3:PutObject',\s*'s3:GetObject'\],\s*resources:\s*\[`\$\{bucket\.bucketArn\}\/evidence\/raw\/health-probe\/\*`\]/,
     );
   });
+
+  it('gates Aurora, Data API grants, and Aurora outputs behind ENABLE_AURORA=true (default false)', () => {
+    const backendSource = readRepoFile('amplify/backend.ts');
+    expect(backendSource).toMatch(
+      /const enableAurora =\s*process\.env\.ENABLE_AURORA\?\.trim\(\)\.toLowerCase\(\) === 'true';/,
+    );
+    expect(backendSource).toMatch(
+      /if \(enableAurora\) \{[\s\S]*createStack\('CivicLensAurora'\)[\s\S]*new AuroraServerlessConstruct\([\s\S]*grantDataApiAccess\(aiPipelineLambda\)[\s\S]*grantDataApiAccess\(healthProbeLambda\)/,
+    );
+    expect(backendSource).toContain('cdk.Stack.of(aiPipelineLambda).account');
+  });
 });

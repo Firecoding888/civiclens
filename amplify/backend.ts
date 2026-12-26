@@ -53,11 +53,17 @@ const bedrockVisionModelId =
   process.env.BEDROCK_VISION_MODEL_ID?.trim() || DEFAULT_VISION_MODEL_ID;
 const bedrockEmbedModelId =
   process.env.BEDROCK_EMBED_MODEL_ID?.trim() || DEFAULT_EMBED_MODEL_ID;
+const enableAurora =
+  process.env.ENABLE_AURORA?.trim().toLowerCase() === 'true';
 const minAcu = parseAuroraMinAcu(process.env.AURORA_MIN_ACU);
 const corsOrigins = resolveCorsOrigins(stage, process.env.ALLOWED_CORS_ORIGINS);
 
 /**
  * Unified CivicLens Amplify Gen 2 backend definition (INFRA-01, INFRA-03, D-03, D-04).
+ *
+ * Cost safety: Aurora Serverless v2 + VPC + Secrets Manager are gated behind
+ * `ENABLE_AURORA=true` (default false) so zero-cost Neon PostgreSQL deployments
+ * never accidentally provision Aurora resources or ongoing Secrets Manager fees.
  */
 const backend = defineBackend({
   auth,
@@ -88,47 +94,54 @@ backend.storage.resources.cfnResources.cfnBucket.corsConfiguration = {
   ],
 };
 
-// Custom pure-CDK Aurora PostgreSQL Serverless v2 + RDS Data API stack (D-04).
-const auroraStack = backend.createStack('CivicLensAurora');
-const aurora = new AuroraServerlessConstruct(auroraStack, 'AuroraDatabase', {
-  stage,
-  minAcu,
-  maxAcu: 2,
-});
-
-new cdk.CfnOutput(auroraStack, 'AuroraClusterArn', {
-  value: aurora.cluster.clusterArn,
-  description: 'RDS Data API resourceArn for CivicLens Aurora PostgreSQL Serverless v2',
-});
-
-if (aurora.secret) {
-  new cdk.CfnOutput(auroraStack, 'AuroraSecretArn', {
-    value: aurora.secret.secretArn,
-    description: 'Secrets Manager ARN for Aurora master credentials',
-  });
-}
-
-new cdk.CfnOutput(auroraStack, 'AuroraDatabaseName', {
-  value: aurora.databaseName,
-  description: 'Default CivicLens PostgreSQL database name',
-});
-
 const aiPipelineLambda = backend.aiPipeline.resources.lambda;
 const healthProbeLambda = backend.healthProbe.resources.lambda;
 
-// Scoped RDS Data API + Secrets Manager access for both Lambdas (zero manual wildcard policies).
-aurora.grantDataApiAccess(aiPipelineLambda);
-aurora.grantDataApiAccess(healthProbeLambda);
+let auroraOutputsEnv: Record<string, string> = {};
+if (enableAurora) {
+  // Custom pure-CDK Aurora PostgreSQL Serverless v2 + RDS Data API stack (D-04).
+  const auroraStack = backend.createStack('CivicLensAurora');
+  const aurora = new AuroraServerlessConstruct(auroraStack, 'AuroraDatabase', {
+    stage,
+    minAcu,
+    maxAcu: 2,
+  });
 
-// Non-secret runtime identifiers only — secrets remain in Secrets Manager.
+  new cdk.CfnOutput(auroraStack, 'AuroraClusterArn', {
+    value: aurora.cluster.clusterArn,
+    description: 'RDS Data API resourceArn for CivicLens Aurora PostgreSQL Serverless v2',
+  });
+
+  if (aurora.secret) {
+    new cdk.CfnOutput(auroraStack, 'AuroraSecretArn', {
+      value: aurora.secret.secretArn,
+      description: 'Secrets Manager ARN for Aurora master credentials',
+    });
+  }
+
+  new cdk.CfnOutput(auroraStack, 'AuroraDatabaseName', {
+    value: aurora.databaseName,
+    description: 'Default CivicLens PostgreSQL database name',
+  });
+
+  // Scoped RDS Data API + Secrets Manager access for both Lambdas (zero manual wildcard policies).
+  aurora.grantDataApiAccess(aiPipelineLambda);
+  aurora.grantDataApiAccess(healthProbeLambda);
+
+  auroraOutputsEnv = {
+    AURORA_CLUSTER_ARN: aurora.cluster.clusterArn,
+    AURORA_DATABASE_NAME: aurora.databaseName,
+    ...(aurora.secret ? { AURORA_SECRET_ARN: aurora.secret.secretArn } : {}),
+  };
+}
+
+// Non-secret runtime identifiers only — secrets remain in Secrets Manager / SSM Parameter Store.
 const sharedRuntimeEnv: Record<string, string> = {
   EVIDENCE_BUCKET_NAME: bucket.bucketName,
   BEDROCK_REGION: bedrockRegion,
   BEDROCK_VISION_MODEL_ID: bedrockVisionModelId,
   BEDROCK_EMBED_MODEL_ID: bedrockEmbedModelId,
-  AURORA_CLUSTER_ARN: aurora.cluster.clusterArn,
-  AURORA_DATABASE_NAME: aurora.databaseName,
-  ...(aurora.secret ? { AURORA_SECRET_ARN: aurora.secret.secretArn } : {}),
+  ...auroraOutputsEnv,
 };
 
 for (const [key, value] of Object.entries(sharedRuntimeEnv)) {
@@ -139,7 +152,7 @@ for (const [key, value] of Object.entries(sharedRuntimeEnv)) {
 // Scoped Bedrock model & cross-region inference profile ARNs.
 // Wildcard region on foundation-model ARNs ensures cross-region inference profile
 // routing succeeds cleanly when BEDROCK_REGION differs from the routed target region.
-const accountId = cdk.Stack.of(auroraStack).account;
+const accountId = cdk.Stack.of(aiPipelineLambda).account;
 const bedrockModelArns = [
   `arn:aws:bedrock:*::foundation-model/${DEFAULT_VISION_MODEL_ID}`,
   `arn:aws:bedrock:*::foundation-model/${DEFAULT_EMBED_MODEL_ID}`,

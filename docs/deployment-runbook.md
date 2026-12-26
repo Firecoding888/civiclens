@@ -6,6 +6,48 @@
 
 ---
 
+## 0. Approved Zero-Cost Hackathon Profile (Neon Free + SSM + `AI_MODE=mock`)
+
+This is the active **\$0 out-of-pocket** deployment profile on the AWS `FREE` plan (leaving Aurora, Bedrock, and Transcribe deferred):
+
+- **Primary hosting:** AWS Amplify Hosting (SSR, Node 24, single branch `main`).
+- **Database:** **Neon Free** (`aws-ap-southeast-1`, 1 GB, auto-wake, IPv4 pooled + direct URLs).
+  1. Create a Neon project with PostgreSQL `16` or `17` in `aws-ap-southeast-1`.
+  2. Apply `drizzle/0000_extensions.sql` using the **direct (unpooled)** connection string in Neon SQL Editor or `psql`, and confirm `postgis` and `vector` are installed in `public`.
+  3. Run migrations and seed using the **direct (unpooled)** URL:
+     ```bash
+     export DATABASE_URL="postgresql://<user>:<pass>@<direct-host>/<db>?sslmode=require"
+     unset AURORA_CLUSTER_ARN AURORA_SECRET_ARN
+     npm run db:migrate
+     DATA_SOURCE=aws npm run seed:reset -- --postgres
+     ```
+- **Secrets (SSM Parameter Store `SecureString`, Standard tier \$0/mo):**
+  Store the **pooled** Neon URL (and optional `HEALTH_PROBE_TOKEN`) in `ap-south-1` SSM Parameter Store, then set only the **non-secret parameter names** in Amplify Console (allowlisted in `amplify.yml`):
+  - `DATABASE_URL_PARAM_NAME=/civiclens/prod/database-url`
+  - `HEALTH_PROBE_PARAM_NAME=/civiclens/prod/health-probe-token` *(optional while probes are deferred)*
+  - Attach `ssm:GetParameter` scoped to those exact parameter ARNs on the Amplify Hosting **Compute Role**.
+  - **KMS decryption note:** Parameters encrypted with the default AWS-managed key (`alias/aws/ssm`) work with `ssm:GetParameter` (`WithDecryption: true`) without an extra customer-managed KMS policy. If you instead encrypt a parameter with a **customer-managed KMS key (CMK)**, the Amplify Hosting Compute Role must also grant scoped `kms:Decrypt` permission on that CMK ARN.
+- **Amplify Gen 2 backend (`ENABLE_AURORA=false`, default):**
+  `amplify/backend.ts` skips creating `CivicLensAurora` (Aurora + VPC + Secrets Manager) unless `ENABLE_AURORA=true` is explicitly passed.
+- **Amplify Console runtime mode flags:**
+  ```dotenv
+  DATA_SOURCE=aws
+  AUTH_MODE=cognito
+  STORAGE_MODE=s3
+  AI_MODE=mock
+  ALLOW_DEMO_FALLBACK=true
+  AWS_REGION=ap-south-1
+  DATABASE_URL_PARAM_NAME=/civiclens/prod/database-url
+  ALLOWED_CORS_ORIGINS=https://<your-amplify-domain>
+  NEXT_PUBLIC_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/positron
+  NEXT_PUBLIC_COGNITO_USER_POOL_ID=<user-pool-id>
+  NEXT_PUBLIC_COGNITO_CLIENT_ID=<app-client-id>
+  NEXT_PUBLIC_COGNITO_REGION=ap-south-1
+  ```
+- **Optional later upgrades:** Follow Sections 1–7 below only if enabling Aurora (`ENABLE_AURORA=true`), first-party Bedrock (`apac.amazon.nova-lite-v1:0` + `amazon.titan-embed-text-v2:0` — **do not** accept the Cohere Marketplace agreement), or Transcribe (currently SCP-denied on `FREE` plan).
+
+---
+
 ## 1. Pre-Flight AWS & Bedrock Model Access
 
 1. Confirm AWS CLI identity and region (`ap-south-1` Mumbai keeps S3, Transcribe, Cognito, Lambda, and Aurora co-located):
@@ -24,7 +66,7 @@
 
 ## 2. Deploy Backend & Amplify Hosting CI/CD (`ampx pipeline-deploy`)
 
-[`amplify.yml`](../amplify.yml) pins **Node 24** (`nvm install 24 && nvm use 24`), runs deterministic **`npm ci --cache .npm --prefer-offline`**, writes only the **19 allowlisted non-secret keys** into `.env.production`, and runs `npm run build`.
+[`amplify.yml`](../amplify.yml) pins **Node 24** (`nvm install 24 && nvm use 24`), runs deterministic **`npm ci --cache .npm --prefer-offline`**, writes only the **21 allowlisted non-secret keys** into `.env.production`, and runs `npm run build`.
 
 In Amplify Hosting CI/CD, execute the Gen 2 pipeline deploy command:
 
@@ -59,23 +101,34 @@ export AURORA_SECRET_ARN="<secret-arn-from-stack-output>"
 export AURORA_DATABASE_NAME=civiclens
 
 # 1. Enable & verify pgcrypto, postgis, and pgvector >= 0.8.0
+#    (RDS Data API only — requires AURORA_CLUSTER_ARN and AURORA_SECRET_ARN;
+#    for standard TCP PostgreSQL / DATABASE_URL, run drizzle/0000_extensions.sql
+#    and verify pg_available_extensions via psql or provider SQL editor.)
 npm run verify:db-extensions
 
 # 2. Apply Drizzle PostgreSQL migrations
+#    (Uses RDS Data API when AURORA_CLUSTER_ARN + AURORA_SECRET_ARN are set;
+#    otherwise falls back to DATABASE_URL.)
 npm run db:migrate
 
 # 3. Reset & populate repeatable Delhi NCR demo state (22 issues / 54 reports)
-npm run seed:reset
+#    Explicitly target PostgreSQL (scripts/seed.ts otherwise writes the local
+#    JSON store unless DATA_SOURCE=aws or --postgres is provided).
+DATA_SOURCE=aws npm run seed:reset -- --postgres
 ```
+
+> **Standard TCP PostgreSQL (`DATABASE_URL`) note:** When targeting an external PostgreSQL database (instead of Aurora Data API), unset `AURORA_CLUSTER_ARN` and `AURORA_SECRET_ARN`, export `DATABASE_URL`, apply `drizzle/0000_extensions.sql` directly if `verify:db-extensions` is not applicable, then run `npm run db:migrate` and `DATA_SOURCE=aws npm run seed:reset -- --postgres`.
 
 ---
 
-## 5. Amplify Hosting Environment Variables & Secrets
+## 5. Amplify Hosting Environment Variables & Secrets (**Deferred Full-AWS Mode**)
 
-Configure these **non-secret** values in **Amplify Console → App settings → Environment variables** (matching the 19-key allowlist in [`amplify.yml`](../amplify.yml)):
+> **Deferred mode notice:** Use this section only when enabling the full AWS stack (`ENABLE_AURORA=true`, Bedrock, and Transcribe). For the active zero-cost hackathon profile (**Neon Free + SSM + `AI_MODE=mock`**), follow **Section 0** above.
+
+Configure these **non-secret** values in **Amplify Console → App settings → Environment variables** (matching the 21-key allowlist in [`amplify.yml`](../amplify.yml)):
 
 ```dotenv
-DATA_SOURCE=postgres
+DATA_SOURCE=aws
 AI_MODE=bedrock
 STORAGE_MODE=s3
 AUTH_MODE=cognito
@@ -135,9 +188,9 @@ Attach a dedicated **Scoped Compute Role** in **Amplify Console → App settings
    npm run smoke:aws
    ```
 4. **Cognito Group Assignment:** Ensure test users are assigned to lowercase plural Cognito groups: `residents`, `moderators`, or `analysts`. Confirm a `residents` user receives `403` on `/api/moderator/**` and a `moderators` user can open `/moderator`.
-5. **Re-run clean demo state** immediately before judging if test reports were submitted:
+5. **Re-run clean demo state** immediately before judging if test reports were submitted (explicitly targeting PostgreSQL):
    ```bash
-   npm run seed:reset
+   DATA_SOURCE=aws npm run seed:reset -- --postgres
    ```
 
 ---

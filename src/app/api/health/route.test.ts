@@ -3,9 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AwsProbeReport } from '@/lib/aws/health-probe-core';
 
 const runAwsLiveProbesFromEnvMock = vi.fn<() => Promise<AwsProbeReport>>();
+const resolveServerSecretMock = vi.fn<
+  (input: { directValue?: string; paramName?: string; region: string }) => Promise<string | undefined>
+>();
 
 vi.mock('@/lib/aws/health-probe', () => ({
   runAwsLiveProbesFromEnv: () => runAwsLiveProbesFromEnvMock(),
+}));
+
+vi.mock('@/lib/aws/ssm-secrets', () => ({
+  resolveServerSecret: (input: { directValue?: string; paramName?: string; region: string }) =>
+    resolveServerSecretMock(input),
 }));
 
 import { GET } from '@/app/api/health/route';
@@ -34,7 +42,10 @@ describe('GET /api/health', () => {
 
   beforeEach(() => {
     runAwsLiveProbesFromEnvMock.mockReset();
+    resolveServerSecretMock.mockReset();
+    resolveServerSecretMock.mockImplementation(async ({ directValue }) => directValue?.trim() || undefined);
     delete process.env.HEALTH_PROBE_TOKEN;
+    delete process.env.HEALTH_PROBE_PARAM_NAME;
     delete process.env.AURORA_CLUSTER_ARN;
     delete process.env.AURORA_SECRET_ARN;
     delete process.env.EVIDENCE_BUCKET_NAME;
@@ -151,5 +162,65 @@ describe('GET /api/health', () => {
     const failBody = (await failResponse.json()) as Record<string, unknown>;
     expect(failBody.status).toBe('degraded');
     expect(failBody.probe).toEqual(FAILING_REPORT);
+  });
+
+  it('resolves HEALTH_PROBE_PARAM_NAME from SSM and returns 200 on matching token', async () => {
+    process.env.HEALTH_PROBE_PARAM_NAME = '/civiclens/prod/health-probe-token';
+    resolveServerSecretMock.mockResolvedValueOnce('ssm-secret-token-xyz');
+    runAwsLiveProbesFromEnvMock.mockResolvedValueOnce(PASSING_REPORT);
+
+    const response = await GET(
+      new Request('http://localhost:3000/api/health?probe=live', {
+        headers: { 'x-health-token': 'ssm-secret-token-xyz' },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(resolveServerSecretMock).toHaveBeenCalledWith({
+      directValue: undefined,
+      paramName: '/civiclens/prod/health-probe-token',
+      region: 'ap-south-1',
+    });
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.status).toBe('ok');
+    expect(JSON.stringify(body)).not.toContain('ssm-secret-token-xyz');
+  });
+
+  it('returns HTTP 401 when HEALTH_PROBE_PARAM_NAME resolves a token that does not match header', async () => {
+    process.env.HEALTH_PROBE_PARAM_NAME = '/civiclens/prod/health-probe-token';
+    resolveServerSecretMock.mockResolvedValueOnce('ssm-secret-token-xyz');
+
+    const response = await GET(
+      new Request('http://localhost:3000/api/health?probe=live', {
+        headers: { 'x-health-token': 'wrong-token' },
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      status: 'error',
+      errorCode: 'Unauthorized',
+    });
+    expect(runAwsLiveProbesFromEnvMock).not.toHaveBeenCalled();
+  });
+
+  it('returns HTTP 503 ProbeTokenUnavailable when SSM retrieval fails without leaking details', async () => {
+    process.env.HEALTH_PROBE_PARAM_NAME = '/civiclens/prod/health-probe-token';
+    resolveServerSecretMock.mockRejectedValueOnce(new Error('Failed to read SSM parameter (AccessDeniedException).'));
+
+    const response = await GET(
+      new Request('http://localhost:3000/api/health?probe=live', {
+        headers: { 'x-health-token': 'any-token' },
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      status: 'error',
+      errorCode: 'ProbeTokenUnavailable',
+    });
+    expect(runAwsLiveProbesFromEnvMock).not.toHaveBeenCalled();
   });
 });

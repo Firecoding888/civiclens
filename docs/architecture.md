@@ -33,7 +33,7 @@ flowchart LR
     Ports -->|"AUTH_MODE=cognito"| Cognito
     Ports -->|"STORAGE_MODE=s3"| S3
     Ports -->|"AI_MODE=bedrock (lambda:InvokeFunction)"| Lambda
-    Ports -->|"DATA_SOURCE=postgres (drizzle-orm/aws-data-api/pg)"| Aurora
+    Ports -->|"DATA_SOURCE=aws (drizzle-orm/aws-data-api/pg or node-postgres)"| Aurora
     Lambda --> Transcribe
     Lambda --> Bedrock
     Lambda --> S3
@@ -95,7 +95,7 @@ Defined in [`src/db/schema.ts`](../src/db/schema.ts) using **Drizzle ORM (`0.45.
 - **Fail-Closed Production Guard:** Setting `ALLOW_DEMO_FALLBACK=false` ensures `NODE_ENV=production` refuses to boot with `local` or `mock` adapters.
 - **Privacy Masking (`"Hide Name Publicly"`):** When enabled on a report or profile, public DTOs mask the reporter's display name as **`Verified Resident`** (`सत्यापित निवासी`).
 - **Strict Public DTOs:** `PublicIssueDTO` strips `email`, `cognitoSub`, and `reporterId` and returns **only** timeline events with `visibility = 'public'` (internal triage notes never leak to public endpoints).
-- **Lean SSR Bundles & Secret Hygiene:** Runtime-only dynamic `node:fs` calls in local/outputs adapters carry `/*turbopackIgnore: true*/` (yielding **0** Turbopack dynamic `fs` warnings in `next build`). `amplify.yml` writes only **19 explicitly allowlisted non-secret keys** into `.env.production` — `SESSION_SECRET`, `HEALTH_PROBE_TOKEN`, `AURORA_SECRET_ARN`, `AURORA_CLUSTER_ARN`, and AWS keys are never committed or exposed in `NEXT_PUBLIC_*`.
+- **Lean SSR Bundles & Secret Hygiene:** Runtime-only dynamic `node:fs` calls in local/outputs adapters carry `/*turbopackIgnore: true*/` (yielding **0** Turbopack dynamic `fs` warnings in `next build`). `amplify.yml` writes only **21 explicitly allowlisted non-secret keys** into `.env.production` — `SESSION_SECRET`, `HEALTH_PROBE_TOKEN`, `AURORA_SECRET_ARN`, `AURORA_CLUSTER_ARN`, and AWS keys are never committed or exposed in `NEXT_PUBLIC_*`.
 
 ---
 
